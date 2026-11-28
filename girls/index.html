@@ -7,6 +7,7 @@
   <style>
     :root {
       --header-height: 56px;
+      --sticky-top: 56px;
       --salmon-bg: #daf2fa;
       --accent-pink: #ff2a85;
       --text-main: #1a1a1a;
@@ -59,6 +60,12 @@
       align-items: center;
       justify-content: center;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .site-header.is-hidden {
+      transform: translateY(-100%);
     }
 
     .header-inner {
@@ -266,9 +273,10 @@
       .track-artwork-wrap {
         position: -webkit-sticky;
         position: sticky;
-        top: var(--header-height);
+        top: var(--sticky-top);
         z-index: 30;
         box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+        transition: top 0.25s cubic-bezier(0.22, 1, 0.36, 1);
       }
       .track-body {
         position: relative;
@@ -1178,12 +1186,27 @@
     const navOverlay = document.getElementById('navOverlay');
     const navLinks = navDrawer.querySelectorAll('a');
 
+    const siteHeader = document.querySelector('.site-header');
+
+    function setHeaderHidden(hidden) {
+      if (!siteHeader) return;
+      const shouldHide = Boolean(hidden) && !navDrawer.classList.contains('open');
+      siteHeader.classList.toggle('is-hidden', shouldHide);
+      document.documentElement.style.setProperty('--sticky-top', shouldHide ? '0px' : 'var(--header-height)');
+    }
+
     function toggleMenu(forceClose = false) {
       const isOpen = forceClose ? false : !navDrawer.classList.contains('open');
+      if (isOpen) {
+        setHeaderHidden(false);
+      }
       navDrawer.classList.toggle('open', isOpen);
       navOverlay.classList.toggle('open', isOpen);
       menuToggle.classList.toggle('active', isOpen);
       menuToggle.setAttribute('aria-expanded', String(isOpen));
+      if (!isOpen && window.scrollY > 120) {
+        setHeaderHidden(true);
+      }
     }
 
     menuToggle.addEventListener('click', () => toggleMenu());
@@ -1390,6 +1413,54 @@
         submitBtn.disabled = false;
       }
     });
+
+
+    // スクロール方向に応じてヘッダーを出し入れし、表示領域を広く確保する
+    (function setupAutoHideHeader() {
+      const headerH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 56;
+      let lastScrollY = window.scrollY || 0;
+      let deltaAccumulator = 0;
+      let ticking = false;
+
+      function handleScroll() {
+        ticking = false;
+        const currentY = Math.max(0, window.scrollY || 0);
+        const diff = currentY - lastScrollY;
+        lastScrollY = currentY;
+
+        if (navDrawer.classList.contains('open')) {
+          deltaAccumulator = 0;
+          setHeaderHidden(false);
+          return;
+        }
+
+        if (currentY <= headerH) {
+          deltaAccumulator = 0;
+          setHeaderHidden(false);
+          return;
+        }
+
+        if ((diff > 0 && deltaAccumulator < 0) || (diff < 0 && deltaAccumulator > 0)) {
+          deltaAccumulator = 0;
+        }
+        deltaAccumulator += diff;
+
+        if (deltaAccumulator > 14 && currentY > headerH + 24) {
+          setHeaderHidden(true);
+          deltaAccumulator = 0;
+        } else if (deltaAccumulator < -8) {
+          setHeaderHidden(false);
+          deltaAccumulator = 0;
+        }
+      }
+
+      window.addEventListener('scroll', () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(handleScroll);
+        }
+      }, { passive: true });
+    })();
 
     loadSharedReviews();
   </script>
