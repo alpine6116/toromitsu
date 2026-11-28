@@ -281,7 +281,7 @@
         background-color: transparent;
       }
       .track-artwork.is-dimmed {
-        opacity: 0.5;
+        opacity: 0.3;
       }
     }
 
@@ -356,7 +356,7 @@
       z-index: 40;
       padding: 36px 20px 48px;
       background-color: #fafafa;
-      border-top: 2px solid #222222;
+      border-top: 1px solid var(--border-light);
     }
 
     @media screen and (min-width: 768px) {
@@ -1567,7 +1567,7 @@
     })();
 
 
-    // テキスト（.track-body）は透けさせず、潜り込むタイミングで画像（.track-artwork）を50%にして下のテキストを透けさせる
+    // テキスト（.track-body）は透けさせず、潜り込むタイミングで画像（.track-artwork）の透過度を0.3にして下のテキストを透けさせる
     (function setupArtworkDimForTextSeeThrough() {
       const portraitMq = window.matchMedia('(max-width: 767px) and (orientation: portrait)');
       const sections = Array.from(document.querySelectorAll('.track-section')).map(sec => ({
