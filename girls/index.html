@@ -281,7 +281,7 @@
         background-color: transparent;
       }
       .track-artwork.is-dimmed {
-        opacity: 0.3;
+        opacity: 0.15;
       }
     }
 
@@ -1567,7 +1567,7 @@
     })();
 
 
-    // テキスト（.track-body）は透けさせず、潜り込むタイミングで画像（.track-artwork）の透過度を0.3にして下のテキストを透けさせる
+    // テキスト（.track-body）は透けさせず、潜り込むタイミングで画像（.track-artwork）の透過度を0.15にして下のテキストを透けさせる
     (function setupArtworkDimForTextSeeThrough() {
       const portraitMq = window.matchMedia('(max-width: 767px) and (orientation: portrait)');
       const sections = Array.from(document.querySelectorAll('.track-section')).map(sec => ({
