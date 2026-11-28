@@ -260,6 +260,7 @@
       width: 100%;
       background-color: #f4f4f6;
       line-height: 0;
+      transition: background-color 0.2s ease;
     }
 
     .track-artwork {
@@ -270,7 +271,15 @@
       transition: opacity 0.2s ease;
     }
 
+    .track-body {
+      padding: 24px 20px 44px;
+      opacity: 1;
+    }
+
     @media screen and (max-width: 767px) and (orientation: portrait) {
+      .track-artwork-wrap.is-text-under {
+        background-color: transparent;
+      }
       .track-artwork.is-dimmed {
         opacity: 0.5;
       }
@@ -304,9 +313,7 @@
       }
     }
 
-    .track-body {
-      padding: 24px 20px 44px;
-    }
+
 
     @media screen and (min-width: 768px) {
       .track-body {
@@ -1560,8 +1567,8 @@
     })();
 
 
-    // テキストが画像に潜り込むタイミングに合わせて画像の透明度を50%にする
-    (function setupArtworkDimOnTextOverlap() {
+    // テキスト（.track-body）は透けさせず、潜り込むタイミングで画像（.track-artwork）を50%にして下のテキストを透けさせる
+    (function setupArtworkDimForTextSeeThrough() {
       const portraitMq = window.matchMedia('(max-width: 767px) and (orientation: portrait)');
       const sections = Array.from(document.querySelectorAll('.track-section')).map(sec => ({
         sec,
@@ -1576,20 +1583,22 @@
         ticking = false;
         const isPortraitMobile = portraitMq.matches;
 
-        sections.forEach(({ sec, img, body }) => {
+        sections.forEach(({ sec, wrap, img, body }) => {
           if (!isPortraitMobile) {
+            wrap.classList.remove('is-text-under');
             img.classList.remove('is-dimmed');
             return;
           }
 
           const secRect = sec.getBoundingClientRect();
-          const imgRect = img.getBoundingClientRect();
+          const wrapRect = wrap.getBoundingClientRect();
           const bodyRect = body.getBoundingClientRect();
 
-          // セクションが画面内にあり、かつ画像の下端よりテキスト領域（.track-body）の上端が上にある（＝潜り込んでいる）状態
+          // セクションが画面内にあり、かつ画像エリア（.track-artwork-wrap）の下端よりテキスト領域（.track-body）の上端が上にある状態
           const isInSection = secRect.top < window.innerHeight && secRect.bottom > 0;
-          const isTextUnderArtwork = isInSection && (bodyRect.top < imgRect.bottom - 1) && (bodyRect.bottom > imgRect.top + 10);
+          const isTextUnderArtwork = isInSection && (bodyRect.top < wrapRect.bottom - 1) && (bodyRect.bottom > wrapRect.top + 10);
 
+          wrap.classList.toggle('is-text-under', isTextUnderArtwork);
           img.classList.toggle('is-dimmed', isTextUnderArtwork);
         });
       }
