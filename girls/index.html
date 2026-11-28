@@ -269,7 +269,6 @@
         top: var(--header-height);
         z-index: 30;
         box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
-        transition: max-height 0.2s ease, opacity 0.2s ease;
         overflow: hidden;
       }
       .track-artwork-wrap.is-shrunk {
@@ -1410,6 +1409,7 @@
       function updateArtworkSizes() {
         ticking = false;
         const headerH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 56;
+        const shrunkH = (window.innerWidth - 56) * 0.667;
 
         sections.forEach(sec => {
           const wrap = sec.querySelector('.track-artwork-wrap');
@@ -1423,11 +1423,24 @@
 
           const secRect = sec.getBoundingClientRect();
           const bodyRect = body.getBoundingClientRect();
-          const stickyBottom = headerH + wrap.getBoundingClientRect().height;
+          const isCurrentlyShrunk = wrap.classList.contains('is-shrunk');
 
-          // セクションが画面上部に到達し、かつ歌詞(track-body)が画像の下端に潜り込み始めたら縮小
-          const shouldShrink = (secRect.top <= headerH + 4) && (bodyRect.top < stickyBottom - 4) && (secRect.bottom > headerH + 120);
-          wrap.classList.toggle('is-shrunk', shouldShrink);
+          // セクションがヘッダー下に到達し、まだセクションが画面内に残っているか
+          const inSection = (secRect.top <= headerH + 2) && (secRect.bottom > headerH + shrunkH + 24);
+          if (!inSection) {
+            wrap.classList.remove('is-shrunk');
+            return;
+          }
+
+          // ヒステリシスを持たせて境界でのガタつき・つっかりを防ぐ
+          const fullBottom = headerH + window.innerWidth;
+          const shrinkThreshold = headerH + shrunkH + 8;
+
+          if (!isCurrentlyShrunk && bodyRect.top <= fullBottom - 16) {
+            wrap.classList.add('is-shrunk');
+          } else if (isCurrentlyShrunk && bodyRect.top > shrinkThreshold + 36) {
+            wrap.classList.remove('is-shrunk');
+          }
         });
       }
 
