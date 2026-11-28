@@ -7,7 +7,7 @@
   <style>
     :root {
       --header-height: 56px;
-      --salmon-bg: #f69686;
+      --salmon-bg: #daf2fa;
       --accent-pink: #ff2a85;
       --text-main: #1a1a1a;
       --text-sub: #555555;
@@ -269,6 +269,16 @@
         top: var(--header-height);
         z-index: 30;
         box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+        transition: max-height 0.2s ease, opacity 0.2s ease;
+        overflow: hidden;
+      }
+      .track-artwork-wrap.is-shrunk {
+        max-height: calc((100vw - 56px) * 0.667);
+      }
+      .track-artwork-wrap.is-shrunk .track-artwork {
+        height: calc((100vw - 56px) * 0.667);
+        object-fit: cover;
+        object-position: center 20%;
       }
       .track-body {
         position: relative;
@@ -1390,6 +1400,51 @@
         submitBtn.disabled = false;
       }
     });
+
+    // スマホ縦長時：歌詞が画像の下へ潜り込み始めたら画像の上下幅を約2/3に引き上げる
+    (function setupStickyArtworkShrink() {
+      const portraitQuery = window.matchMedia('(max-width: 767px) and (orientation: portrait)');
+      const sections = Array.from(document.querySelectorAll('.track-section'));
+      let ticking = false;
+
+      function updateArtworkSizes() {
+        ticking = false;
+        const headerH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 56;
+
+        sections.forEach(sec => {
+          const wrap = sec.querySelector('.track-artwork-wrap');
+          const body = sec.querySelector('.track-body');
+          if (!wrap || !body) return;
+
+          if (!portraitQuery.matches) {
+            wrap.classList.remove('is-shrunk');
+            return;
+          }
+
+          const secRect = sec.getBoundingClientRect();
+          const bodyRect = body.getBoundingClientRect();
+          const stickyBottom = headerH + wrap.getBoundingClientRect().height;
+
+          // セクションが画面上部に到達し、かつ歌詞(track-body)が画像の下端に潜り込み始めたら縮小
+          const shouldShrink = (secRect.top <= headerH + 4) && (bodyRect.top < stickyBottom - 4) && (secRect.bottom > headerH + 120);
+          wrap.classList.toggle('is-shrunk', shouldShrink);
+        });
+      }
+
+      function onScrollOrResize() {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(updateArtworkSizes);
+        }
+      }
+
+      window.addEventListener('scroll', onScrollOrResize, { passive: true });
+      window.addEventListener('resize', onScrollOrResize);
+      if (portraitQuery.addEventListener) {
+        portraitQuery.addEventListener('change', onScrollOrResize);
+      }
+      updateArtworkSizes();
+    })();
 
     loadSharedReviews();
   </script>
