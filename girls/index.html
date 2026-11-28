@@ -7,7 +7,1173 @@
   <style>
     :root {
       --header-height: 56px;
-      --salmon-bg: #f69686;
+      --salmon-bg: #daf2fa;<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GIRLS - TORO-MITSU | TMAI-001</title>
+  <style>
+    :root {
+      --header-height: 56px;
+      --salmon-bg: #daf2fa;
+      --accent-pink: #ff2a85;
+      --text-main: #1a1a1a;
+      --text-sub: #555555;
+      --border-light: #e5e5e5;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: var(--header-height);
+    }
+
+    body {
+      font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      color: var(--text-main);
+      background-color: #ffffff;
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @media screen and (min-width: 768px), screen and (orientation: landscape) and (min-width: 568px) {
+      body {
+        background-color: var(--salmon-bg);
+      }
+      .page-wrapper {
+        max-width: 1080px;
+        margin: 0 auto;
+        background-color: #ffffff;
+        box-shadow: 0 0 24px rgba(0, 0, 0, 0.08);
+        min-height: 100vh;
+      }
+    }
+
+    .site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--header-height);
+      background-color: #222222;
+      color: #ffffff;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    .header-inner {
+      width: 100%;
+      max-width: 1080px;
+      height: 100%;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      gap: 6px;
+    }
+
+    /* 左側ロゴ（スマホ画面幅に合わせて自動縮小し、中央ロゴと被らないように調整） */
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      text-decoration: none;
+      z-index: 2;
+      flex-shrink: 1;
+      max-width: 28vw;
+      min-width: 0;
+    }
+
+    .brand-logo img {
+      height: clamp(13px, 3.8vw, 22px);
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* 中央タイトルロゴ＆品番 */
+    .album-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: clamp(4px, 1.5vw, 8px);
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .album-title-logo {
+      height: clamp(18px, 4.8vw, 24px);
+      width: auto;
+      display: block;
+      transform: translateY(3px);
+    }
+
+    .album-code {
+      font-size: clamp(9.5px, 2.4vw, 11px);
+      font-weight: 600;
+      color: #cccccc;
+      letter-spacing: 0.04em;
+    }
+
+    @media screen and (max-width: 359px) {
+      .album-code {
+        display: none;
+      }
+    }
+
+    .menu-toggle {
+      width: 38px;
+      height: 38px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 5px;
+      z-index: 1100;
+      flex-shrink: 0;
+    }
+
+    .menu-toggle span {
+      display: block;
+      width: 22px;
+      height: 2.5px;
+      background-color: #ffffff;
+      border-radius: 2px;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .menu-toggle.active span:nth-child(1) {
+      transform: translateY(7.5px) rotate(45deg);
+    }
+    .menu-toggle.active span:nth-child(2) {
+      opacity: 0;
+    }
+    .menu-toggle.active span:nth-child(3) {
+      transform: translateY(-7.5px) rotate(-45deg);
+    }
+
+    .nav-drawer {
+      position: fixed;
+      top: var(--header-height);
+      right: 0;
+      width: 100%;
+      max-width: 340px;
+      background-color: rgba(28, 28, 32, 0.97);
+      backdrop-filter: blur(8px);
+      color: #ffffff;
+      transform: translateX(100%);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 999;
+      box-shadow: -4px 8px 24px rgba(0, 0, 0, 0.35);
+      max-height: calc(100vh - var(--header-height));
+      overflow-y: auto;
+    }
+
+    @media screen and (min-width: 1080px) {
+      .nav-drawer {
+        right: calc((100vw - 1080px) / 2);
+      }
+    }
+
+    .nav-drawer.open {
+      transform: translateX(0);
+    }
+
+    .nav-list {
+      list-style: none;
+      padding: 8px 0;
+    }
+
+    .nav-list li {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .nav-list li:last-child {
+      border-bottom: none;
+    }
+
+    .nav-list a {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 15px;
+      font-weight: 600;
+      transition: background-color 0.2s;
+    }
+
+    .nav-list a:hover {
+      background-color: rgba(255, 42, 133, 0.25);
+    }
+
+    .nav-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background-color: var(--accent-pink);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .nav-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      top: var(--header-height);
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 998;
+    }
+
+    .nav-overlay.open {
+      display: block;
+    }
+
+    main {
+      padding-top: var(--header-height);
+    }
+
+    .track-section {
+      position: relative;
+      background-color: #ffffff;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .track-artwork-wrap {
+      width: 100%;
+      background-color: #f4f4f6;
+      line-height: 0;
+    }
+
+    .track-artwork {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: cover;
+    }
+
+    /* スマホ縦長表示時：画像を最前面(z-index: 30)に固定し、歌詞が画像の下へ潜り込むように設定 */
+    @media screen and (max-width: 767px) and (orientation: portrait) {
+      .track-artwork-wrap {
+        position: -webkit-sticky;
+        position: sticky;
+        top: var(--header-height);
+        z-index: 30;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+      }
+      .track-body {
+        position: relative;
+        z-index: 10;
+        background-color: #ffffff;
+      }
+    }
+
+    @media screen and (min-width: 768px), screen and (orientation: landscape) and (min-width: 568px) {
+      .track-artwork-wrap {
+        max-height: 760px;
+        overflow: hidden;
+      }
+      .track-artwork {
+        max-height: 760px;
+        object-fit: cover;
+        object-position: center top;
+      }
+    }
+
+    .track-body {
+      padding: 24px 20px 44px;
+    }
+
+    @media screen and (min-width: 768px) {
+      .track-body {
+        padding: 36px 56px 60px;
+      }
+    }
+
+    .track-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #111111;
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .track-credits {
+      font-size: 13.5px;
+      color: var(--text-sub);
+      margin-bottom: 24px;
+      padding-bottom: 14px;
+      border-bottom: 1px dashed #dddddd;
+      line-height: 1.6;
+    }
+
+    .track-credits span {
+      display: block;
+    }
+
+    .lyrics-text {
+      font-size: 15.5px;
+      line-height: 1.9;
+      color: #222222;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .review-section {
+      position: relative;
+      z-index: 40;
+      padding: 36px 20px 48px;
+      background-color: #fafafa;
+      border-top: 2px solid #222222;
+    }
+
+    @media screen and (min-width: 768px) {
+      .review-section {
+        padding: 48px 56px 64px;
+      }
+    }
+
+    .review-heading {
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 20px;
+      color: #111111;
+    }
+
+    .review-form {
+      background: #ffffff;
+      border: 1px solid #dddddd;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 28px;
+    }
+
+    .form-row {
+      margin-bottom: 14px;
+    }
+
+    .form-row label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #333333;
+    }
+
+    .form-row input,
+    .form-row select,
+    .form-row textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cccccc;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .form-row textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    .submit-btn {
+      background-color: var(--accent-pink);
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 12px 24px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .submit-btn:hover:not(:disabled) {
+      opacity: 0.88;
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .review-status {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #444444;
+      min-height: 18px;
+    }
+
+    .review-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .review-item {
+      background: #ffffff;
+      border: 1px solid #e2e2e2;
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .review-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .review-author {
+      font-weight: 700;
+      color: #111111;
+    }
+
+    .review-track-tag {
+      display: inline-block;
+      background: #ffe6f0;
+      color: var(--accent-pink);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-left: 8px;
+    }
+
+    .review-date {
+      color: #888888;
+      font-size: 12px;
+    }
+
+    .review-comment {
+      font-size: 14.5px;
+      color: #222222;
+      white-space: pre-wrap;
+    }
+
+    .site-footer {
+      position: relative;
+      z-index: 40;
+      background-color: #ffffff;
+      border-top: 1px solid var(--border-light);
+      padding: 40px 20px 32px;
+      text-align: center;
+    }
+
+    .ai-notice-box {
+      margin-bottom: 32px;
+    }
+
+    .ai-logo-img {
+      width: 60px;
+      height: auto;
+      margin: 0 auto 12px;
+      display: block;
+    }
+
+    .ai-notice-text {
+      font-size: 13px;
+      color: #444444;
+      line-height: 1.7;
+    }
+
+    .copyright {
+      font-size: 11.5px;
+      color: #666666;
+      letter-spacing: 0.02em;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#top" class="brand-logo" aria-label="TORO-MITSU トップへ">
+        <img src="logo-toromitsu.svg" alt="TORO-MITSU" />
+      </a>
+
+      <div class="album-title-group">
+        <img src="logo-girls.svg" alt="GIRLS" class="album-title-logo" />
+        <span class="album-code">TMAI-001</span>
+      </div>
+
+      <button class="menu-toggle" id="menuToggle" aria-label="楽曲メニューを開く" aria-expanded="false">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="nav-overlay" id="navOverlay"></div>
+  <nav class="nav-drawer" id="navDrawer" aria-label="トラックリスト">
+    <ul class="nav-list">
+      <li><a href="#track-1"><span class="nav-num">1</span>暗黒天使メルちゃん♡</a></li>
+      <li><a href="#track-2"><span class="nav-num">2</span>Electric Drive</a></li>
+      <li><a href="#track-3"><span class="nav-num">3</span>猫耳で行こう♪</a></li>
+      <li><a href="#track-4"><span class="nav-num">4</span>Eternal Innocent ロリババア同窓会に行く</a></li>
+      <li><a href="#track-5"><span class="nav-num">5</span>マコ様の破壊力が高すぎます(；ﾟ∀ﾟ)</a></li>
+      <li><a href="#track-6"><span class="nav-num">6</span>量産型の悲哀</a></li>
+      <li><a href="#track-7"><span class="nav-num">7</span>恋のミッションでごじゃる！ニンニン</a></li>
+      <li><a href="#track-8"><span class="nav-num">8</span>お部屋で変身タイム☆</a></li>
+      <li><a href="#reviews"><span class="nav-num" style="background:#555;">★</span>レビューを書く・見る</a></li>
+    </ul>
+  </nav>
+
+  <div class="page-wrapper" id="top">
+    <main>
+
+      <!-- ================= 1曲目 ================= -->
+      <section class="track-section" id="track-1">
+        <div class="track-artwork-wrap">
+          <img src="01.jpg" alt="1. 暗黒天使メルちゃん♡" class="track-artwork" />
+        </div>
+        <div class="track-body">
+          <h2 class="track-title">1. 暗黒天使メルちゃん♡</h2>
+          <div class="track-credits">
+            <span>歌詞 Lyrics：蜜ヰ(Mitsui)</span>
+            <span>Vocal sampling：とろ美 (Toromi)</span>
+          </div>
+          <div class="lyrics-text">[Meru]
+「ふふふ……ついに封印を解く時が来たわ。
+ひれ伏しなさい、三次元の愚民ども！
+ 私の放つ暗黒のオーラに慄（おのの）くがいいわ！」
+[Classmate]
+「あ、メルちゃんおはよー！ 今日もリボン可愛いね！」
+[Meru]
+「ちょっ、オーラ！ 暗黒のオーラ無視しないでよ！！」
+黒き結界その身にまとい 私は今日も孤独を歩む
+忌（い）まわしき運命（カルマ）を背負いし者……
+[Classmate]
+「ねえねえ！ 次の英語、ペアワークだから一緒になろー！」
+気安く話しかけないで！ 私の深淵（アビス）を覗いたら火傷（やけど）するわよ！
+[Classmate]
+「あ、メルちゃんリボン曲がってるよー、はい、直しとくね」
+だーっ！ 勝手に私の聖装（ドレス）に触らないで！
+[Classmate]
+「ありがとうじゃなくて！」
+おかしいでしょ！？ 私はもっと『ヤバい奴』なの！
+クラスの隅っこで、迫害されて嗤（わら）われるべき存在（エラー）なの！
+[Classmate]
+「はいはい、エラーちゃん、数学の宿題集めるよー」
+なんでそんなに普通に接してくるのよぉーっ！？
+鳴り響け！ 破滅（ルイン）のシンフォニー！
+（フゥー！ フゥー！ メルちゃん最高！）
+私は孤独な闇の主人公！ 恐れおののけ！
+（今日も可愛い！ クラスのアイドル！）
+やめてー！ その生温かい目で見守らないで！
+『キャラ』が！ 私の孤高の『キャラ』が『ブレイク』しちゃう！
+お願いだから、もっと私を特別扱い『ハブ』にしてーっ！
+机の上の魔導書 禁忌の呪文を詠唱中
+[Classmate]
+「あ、その新しい漫画貸して！ 後で読みたい！」
+漫画じゃないし！ 世界を終わらせる黙示録（もくしろく）だし！
+[Classmate]
+「メルちゃん、購買でいちごミルク買ってきたよー」
+それは堕天使の 血（ブラッド）！
+（いちご味……一番好きなやつ……っ！ じゃない！）
+馴れ合いなんてお断り！ 私は孤高の反逆者！
+[Classmate]
+「お昼、一緒にお弁当食べよー！ 卵焼きあげる！」
+くっ……結界が、優しさダメージで中和されていく……！
+私の暗黒領域に侵入しないでぇぇ！
+巻き起こせ！ 混沌（カオス）のトルネード！
+（イェーイ！ イェーイ！ メルちゃん天使！）
+だから天使じゃないってば！ 漆黒（しっこく）の堕天使（ルシファー）！
+（いつもツンツン！ それがイイところ！）
+なんで通じないの！？ この恐怖の波動オーラが！
+プライドが！ 私のゴシックなプライドが溶かされていく！
+お願いだから、少しは私を怖がってよぉーっ！
+(ちょっと変 かなり変じゃ ないないなないない！)
+[Meru]
+「そこは肯定しなさいよ！ なんで普通に受け入れちゃうのーっ！」
+[Meru]
+「あーもう限界！ なんで誰も私を避けないの！？」
+昨日の夜、鏡の前で三時間も邪悪な笑い方の練習したのに！
+なんで日直のゴミ捨て手伝ってくれるの！？ なんで飴ちゃんくれるの！？」
+（クラスメイツ）「だって、メルちゃん素直でいい子じゃん（笑）」
+（クラスメイツ）「厨二病なのも面白いし、みんなメルちゃんのこと好きだよー」
+[Meru]
+「す、す、好き！？……ば、馬鹿じゃないの！？
+愚民の分際で、私を慕うなんて100万年早いんだからねっ！
+……でも、その供物（いちごミルク）は、ありがたく頂いてあげるわよ！」
+鳴り響け！ 破滅（ルイン）のシンフォニー！
+（あぁー！ フゥー！ メルちゃん最高！）
+私は孤独な……じゃなくて、闇の主人公！
+（今日も可愛い！ クラスのアイドル！）
+あーもう！ その生温（なまあたた）かい目で見守りなさいよ！
+『キャラ』は！ 私の孤高の設定『キャラ』は、明日から本気出す！
+しょうがないから、明日も一緒にいてあげるわよーっ！
+(ちょっと変 かなり変じゃ ないないなないない！)
+[Meru]
+「ふん、今日はこのくらいで勘弁してあげるわ！」
+[Classmates]
+「はいはい、また明日ね、メルちゃん！」
+……また明日。じゃなくて！ 恐怖の明日を震えて待ち・な・さ・いっ！</div>
+        </div>
+      </section>
+
+      <!-- ================= 2曲目 ================= -->
+      <section class="track-section" id="track-2">
+        <div class="track-artwork-wrap">
+          <img src="02.jpg" alt="2. Electric Drive" class="track-artwork" />
+        </div>
+        <div class="track-body">
+          <h2 class="track-title">2. Electric Drive</h2>
+          <div class="track-credits">
+            <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
+            <span>Vocal sampling：とろ美 (Toromi)</span>
+          </div>
+          <div class="lyrics-text">[Yuki]「 アオイちゃんこのクルマどうしたの？」
+[Aoi]「ザンクレで買ったんや！『お客様だけの大特価』やで！」
+[Yuki] 「えっ…嫌な予感しかしない…」
+[Aoi]
+最新鋭の 電気自動車！
+パチンコみたいに 光るメーター！
+エーアイ搭載 ココロを読むで
+ビリビリ痺れて ハイテンション！
+[Yuki]
+ちょっと待ってよ！ 物理で痺れてる！
+晴れているのに ワイパー暴走！
+前も見えない スピード上がる
+コンピューターが 狂ってるー！
+[Aoi]
+天気も予知する 未来のクルマ！
+[Yuki]
+暴走してるの！ 助けてよー！
+[Aoi & Yuki]
+止まらない！ 止まれない！ デンジャラス・ドライブ！
+走れ！ 叫べ！ 電撃のモンスター！
+ダンボール製でも 気にしない！
+ディーラーサービス 太っ腹！
+ひと月たてば半額セール！？
+ヤバい！ ヤバい！ スピード上がって
+最新機能で 大暴走！！
+[Yuki]
+きゃああっ！？ 天井めくれてきたよ！
+断面見たら ダンボールじゃん！
+[Aoi]
+軽量化する最先端素材！
+気にしたら負けや 気にすなー！
+[Yuki]
+あ！ ハンドル取れたよ！ 赤信号だよ！
+[Aoi]
+自動運転の 時代やな！
+[Yuki]
+タイヤが後ろに 飛んでったー！
+[Aoi]
+空飛ぶ時代や！ タイヤはいらん！
+「セイギョ フノウ ニ ヨリ ジバクモード ニ イコウシマス」
+[Yuki]
+ちょっと聞いてないよー！
+[Aoi]
+カウントダウンやー！
+[Aoi & Yuki]
+３・２・１…… ドカーン！！！
+飛んだ！ 飛んだ！ 私たちが飛んだ！
+車が爆発 空へダイブ！
+これが最新 脱出装置！？
+もういい加減に してよねー！！
+[Aoi]
+「いやー、今の車は進んどるなー！」
+[Yuki]
+「もう二度と乗らないからねーーーー！！」</div>
+        </div>
+      </section>
+
+      <!-- ================= 3曲目 ================= -->
+      <section class="track-section" id="track-3">
+        <div class="track-artwork-wrap">
+          <img src="03.jpg" alt="3. 猫耳で行こう♪" class="track-artwork" />
+        </div>
+        <div class="track-body">
+          <h2 class="track-title">3. 猫耳で行こう♪</h2>
+          <div class="track-credits">
+            <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
+            <span>Vocal sampling：とろ美 (Toromi)</span>
+          </div>
+          <div class="lyrics-text">別に……誰かに分かってほしいわけじゃないし
+思いがけない休校の午後 静かすぎる街
+楽しそうに群れる人達 誰の噂話？
+「男前でカッコいい」なんて 勝手に決めつけてさ
+ショートヘアの前髪を濡らす風に 小さく溜め息をつく
+ポシェットのチャックをそっと開ければ
+昨日届いたばかりの 猫耳カチューシャ
+クールな私に似合うわけないって 分かってるけど
+甘い焼き菓子の匂いみたいに 胸を甘くくすぐるんだ
+誰にも言えない 私の大事な秘密
+喧騒を遠ざけて 階段を駆け上がる
+視線がふっと高くなって 急に空が開けた
+広がる河原の土手 誰もいない遊歩道
+息を吸い込んだら 心がふわりと浮き上がった
+ねえ世界、聞こえてる？ これが本当の私なんだから！
+思い切って頭に乗せた 黒い 猫耳カチューシャ
+ちょっと照れくさいけれど グッと背中を反らして
+青空に向かって 思い切り伸びをする！
+「クールで凛とした私」なんて 今日だけはお休み
+可愛いものが好きだって 心の中で大声で叫ぶんだ
+にゃんてね……なんてさ、声には出さないけど
+心の中の尻尾が ご機嫌に揺れてる
+上手にお世辞を言うのも 誰かに合わせるのも嫌いで
+浮いてるって思われても 関係ないでしょ？
+だけど「好き」を隠して笑う自分には
+もう嘘をつきたくなかったんだ この大きな空の下で
+ねえ世界、見てるかな？ 誰の視線も届かない場所で
+ぴんと立ったふたつの耳が 自由の風を捕まえてる
+似合うかどうかなんて 誰が決めるの？
+ポシェットに隠していたのは 本当の私
+少しだけ軽やかに ステップを踏んでみる
+自分が好きな自分を 胸を張って好きでいたいだけ
+風が吹き抜けて そっと 猫耳カチューシャ を外す
+ポシェットにしまい込んで またいつもの顔に戻る
+でも胸の奥は さっきよりずっと温かい
+またここに来よう
+誰も知らない、私のままで
+にゃん
+にゃん♪</div>
+        </div>
+      </section>
+
+      <!-- ================= 4曲目 ================= -->
+      <section class="track-section" id="track-4">
+        <div class="track-artwork-wrap">
+          <img src="04.jpg" alt="4. Eternal Innocent ロリババア同窓会に行く" class="track-artwork" />
+        </div>
+        <div class="track-body">
+          <h2 class="track-title">4. Eternal Innocent ロリババア同窓会に行く</h2>
+          <div class="track-credits">
+            <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
+            <span>Vocal sampling：とろ美 (Toromi)</span>
+          </div>
+          <div class="lyrics-text">漆黒のヴェール
+長き封印を解き放ちて舞い降りたこの宴
+クローゼットの奥底の礼服（ふく）を纏えば
+ふっ、まるで七五三の生贄なのじゃ！
+職務質問の弾幕をかいくぐり
+たどり着いたホテルの扉
+だが誰一人として、このわしの深遠なる
+魂に気づかぬとは何事じゃ！
+エルフの孤独も、吸血鬼の呪縛もわかるのじゃが……
+アンドロイドの気持ちは、一体どうなっているのじゃ！？
+いつまで経っても終わらない少女の仮面、
+大人の色気でグラスを傾けたいのに！
+嗚呼、私はエターナル・イノセンス！ 永遠の美貌をのろうメランコリーの檻
+同窓会の会場、誰一人気づかず「迷子ちゃんかな？」って、本人じゃ同級生！
+「孫を連れてきたのか？ 本人はどこだ」だと？
+呪いの呪物めいた熊のぬいぐるみ、無理やり抱かされパシャリ！
+「不機嫌な無表情がたまらん可愛い」って、殺す気か！
+うっぷん晴らしに琥珀の聖餐（ビール）を一気にあおるのじゃ
+「未成年の飲酒か？」って、犯罪的な絵面（えずら）で泣き上戸！
+「若くて羨ましい」などと気楽に言うな、
+この身に降り積もる絶望の重さを、誰が知るというのか！
+なぜか群がる体育会系のゴリゴリ筋肉近寄るな！
+「よしよし」とあたまをなでるな、虫酸が走るわ！
+わしの求める運命の伴侶は、
+長身痩躯、切れ長釣り目、メガネのスーツ姿のインテリなのじゃ！
+あんな筋肉ダルマども、漆黒の炎で消去してくれるわ！
+嗚呼、私はエターナル・イノセンス！ メランコリックな運命のゲーム
+誰もが羨むロリババアの悲劇……のはずが？
+タダ酒飲んで、暴れて、ちやホヤされて、
+「……あれ？ これ、もしかして無双状態なのじゃ？」
+あんなに後悔した夜の闇が、なぜか甘美な蜜の味に変わっていくのじゃ！
+永遠の少女の仮面を被った、無敵の魔女は行く
+狂乱の宴の果てで、不敵にほくそ笑むのじゃ……！</div>
+        </div>
+      </section>
+
+      <!-- ================= 5曲目 ================= -->
+      <section class="track-section" id="track-5">
+        <div class="track-artwork-wrap">
+          <img src="05.jpg" alt="5. マコ様の破壊力が高すぎます(；ﾟ∀ﾟ)" class="track-artwork" />
+        </div>
+        <div class="track-body">
+          <h2 class="track-title">5. マコ様の破壊力が高すぎます(；ﾟ∀ﾟ)</h2>
+          <div class="track-credits">
+            <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
+            <span>Vocal sampling：とろ美 (Toromi)</span>
+          </div>
+          <div class="lyrics-text">「お帰りなさいませ」言っただけで声が裏返りそう
+ソファで読書するその横顔、天使ですか？
+10歳のマコ様、破壊力が高すぎますっ！
+お茶を置くだけでライフがゼロになりそうです
+きゅ～ん♡ あぁもう、内心で叫んじゃいます
+「メイドちょう」なんて無邪気に首をかしげないで！
+理性のリミッター、今すぐ粉砕されちゃいます！
+ショタごころ全開！ 恋のバグが止まらないです！
+まこ様が可愛すぎて頭がショートしちゃいます！
+「メイド長」って呼ばれるたび、胸の奥がキュンって爆発
+プリンより甘い笑顔に、毎日メロメロ、降参です！
+お世話するはずが、完全に骨抜きにされてます！
+お掃除のさいちゅう、裾をキュッと引っ張られて
+「ここ分からないな」って、それ絶対確信犯でしょ！
+アニメのフィギュア並みで、もう直視できないです！
+住み込みメイドの特権？ いや、これ過酷な試練です！
+大人びたセリフの後に、子供っぽく甘えてくるの反則です！
+きゅ～ん♡ もう、理性が跡形もなく消え去りそうです
+処理落ち寸前のCPU、たすけてかみさま……じゃなくてわたし！
+ショタごころ全開！ 恋のバグが止まらないです！
+マコ様が可愛すぎて頭がショートしちゃいそうです！
+「メイドちょう」って呼ばれるたび、胸の奥がキュンって爆発
+プリンより甘い笑顔に、毎日メロメロ、降参です！
+お世話するはずが、完全に骨抜きにされてます！
+「大きくなったら俺のお嫁さんになれよ」なんて
+10歳児の命令口調、ハカイリョクがアオテンジョウすぎます！
+未来の私はどうなっちゃうの？ あぁもう、考えてはいけません！
+でも心の奥では、ちょっと期待してる自分がいるんです……！
+ショタごころ全開！ 恋のバグが止まらないです！
+まこ様が可愛すぎて頭がショートしちゃいそうです！
+「メイドちょう」って呼ばれるたび、胸の奥がキュンって爆発
+プリンより甘い笑顔に、毎日メロメロ、降参です！
+お世話するはずが、完全に骨抜きにされてます！
+[Outro]
+きゅ～ん♡ マコ様、大好きです！
+今日のドキドキも、ぜんぶ保存完了！
+システムダウン、おやすみなさい……です♡
+[Spoken]
+（もう！私メイドちょうなのに気持ちがとまりませ～ん！）</div>
+        </div>
+      </section>
+
+      <!-- ================= 6曲目 ================= -->
+      <section class="track-section" id="track-6">
+        <div class="track-artwork-wrap">
+          <img src="06.jpg" alt="6. 量産型の悲哀" class="track-artwork" />
+        </div>
+        <div class="track-body">
+          <h2 class="track-title">6. 量産型の悲哀</h2>
+          <div class="track-credits">
+            <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
+            <span>Vocal sampling：とろ美 (Toromi)</span>
+          </div>
+          <div class="lyrics-text">「ねえ見て、今日の推し様のビジュやばくない？」
+「まって、可愛すぎる！」
+「あの前髪の分け目とかもう…無理、しんどい」
+「それな！！！」
+（Ah-ha! We are Mass-produced dolls!）
+巻き髪ツインに 崩れない前髪（アーマー）
+君の「好き」に全振りした ピンクの戦闘服
+アクスタ並べて 撮るフラペチーノ
+フィルター重ねて…よし、今日も盛れたわ！
+画面越しの「おはよう」じゃ もう足りない
+会いたくて 会いたくて 狂っちゃいそうだよ
+「てか今月ピンチだけど遠征行くよね？」
+「当たり前じゃん！」
+タイムラインに溢れる 同担の匂わせ
+え、マウント？ ウケるんですけど
+ハコを埋め尽くす お揃いのシルエット
+……って、みんな同じ顔じゃん！私もか！
+ああ、イントロが鳴り響く！
+コピペみたいなリボンの波を掻き分けて
+ねえ、私だけを今すぐ見つけ出してよ！
+たった3秒間のファンサのためなら
+明日なんていらない、全部あげるから
+お願い、私のことだけを見て？
+グッズ列待機 ランダムのアクキー
+また自引きできない運命…誰か交換してぇ…
+積んで積んで積んで 回す経済
+推し様、私 今日も立派なATMです！
+「てか今のウインクやばくなかった！？」
+「まって、可愛すぎる」
+「息止まるかと思った…無理、しんどい」
+「ねえ、私たちのために生きてるよね？」
+「それな！！！」
+ねえ、こんなにたくさん女の子がいる中で
+私を選んでくれないと……呪うよ？
+「なーんてね！」
+コピペみたいなリボンの波を掻き分けて
+ねえ、私だけを今すぐ見つけ出してよ！
+たった3秒間のファンサのためなら
+明日なんていらない、全部あげるから
+お願い、私のことだけを見て？
+絶対、私だけの王子様にして！
+「あ！今目合った！絶対私見てた！」
+「いやそれ、後ろの非常口のマーク見てただけじゃん」
+「違うもん！私に向かって微笑んだもん！！」
+「はいはい、それな〜」</div>
+        </div>
+      </section>
+
+      <!-- ================= 7曲目 ================= -->
+      <section class="track-section" id="track-7">
+        <div class="track-artwork-wrap">
+          <img src="07.jpg" alt="7. 恋のミッションでごじゃる！ニンニン" class="track-artwork" />
+        </div>
+        <div class="track-body">
+          <h2 class="track-title">7. 恋のミッションでごじゃる！ニンニン</h2>
+          <div class="track-credits">
+            <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
+            <span>Vocal sampling：とろ美 (Toromi)</span>
+          </div>
+          <div class="lyrics-text">「ターゲット発見！ 今日も笑顔が眩しいでごじゃる！」
+（シュタタタッ）
+楓子はね、ただいまより隠密護衛ミッションを開始するでごじゃる！
+にんにんっ！
+ここは落ち着くロッカーの影（暗くて最高でごじゃる！）
+サボりじゃないよ、大切な任務だからにんにんっ
+本当は「おはよう」って、普通に言いたいのに
+君がこっちを向くと、反射で気配消しちゃうのでごじゃる、なんでー！？
+お頭、こんな症状、巻物には載ってないでごじゃる！
+むむむーっ！超ド級の非常事態発生でごじゃる！
+クラスの可愛いあの子が、君の机に手をついて急接近！？
+「ねえ、放課後一緒に帰らない？」って、上目遣い！？
+距離、近すぎない！？ ちょっと、そんなの聞いてないでごじゃる！
+胸の奥が、クナイでぐるぐるかき回されてるみたいに痛いよぉ……にんにんっ！
+発動！恋の隠れ身の術！……って、あれ？
+完璧に観葉植物に同化してるはずなのに
+なんで君は、あの子越しにこっちを見てクスッて笑うのでごじゃる！？
+頭の葉っぱ、ズレてる？ もしかして全部バレてるのにんにん！？
+いやいや気のせい！拙者（せっしゃ）はただの緑でごじゃる！
+顔が真っ赤なのは……火遁（かとん）の術の暴発でごじゃるぅ！（プシューッ！）
+お昼休みの購買ルート、今日も屋根裏から監視中でごじゃる
+あっ！今度はあの子が君に、お手製クッキーを渡そうとしてる！？
+阻止せねば！と焦って足を踏み外したでごじゃる！（ひぃっ！）
+天井裏からホコリがパラパラ……今の、絶対見られたよね！？にんにんっ！
+ドジばっかりで、忍び失格かもしれないでごじゃる……
+でも、あの子に君の隣を取られちゃうのは絶対に嫌！
+「ただのモブ忍者A」から早く昇格したいのに
+やきもきしすぎて、手裏剣を明後日の方向に投げちゃいそうでごじゃる〜！
+発動！恋の変わり身の術！……って、だめだぁ。
+呆れたみたいに、でも優しく笑うの、反則でごじゃる
+キャパオーバーで、煙吹いて倒れちゃいそうにんにんっ
+あの子にヤキモチ焼いてるこの距離も、悪くないなんて思っちゃう
+だって君は、必ず私（ここ）を見つけてくれるから
+いやいや気のせい！拙者はただの隙間風でごじゃる！（ピューッ！）
+お頭、ごめんなさい。私、立派なくノ一になれそうにないでごじゃる。
+だって、暗闇でじっと隠れているよりも
+君の隣で、あの子みたいに一緒に笑っていたいんだもん……
+にんにんっ。
+解除！恋の隠れ身の術！……いつかきっとでごじゃる！
+完璧なポーカーフェイス、今はまだ無理だけど
+やきもきするこの気持ち、本物だってわかったから
+明日こそは、忍術なしで君の前に立つでごじゃる！
+顔が真っ赤なのは……夕焼けのせいにしてほしいにんにんっ！
+ぽんこつミッション、まだまだ継続中でごじゃる！
+君の特等席、あの子には絶対に譲らないんだから！
+（ドロンッ！……って、煙玉不発でごじゃるー！？）
+にんにんっ！</div>
+        </div>
+      </section>
+
+      <!-- ================= 8曲目 ================= -->
+      <section class="track-section" id="track-8">
+        <div class="track-artwork-wrap">
+          <img src="08.jpg" alt="8. お部屋で変身タイム☆" class="track-artwork" />
+        </div>
+        <div class="track-body">
+          <h2 class="track-title">8. お部屋で変身タイム☆</h2>
+          <div class="track-credits">
+            <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
+            <span>Vocal sampling：とろ美 (Toromi)</span>
+          </div>
+          <div class="lyrics-text">お部屋の中はマイペースでいこう (Take it easy! )
+誰にも邪魔させない私の秘密 (My sweet room!)
+引き出しの奥で 眠ってる (Dusty magic...)
+子供の頃に憧れた 魔法少女（magical girl）
+「現実にいない」ってため息ついて (No stress, no cry)
+夢をあきらめてた昨日まで
+でもね、ないなら作っちゃえばいいじゃん？ (Why not?)
+届いたばかりの 最新ミシン で
+リズムに合わせて 縫い上げるの (Step by step)
+フリルを揺らして、さあ変身タイム！ (Transformation!)
+さあ お化粧 の魔法で、顔を彩って (Make-up magic!)
+カラコン で瞳にパステルな夢
+付け睫毛 パッチリ、ウインク決めて (Catch the vibe!)
+ウィッグ を被れば、そこはもう夢の中？
+魔法がなくたって 私の手で叶えるの (I can do it!)
+リアルな私にバイバイ、リラックスして進もう (Step up high!)
+鏡の中のプリンセスに乾杯 (Cheers to me!)
+悪くないじゃん、この仕上がり
+ここからがベリースィートなこだわりタイム (Sweet time! )
+ナイスな角度を探して自撮りパシャリ (Selfie time!)
+ここからの、ちょっとしたスパイス！
+画像修正でツルツル、完璧なシルエット (Perfect look!)
+これで準備はOK、揺れるグルーヴ (Groovy!)
+そのスィートな笑顔で、扉を開けよう (Open up!)
+誰とも比べない 私のステージ
+観客がいないけど 愛嬌でノッていこうよ (Go with the flow!)
+気分を、ゆるふわに高めて (Feel so good!)
+今、世界で一番可愛いのは……私だね！ (I'm so cute!)
+(I'm so cute!)(I'm so cute!)
+「……え？ ちょっぴり盛りすぎ？」
+いいの！カワイイなら全部正解！ (All right!)
+明日も私だけのライブで変身しちゃおっと♪ (One love & Peace♪)
+ (One love & Peace♪)</div>
+        </div>
+      </section>
+
+      <!-- ================= レビューセクション ================= -->
+      <section class="review-section" id="reviews">
+        <h2 class="review-heading">レビュー</h2>
+
+        <form class="review-form" id="reviewForm">
+          <div class="form-row">
+            <label for="reviewerName">お名前（ニックネーム）</label>
+            <input type="text" id="reviewerName" placeholder="例：リスナーA" required />
+          </div>
+          <div class="form-row">
+            <label for="reviewTrack">お気に入りの曲</label>
+            <select id="reviewTrack">
+              <option value="アルバム全体">アルバム全体</option>
+              <option value="1. 暗黒天使メルちゃん♡">1. 暗黒天使メルちゃん♡</option>
+              <option value="2. Electric Drive">2. Electric Drive</option>
+              <option value="3. 猫耳で行こう♪">3. 猫耳で行こう♪</option>
+              <option value="4. Eternal Innocent ロリババア同窓会に行く">4. Eternal Innocent ロリババア同窓会に行く</option>
+              <option value="5. マコ様の破壊力が高すぎます(；ﾟ∀ﾟ)">5. マコ様の破壊力が高すぎます(；ﾟ∀ﾟ)</option>
+              <option value="6. 量産型の悲哀">6. 量産型の悲哀</option>
+              <option value="7. 恋のミッションでごじゃる！ニンニン">7. 恋のミッションでごじゃる！ニンニン</option>
+              <option value="8. お部屋で変身タイム☆">8. お部屋で変身タイム☆</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="reviewText">感想・レビュー</label>
+            <textarea id="reviewText" placeholder="楽曲の感想をお気軽にお書きください！" required></textarea>
+          </div>
+          <button type="submit" class="submit-btn" id="submitBtn">レビューを投稿する</button>
+          <p class="review-status" id="reviewStatus"></p>
+        </form>
+
+        <div class="review-list" id="reviewList"></div>
+      </section>
+
+    </main>
+
+    <!-- ================= フッター ================= -->
+    <footer class="site-footer">
+      <div class="ai-notice-box">
+        <img src="logo-ai.svg" alt="AI" class="ai-logo-img" />
+        <p class="ai-notice-text">
+          作曲とイラストに AI 生成を使用しています。<br />
+          The music and illustrations for this CD were created using AI.
+        </p>
+      </div>
+
+      <p class="copyright">Copyright 2026 Toro-Mitsu,StudioAllrights reserved.</p>
+    </footer>
+  </div>
+
+  <script>
+    const REVIEW_API_URL = 'https://script.google.com/macros/s/AKfycbwU3msBE6UYUrHllwTe8x0ap1ADhvPMBqjhWtngifeg21W4k94yHyc9X_coBmuyItY/exec';
+
+    const menuToggle = document.getElementById('menuToggle');
+    const navDrawer = document.getElementById('navDrawer');
+    const navOverlay = document.getElementById('navOverlay');
+    const navLinks = navDrawer.querySelectorAll('a');
+
+    function toggleMenu(forceClose = false) {
+      const isOpen = forceClose ? false : !navDrawer.classList.contains('open');
+      navDrawer.classList.toggle('open', isOpen);
+      navOverlay.classList.toggle('open', isOpen);
+      menuToggle.classList.toggle('active', isOpen);
+      menuToggle.setAttribute('aria-expanded', String(isOpen));
+    }
+
+    menuToggle.addEventListener('click', () => toggleMenu());
+    navOverlay.addEventListener('click', () => toggleMenu(true));
+    navLinks.forEach(link => {
+      link.addEventListener('click', () => toggleMenu(true));
+    });
+
+    const reviewForm = document.getElementById('reviewForm');
+    const reviewList = document.getElementById('reviewList');
+    const reviewStatus = document.getElementById('reviewStatus');
+    const submitBtn = document.getElementById('submitBtn');
+
+    function escapeHTML(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function renderReviews(items) {
+      if (!items || items.length === 0) {
+        reviewList.innerHTML = '<p style="font-size:13.5px; color:#777;">まだレビューはありません。最初の感想をぜひお寄せください！</p>';
+        return;
+      }
+      reviewList.innerHTML = items.map(item => `
+        <div class="review-item">
+          <div class="review-item-header">
+            <div>
+              <span class="review-author">${escapeHTML(item.name)}</span>
+              <span class="review-track-tag">${escapeHTML(item.track)}</span>
+            </div>
+            <span class="review-date">${escapeHTML(item.date)}</span>
+          </div>
+          <div class="review-comment">${escapeHTML(item.text)}</div>
+        </div>
+      `).join('');
+    }
+
+    async function loadSharedReviews() {
+      if (!REVIEW_API_URL) {
+        reviewList.innerHTML = '<p style="font-size:13px; color:#777;">※共有レビュー連携URLが未設定です。</p>';
+        return;
+      }
+      reviewList.innerHTML = '<p style="font-size:13.5px; color:#777;">レビューを読み込んでいます...</p>';
+      try {
+        const res = await fetch(`${REVIEW_API_URL}?t=${Date.now()}`);
+        const data = await res.json();
+        renderReviews(data.reviews || []);
+      } catch (err) {
+        reviewList.innerHTML = '<p style="font-size:13.5px; color:#c00;">レビューの読み込みに失敗しました。</p>';
+      }
+    }
+
+    reviewForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('reviewerName').value.trim();
+      const track = document.getElementById('reviewTrack').value;
+      const text = document.getElementById('reviewText').value.trim();
+      if (!name || !text) return;
+
+      submitBtn.disabled = true;
+      reviewStatus.textContent = '投稿中...';
+
+      try {
+        await fetch(REVIEW_API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ name, track, text })
+        });
+        reviewForm.reset();
+        reviewStatus.textContent = 'レビューを投稿しました！反映まで数秒お待ちください。';
+        setTimeout(() => {
+          loadSharedReviews();
+          reviewStatus.textContent = '';
+        }, 1500);
+      } catch (err) {
+        reviewStatus.textContent = '投稿中にエラーが発生しました。';
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    loadSharedReviews();
+  </script>
+</body>
+</html>
       --accent-pink: #ff2a85;
       --text-main: #1a1a1a;
       --text-sub: #555555;
