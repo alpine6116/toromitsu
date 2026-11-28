@@ -436,10 +436,28 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 12px;
+      padding: 12px 0;
       user-select: none;
       -webkit-user-select: none;
       touch-action: none;
+    }
+
+    @media screen and (max-width: 767px) {
+      .lightbox-modal {
+        padding: 0;
+      }
+      .lightbox-stage {
+        max-width: 100vw;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+      }
+      .lightbox-img {
+        width: 100vw;
+        max-width: 100vw;
+        max-height: 100vh;
+        max-height: 100dvh;
+      }
     }
 
     .lightbox-modal.open {
