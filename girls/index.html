@@ -1747,7 +1747,103 @@
         reviewForm.reset();
         reviewStatus.textContent = 'レビューを投稿しました！反映まで数秒お待ちください。';
         setTimeout(() => {
-          // 画像ギャラリーのポップアップ拡大・ピンチ/ダブルタップズーム・パン・横スワイプ
+          loadSharedReviews();
+          reviewStatus.textContent = '';
+        }, 1500);
+      } catch (err) {
+        reviewStatus.textContent = '投稿中にエラーが発生しました。';
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+
+
+    // ヘッダーの格納は行わず、スマホ縦画面でテキストが潜り込む位置からヘッダー下端にかけて画像を徐々に透明（0）にする
+    (function setupGradualArtworkFade() {
+      const portraitMq = window.matchMedia('(max-width: 767px) and (orientation: portrait)');
+      const headerEl = document.querySelector('.site-header');
+      const sections = Array.from(document.querySelectorAll('.track-section')).map(sec => ({
+        sec,
+        wrap: sec.querySelector('.track-artwork-wrap'),
+        img: sec.querySelector('.track-artwork'),
+        body: sec.querySelector('.track-body')
+      })).filter(item => item.wrap && item.img && item.body);
+
+      let ticking = false;
+
+      function getHeaderBottom() {
+        if (!headerEl) {
+          return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 56;
+        }
+        return Math.max(0, headerEl.getBoundingClientRect().bottom);
+      }
+
+      function resetSectionStyle(wrap, img) {
+        wrap.classList.remove('is-text-under');
+        img.style.opacity = '';
+      }
+
+      function updateGradualOpacity() {
+        ticking = false;
+        const isPortraitMobile = portraitMq.matches;
+        const headerBottom = getHeaderBottom();
+
+        sections.forEach(({ sec, wrap, img, body }) => {
+          if (!isPortraitMobile) {
+            resetSectionStyle(wrap, img);
+            return;
+          }
+
+          const secRect = sec.getBoundingClientRect();
+          const wrapRect = wrap.getBoundingClientRect();
+          const bodyRect = body.getBoundingClientRect();
+
+          // セクションが画面内にない場合はリセット
+          if (secRect.bottom <= headerBottom || secRect.top >= window.innerHeight) {
+            resetSectionStyle(wrap, img);
+            return;
+          }
+
+          // テキストが画像エリアの下端（wrapRect.bottom）から潜り込み始め、ヘッダー下端（headerBottom）に達したときに完全透明（opacity: 0）
+          const startY = wrapRect.bottom;
+          const endY = Math.min(startY - 1, headerBottom);
+          const span = startY - endY;
+
+          if (bodyRect.top >= startY) {
+            resetSectionStyle(wrap, img);
+            return;
+          }
+
+          wrap.classList.add('is-text-under');
+
+          if (bodyRect.top <= endY || span <= 0) {
+            img.style.opacity = '0';
+          } else {
+            const progress = (startY - bodyRect.top) / span;
+            const clamped = Math.max(0, Math.min(1, progress));
+            img.style.opacity = String(1 - clamped);
+          }
+        });
+      }
+
+      function scheduleUpdate() {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(updateGradualOpacity);
+        }
+      }
+
+      window.addEventListener('scroll', scheduleUpdate, { passive: true });
+      window.addEventListener('resize', scheduleUpdate, { passive: true });
+      if (portraitMq.addEventListener) {
+        portraitMq.addEventListener('change', scheduleUpdate);
+      }
+      window.addEventListener('load', scheduleUpdate);
+      updateGradualOpacity();
+    })();
+
+    // 画像ギャラリーのポップアップ拡大・ピンチ/ダブルタップズーム・パン・横スワイプ
     (function setupGalleryLightbox() {
       const modal = document.getElementById('lightboxModal');
       const stage = document.getElementById('lightboxStage');
@@ -2057,101 +2153,6 @@
       });
     })();
 
-    loadSharedReviews();
-          reviewStatus.textContent = '';
-        }, 1500);
-      } catch (err) {
-        reviewStatus.textContent = '投稿中にエラーが発生しました。';
-      } finally {
-        submitBtn.disabled = false;
-      }
-    });
-
-
-
-    // ヘッダーの格納は行わず、スマホ縦画面でテキストが潜り込む位置からヘッダー下端にかけて画像を徐々に透明（0）にする
-    (function setupGradualArtworkFade() {
-      const portraitMq = window.matchMedia('(max-width: 767px) and (orientation: portrait)');
-      const headerEl = document.querySelector('.site-header');
-      const sections = Array.from(document.querySelectorAll('.track-section')).map(sec => ({
-        sec,
-        wrap: sec.querySelector('.track-artwork-wrap'),
-        img: sec.querySelector('.track-artwork'),
-        body: sec.querySelector('.track-body')
-      })).filter(item => item.wrap && item.img && item.body);
-
-      let ticking = false;
-
-      function getHeaderBottom() {
-        if (!headerEl) {
-          return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 56;
-        }
-        return Math.max(0, headerEl.getBoundingClientRect().bottom);
-      }
-
-      function resetSectionStyle(wrap, img) {
-        wrap.classList.remove('is-text-under');
-        img.style.opacity = '';
-      }
-
-      function updateGradualOpacity() {
-        ticking = false;
-        const isPortraitMobile = portraitMq.matches;
-        const headerBottom = getHeaderBottom();
-
-        sections.forEach(({ sec, wrap, img, body }) => {
-          if (!isPortraitMobile) {
-            resetSectionStyle(wrap, img);
-            return;
-          }
-
-          const secRect = sec.getBoundingClientRect();
-          const wrapRect = wrap.getBoundingClientRect();
-          const bodyRect = body.getBoundingClientRect();
-
-          // セクションが画面内にない場合はリセット
-          if (secRect.bottom <= headerBottom || secRect.top >= window.innerHeight) {
-            resetSectionStyle(wrap, img);
-            return;
-          }
-
-          // テキストが画像エリアの下端（wrapRect.bottom）から潜り込み始め、ヘッダー下端（headerBottom）に達したときに完全透明（opacity: 0）
-          const startY = wrapRect.bottom;
-          const endY = Math.min(startY - 1, headerBottom);
-          const span = startY - endY;
-
-          if (bodyRect.top >= startY) {
-            resetSectionStyle(wrap, img);
-            return;
-          }
-
-          wrap.classList.add('is-text-under');
-
-          if (bodyRect.top <= endY || span <= 0) {
-            img.style.opacity = '0';
-          } else {
-            const progress = (startY - bodyRect.top) / span;
-            const clamped = Math.max(0, Math.min(1, progress));
-            img.style.opacity = String(1 - clamped);
-          }
-        });
-      }
-
-      function scheduleUpdate() {
-        if (!ticking) {
-          ticking = true;
-          requestAnimationFrame(updateGradualOpacity);
-        }
-      }
-
-      window.addEventListener('scroll', scheduleUpdate, { passive: true });
-      window.addEventListener('resize', scheduleUpdate, { passive: true });
-      if (portraitMq.addEventListener) {
-        portraitMq.addEventListener('change', scheduleUpdate);
-      }
-      window.addEventListener('load', scheduleUpdate);
-      updateGradualOpacity();
-    })();
 
     loadSharedReviews();
   </script>
