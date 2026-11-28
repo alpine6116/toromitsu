@@ -295,8 +295,11 @@
         position: sticky;
         top: var(--sticky-top);
         z-index: 30;
-        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+        box-shadow: none;
         transition: top 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .track-artwork-wrap.is-text-under {
+        box-shadow: none;
       }
       .track-body {
         position: relative;
