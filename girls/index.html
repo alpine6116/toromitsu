@@ -280,8 +280,8 @@
       .track-artwork-wrap.is-text-under {
         background-color: transparent;
       }
-      .track-artwork.is-dimmed {
-        opacity: 0.15;
+      .track-artwork {
+        transition: none;
       }
       .lyrics-text {
         font-weight: 500;
@@ -1294,27 +1294,12 @@
     const navOverlay = document.getElementById('navOverlay');
     const navLinks = navDrawer.querySelectorAll('a');
 
-    const siteHeader = document.querySelector('.site-header');
-
-    function setHeaderHidden(hidden) {
-      if (!siteHeader) return;
-      const shouldHide = Boolean(hidden) && !navDrawer.classList.contains('open');
-      siteHeader.classList.toggle('is-hidden', shouldHide);
-      document.documentElement.style.setProperty('--sticky-top', shouldHide ? '0px' : 'var(--header-height)');
-    }
-
     function toggleMenu(forceClose = false) {
       const isOpen = forceClose ? false : !navDrawer.classList.contains('open');
-      if (isOpen) {
-        setHeaderHidden(false);
-      }
       navDrawer.classList.toggle('open', isOpen);
       navOverlay.classList.toggle('open', isOpen);
       menuToggle.classList.toggle('active', isOpen);
       menuToggle.setAttribute('aria-expanded', String(isOpen));
-      if (!isOpen && window.scrollY > 120) {
-        setHeaderHidden(true);
-      }
     }
 
     menuToggle.addEventListener('click', () => toggleMenu());
@@ -1523,57 +1508,11 @@
     });
 
 
-    // スクロール方向に応じてヘッダーを出し入れし、表示領域を広く確保する
-    (function setupAutoHideHeader() {
-      const headerH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 56;
-      let lastScrollY = window.scrollY || 0;
-      let deltaAccumulator = 0;
-      let ticking = false;
 
-      function handleScroll() {
-        ticking = false;
-        const currentY = Math.max(0, window.scrollY || 0);
-        const diff = currentY - lastScrollY;
-        lastScrollY = currentY;
-
-        if (navDrawer.classList.contains('open')) {
-          deltaAccumulator = 0;
-          setHeaderHidden(false);
-          return;
-        }
-
-        if (currentY <= headerH) {
-          deltaAccumulator = 0;
-          setHeaderHidden(false);
-          return;
-        }
-
-        if ((diff > 0 && deltaAccumulator < 0) || (diff < 0 && deltaAccumulator > 0)) {
-          deltaAccumulator = 0;
-        }
-        deltaAccumulator += diff;
-
-        if (deltaAccumulator > 14 && currentY > headerH + 24) {
-          setHeaderHidden(true);
-          deltaAccumulator = 0;
-        } else if (deltaAccumulator < -8) {
-          setHeaderHidden(false);
-          deltaAccumulator = 0;
-        }
-      }
-
-      window.addEventListener('scroll', () => {
-        if (!ticking) {
-          ticking = true;
-          requestAnimationFrame(handleScroll);
-        }
-      }, { passive: true });
-    })();
-
-
-    // テキスト（.track-body）は透けさせず、潜り込むタイミングで画像（.track-artwork）の透過度を0.15にして下のテキストを透けさせる
-    (function setupArtworkDimForTextSeeThrough() {
+    // ヘッダーの格納は行わず、スマホ縦画面でテキストが潜り込む位置からヘッダー下端にかけて画像を徐々に透明（0）にする
+    (function setupGradualArtworkFade() {
       const portraitMq = window.matchMedia('(max-width: 767px) and (orientation: portrait)');
+      const headerEl = document.querySelector('.site-header');
       const sections = Array.from(document.querySelectorAll('.track-section')).map(sec => ({
         sec,
         wrap: sec.querySelector('.track-artwork-wrap'),
@@ -1583,14 +1522,26 @@
 
       let ticking = false;
 
-      function updateOverlapDim() {
+      function getHeaderBottom() {
+        if (!headerEl) {
+          return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 56;
+        }
+        return Math.max(0, headerEl.getBoundingClientRect().bottom);
+      }
+
+      function resetSectionStyle(wrap, img) {
+        wrap.classList.remove('is-text-under');
+        img.style.opacity = '';
+      }
+
+      function updateGradualOpacity() {
         ticking = false;
         const isPortraitMobile = portraitMq.matches;
+        const headerBottom = getHeaderBottom();
 
         sections.forEach(({ sec, wrap, img, body }) => {
           if (!isPortraitMobile) {
-            wrap.classList.remove('is-text-under');
-            img.classList.remove('is-dimmed');
+            resetSectionStyle(wrap, img);
             return;
           }
 
@@ -1598,19 +1549,38 @@
           const wrapRect = wrap.getBoundingClientRect();
           const bodyRect = body.getBoundingClientRect();
 
-          // セクションが画面内にあり、かつ画像エリア（.track-artwork-wrap）の下端よりテキスト領域（.track-body）の上端が上にある状態
-          const isInSection = secRect.top < window.innerHeight && secRect.bottom > 0;
-          const isTextUnderArtwork = isInSection && (bodyRect.top < wrapRect.bottom - 1) && (bodyRect.bottom > wrapRect.top + 10);
+          // セクションが画面内にない場合はリセット
+          if (secRect.bottom <= headerBottom || secRect.top >= window.innerHeight) {
+            resetSectionStyle(wrap, img);
+            return;
+          }
 
-          wrap.classList.toggle('is-text-under', isTextUnderArtwork);
-          img.classList.toggle('is-dimmed', isTextUnderArtwork);
+          // テキストが画像エリアの下端（wrapRect.bottom）から潜り込み始め、ヘッダー下端（headerBottom）に達したときに完全透明（opacity: 0）
+          const startY = wrapRect.bottom;
+          const endY = Math.min(startY - 1, headerBottom);
+          const span = startY - endY;
+
+          if (bodyRect.top >= startY) {
+            resetSectionStyle(wrap, img);
+            return;
+          }
+
+          wrap.classList.add('is-text-under');
+
+          if (bodyRect.top <= endY || span <= 0) {
+            img.style.opacity = '0';
+          } else {
+            const progress = (startY - bodyRect.top) / span;
+            const clamped = Math.max(0, Math.min(1, progress));
+            img.style.opacity = String(1 - clamped);
+          }
         });
       }
 
       function scheduleUpdate() {
         if (!ticking) {
           ticking = true;
-          requestAnimationFrame(updateOverlapDim);
+          requestAnimationFrame(updateGradualOpacity);
         }
       }
 
@@ -1620,7 +1590,7 @@
         portraitMq.addEventListener('change', scheduleUpdate);
       }
       window.addEventListener('load', scheduleUpdate);
-      updateOverlapDim();
+      updateGradualOpacity();
     })();
 
     loadSharedReviews();
