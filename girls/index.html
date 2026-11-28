@@ -7,7 +7,7 @@
   <style>
     :root {
       --header-height: 56px;
-      --salmon-bg: #daf2fa;
+      --salmon-bg: #f69686;
       --accent-pink: #ff2a85;
       --text-main: #1a1a1a;
       --text-sub: #555555;
@@ -73,7 +73,6 @@
       gap: 6px;
     }
 
-    /* 左側ロゴ（スマホ画面幅に合わせて自動縮小し、中央ロゴと被らないように調整） */
     .brand-logo {
       display: flex;
       align-items: center;
@@ -92,7 +91,6 @@
       display: block;
     }
 
-    /* 中央タイトルロゴ＆品番 */
     .album-title-group {
       display: flex;
       align-items: baseline;
@@ -264,7 +262,6 @@
       object-fit: cover;
     }
 
-    /* スマホ縦長表示時：画像を最前面(z-index: 30)に固定し、歌詞が画像の下へ潜り込むように設定 */
     @media screen and (max-width: 767px) and (orientation: portrait) {
       .track-artwork-wrap {
         position: -webkit-sticky;
@@ -331,6 +328,7 @@
       word-break: break-word;
     }
 
+    /* ================= レビューセクション ================= */
     .review-section {
       position: relative;
       z-index: 40;
@@ -370,6 +368,13 @@
       font-weight: 700;
       margin-bottom: 6px;
       color: #333333;
+    }
+
+    .form-hint {
+      font-size: 11.5px;
+      font-weight: 400;
+      color: #777777;
+      margin-left: 4px;
     }
 
     .form-row input,
@@ -435,6 +440,8 @@
       align-items: center;
       margin-bottom: 8px;
       font-size: 13px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .review-author {
@@ -453,9 +460,30 @@
       margin-left: 8px;
     }
 
+    .review-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
     .review-date {
       color: #888888;
       font-size: 12px;
+    }
+
+    .edit-open-btn {
+      background: #f0f0f3;
+      color: #444444;
+      border: 1px solid #d5d5da;
+      border-radius: 4px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .edit-open-btn:hover {
+      background: #e4e4e9;
     }
 
     .review-comment {
@@ -464,6 +492,68 @@
       white-space: pre-wrap;
     }
 
+    /* インライン編集フォーム */
+    .inline-edit-box {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed #dddddd;
+      background: #fcfcfd;
+      padding: 12px;
+      border-radius: 6px;
+    }
+
+    .inline-edit-box .form-row {
+      margin-bottom: 10px;
+    }
+
+    .edit-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .save-edit-btn {
+      background-color: var(--accent-pink);
+      color: #ffffff;
+      border: none;
+      border-radius: 5px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cancel-edit-btn {
+      background-color: #e5e5e5;
+      color: #333333;
+      border: none;
+      border-radius: 5px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .delete-edit-btn {
+      background-color: #ffffff;
+      color: #d93025;
+      border: 1px solid #d93025;
+      border-radius: 5px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-left: auto;
+    }
+
+    .edit-msg {
+      font-size: 12.5px;
+      margin-top: 8px;
+      color: #d93025;
+    }
+
+    /* ================= フッター ================= */
     .site-footer {
       position: relative;
       z-index: 40;
@@ -577,7 +667,7 @@
 やめてー！ その生温かい目で見守らないで！
 『キャラ』が！ 私の孤高の『キャラ』が『ブレイク』しちゃう！
 お願いだから、もっと私を特別扱い『ハブ』にしてーっ！
-机の上の魔導書 禁忌の呪文を詠唱中
+机の上の魔導書　禁忌の呪文を詠唱中
 [Classmate]
 「あ、その新しい漫画貸して！ 後で読みたい！」
 漫画じゃないし！ 世界を終わらせる黙示録（もくしろく）だし！
@@ -1041,6 +1131,10 @@
             <label for="reviewText">感想・レビュー</label>
             <textarea id="reviewText" placeholder="楽曲の感想をお気軽にお書きください！" required></textarea>
           </div>
+          <div class="form-row">
+            <label for="reviewPasscode">編集用パスコード<span class="form-hint">（後から自分の投稿を編集・削除したい場合は任意の数字や文字を入力してください）</span></label>
+            <input type="text" id="reviewPasscode" placeholder="例：1234（未入力でも投稿できます）" autocomplete="off" />
+          </div>
           <button type="submit" class="submit-btn" id="submitBtn">レビューを投稿する</button>
           <p class="review-status" id="reviewStatus"></p>
         </form>
@@ -1067,6 +1161,18 @@
   <script>
     const REVIEW_API_URL = 'https://script.google.com/macros/s/AKfycbwU3msBE6UYUrHllwTe8x0ap1ADhvPMBqjhWtngifeg21W4k94yHyc9X_coBmuyItY/exec';
 
+    const TRACK_OPTIONS = [
+      'アルバム全体',
+      '1. 暗黒天使メルちゃん♡',
+      '2. Electric Drive',
+      '3. 猫耳で行こう♪',
+      '4. Eternal Innocent ロリババア同窓会に行く',
+      '5. マコ様の破壊力が高すぎます(；ﾟ∀ﾟ)',
+      '6. 量産型の悲哀',
+      '7. 恋のミッションでごじゃる！ニンニン',
+      '8. お部屋で変身タイム☆'
+    ];
+
     const menuToggle = document.getElementById('menuToggle');
     const navDrawer = document.getElementById('navDrawer');
     const navOverlay = document.getElementById('navOverlay');
@@ -1091,6 +1197,9 @@
     const reviewStatus = document.getElementById('reviewStatus');
     const submitBtn = document.getElementById('submitBtn');
 
+    let currentReviews = [];
+    let editingId = null;
+
     function escapeHTML(str) {
       return String(str).replace(/[&<>"']/g, m => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -1098,23 +1207,143 @@
     }
 
     function renderReviews(items) {
-      if (!items || items.length === 0) {
+      currentReviews = items || [];
+      if (currentReviews.length === 0) {
         reviewList.innerHTML = '<p style="font-size:13.5px; color:#777;">まだレビューはありません。最初の感想をぜひお寄せください！</p>';
         return;
       }
-      reviewList.innerHTML = items.map(item => `
-        <div class="review-item">
-          <div class="review-item-header">
-            <div>
-              <span class="review-author">${escapeHTML(item.name)}</span>
-              <span class="review-track-tag">${escapeHTML(item.track)}</span>
+      reviewList.innerHTML = currentReviews.map(item => {
+        const isEditing = (editingId === item.id);
+        const optionsHtml = TRACK_OPTIONS.map(opt =>
+          `<option value="${escapeHTML(opt)}" ${opt === item.track ? 'selected' : ''}>${escapeHTML(opt)}</option>`
+        ).join('');
+
+        return `
+          <div class="review-item" data-id="${item.id}">
+            <div class="review-item-header">
+              <div>
+                <span class="review-author">${escapeHTML(item.name)}</span>
+                <span class="review-track-tag">${escapeHTML(item.track)}</span>
+              </div>
+              <div class="review-meta-right">
+                <span class="review-date">${escapeHTML(item.date)}</span>
+                ${item.id ? `<button type="button" class="edit-open-btn" onclick="openEdit(${item.id})">編集</button>` : ''}
+              </div>
             </div>
-            <span class="review-date">${escapeHTML(item.date)}</span>
+            <div class="review-comment">${escapeHTML(item.text)}</div>
+            ${isEditing ? `
+              <div class="inline-edit-box">
+                <div class="form-row">
+                  <label>お名前</label>
+                  <input type="text" id="editName-${item.id}" value="${escapeHTML(item.name)}" />
+                </div>
+                <div class="form-row">
+                  <label>お気に入りの曲</label>
+                  <select id="editTrack-${item.id}">${optionsHtml}</select>
+                </div>
+                <div class="form-row">
+                  <label>感想・レビュー</label>
+                  <textarea id="editText-${item.id}">${escapeHTML(item.text)}</textarea>
+                </div>
+                <div class="form-row">
+                  <label>編集用パスコード（投稿時に設定したもの）</label>
+                  <input type="password" id="editPass-${item.id}" placeholder="パスコードを入力" autocomplete="off" />
+                </div>
+                <div class="edit-actions">
+                  <button type="button" class="save-edit-btn" onclick="submitEdit(${item.id})">変更を保存</button>
+                  <button type="button" class="cancel-edit-btn" onclick="cancelEdit()">キャンセル</button>
+                  <button type="button" class="delete-edit-btn" onclick="deleteReview(${item.id})">この投稿を削除</button>
+                </div>
+                <div class="edit-msg" id="editMsg-${item.id}"></div>
+              </div>
+            ` : ''}
           </div>
-          <div class="review-comment">${escapeHTML(item.text)}</div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
+
+    window.openEdit = function(id) {
+      editingId = (editingId === id) ? null : id;
+      renderReviews(currentReviews);
+    };
+
+    window.cancelEdit = function() {
+      editingId = null;
+      renderReviews(currentReviews);
+    };
+
+    window.submitEdit = async function(id) {
+      const name = document.getElementById(`editName-${id}`).value.trim();
+      const track = document.getElementById(`editTrack-${id}`).value;
+      const text = document.getElementById(`editText-${id}`).value.trim();
+      const passcode = document.getElementById(`editPass-${id}`).value.trim();
+      const msgEl = document.getElementById(`editMsg-${id}`);
+
+      if (!name || !text) {
+        msgEl.textContent = 'お名前と感想を入力してください。';
+        return;
+      }
+      if (!passcode) {
+        msgEl.textContent = '編集用パスコードを入力してください。';
+        return;
+      }
+
+      msgEl.style.color = '#444444';
+      msgEl.textContent = '更新中...';
+
+      try {
+        const res = await fetch(REVIEW_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'update', id, name, track, text, passcode })
+        });
+        const result = await res.json();
+        if (result.status === 'ok') {
+          editingId = null;
+          await loadSharedReviews();
+        } else {
+          msgEl.style.color = '#d93025';
+          msgEl.textContent = result.message || '更新に失敗しました。パスコードを確認してください。';
+        }
+      } catch (err) {
+        // CORSでレスポンスが読めない場合でもGAS側処理完了後に再読み込みして確認
+        editingId = null;
+        setTimeout(() => loadSharedReviews(), 1200);
+      }
+    };
+
+    window.deleteReview = async function(id) {
+      const passcode = document.getElementById(`editPass-${id}`).value.trim();
+      const msgEl = document.getElementById(`editMsg-${id}`);
+
+      if (!passcode) {
+        msgEl.textContent = '削除するには編集用パスコードを入力してください。';
+        return;
+      }
+      if (!confirm('本当にこのレビューを削除しますか？')) return;
+
+      msgEl.style.color = '#444444';
+      msgEl.textContent = '削除中...';
+
+      try {
+        const res = await fetch(REVIEW_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', id, passcode })
+        });
+        const result = await res.json();
+        if (result.status === 'ok') {
+          editingId = null;
+          await loadSharedReviews();
+        } else {
+          msgEl.style.color = '#d93025';
+          msgEl.textContent = result.message || '削除に失敗しました。パスコードを確認してください。';
+        }
+      } catch (err) {
+        editingId = null;
+        setTimeout(() => loadSharedReviews(), 1200);
+      }
+    };
 
     async function loadSharedReviews() {
       if (!REVIEW_API_URL) {
@@ -1136,6 +1365,7 @@
       const name = document.getElementById('reviewerName').value.trim();
       const track = document.getElementById('reviewTrack').value;
       const text = document.getElementById('reviewText').value.trim();
+      const passcode = document.getElementById('reviewPasscode').value.trim();
       if (!name || !text) return;
 
       submitBtn.disabled = true;
@@ -1146,7 +1376,7 @@
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ name, track, text })
+          body: JSON.stringify({ action: 'create', name, track, text, passcode })
         });
         reviewForm.reset();
         reviewStatus.textContent = 'レビューを投稿しました！反映まで数秒お待ちください。';
