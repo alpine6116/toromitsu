@@ -1644,9 +1644,10 @@
     const menuToggle = document.getElementById('menuToggle');
     const navDrawer = document.getElementById('navDrawer');
     const navOverlay = document.getElementById('navOverlay');
-    const navLinks = navDrawer.querySelectorAll('a');
+    const navLinks = navDrawer ? navDrawer.querySelectorAll('a') : [];
 
     function toggleMenu(forceClose = false) {
+      if (!menuToggle || !navDrawer || !navOverlay) return;
       const isOpen = forceClose ? false : !navDrawer.classList.contains('open');
       navDrawer.classList.toggle('open', isOpen);
       navOverlay.classList.toggle('open', isOpen);
@@ -1654,8 +1655,8 @@
       menuToggle.setAttribute('aria-expanded', String(isOpen));
     }
 
-    menuToggle.addEventListener('click', () => toggleMenu());
-    navOverlay.addEventListener('click', () => toggleMenu(true));
+    if (menuToggle) menuToggle.addEventListener('click', () => toggleMenu());
+    if (navOverlay) navOverlay.addEventListener('click', () => toggleMenu(true));
     navLinks.forEach(link => {
       link.addEventListener('click', () => toggleMenu(true));
     });
@@ -1675,6 +1676,7 @@
     }
 
     function renderReviews(items) {
+      if (!reviewList) return;
       currentReviews = items || [];
       if (currentReviews.length === 0) {
         reviewList.innerHTML = '<p style="font-size:13.5px; color:#777;">まだレビューはありません。最初の感想をぜひお寄せください！</p>';
@@ -1774,7 +1776,6 @@
           msgEl.textContent = result.message || '更新に失敗しました。パスコードを確認してください。';
         }
       } catch (err) {
-        // CORSでレスポンスが読めない場合でもGAS側処理完了後に再読み込みして確認
         editingId = null;
         setTimeout(() => loadSharedReviews(), 1200);
       }
@@ -1814,6 +1815,7 @@
     };
 
     async function loadSharedReviews() {
+      if (!reviewList) return;
       if (!REVIEW_API_URL) {
         reviewList.innerHTML = '<p style="font-size:13px; color:#777;">※共有レビュー連携URLが未設定です。</p>';
         return;
@@ -1828,124 +1830,38 @@
       }
     }
 
-    reviewForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('reviewerName').value.trim();
-      const track = document.getElementById('reviewTrack').value;
-      const text = document.getElementById('reviewText').value.trim();
-      const passcode = document.getElementById('reviewPasscode').value.trim();
-      if (!name || !text) return;
+    if (reviewForm) {
+      reviewForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('reviewerName').value.trim();
+        const track = document.getElementById('reviewTrack').value;
+        const text = document.getElementById('reviewText').value.trim();
+        const passcode = document.getElementById('reviewPasscode').value.trim();
+        if (!name || !text) return;
 
-      submitBtn.disabled = true;
-      reviewStatus.textContent = '投稿中...';
+        if (submitBtn) submitBtn.disabled = true;
+        if (reviewStatus) reviewStatus.textContent = '投稿中...';
 
-      try {
-        await fetch(REVIEW_API_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'create', name, track, text, passcode })
-        });
-        reviewForm.reset();
-        reviewStatus.textContent = 'レビューを投稿しました！反映まで数秒お待ちください。';
-        setTimeout(() => {
-      
-    // 歌詞とクレジット下部の SAMPLE 試聴ボタン（sample-01.mp3 ～ sample-08.mp3）再生制御
-    (function setupSampleAudioPlayer() {
-      const buttons = Array.from(document.querySelectorAll('.sample-btn'));
-      if (buttons.length === 0) return;
-
-      const audio = new Audio();
-      audio.preload = 'none';
-      let activeBtn = null;
-
-      function setLabel(btn, text) {
-        const span = btn.querySelector('span:last-child');
-        if (span) span.textContent = text;
-      }
-
-      function updateButtonState(btn, state) {
-        if (!btn) return;
-        const playing = state === 'playing';
-        btn.classList.toggle('is-playing', playing);
-        btn.setAttribute('aria-pressed', String(playing));
-        if (playing) {
-          setLabel(btn, 'STOP');
-        } else if (state === 'error') {
-          setLabel(btn, 'SAMPLE (NO FILE)');
-        } else {
-          setLabel(btn, 'SAMPLE');
-        }
-      }
-
-      function stopCurrent() {
-        audio.pause();
-        if (activeBtn) {
-          updateButtonState(activeBtn, 'idle');
-          activeBtn = null;
-        }
-      }
-
-      buttons.forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const srcUrl = btn.getAttribute('data-src');
-          if (!srcUrl) return;
-
-          if (activeBtn === btn && !audio.paused) {
-            stopCurrent();
-            return;
-          }
-
-          const prevBtn = activeBtn;
-          stopCurrent();
-          if (prevBtn && prevBtn !== btn) {
-            updateButtonState(prevBtn, 'idle');
-          }
-
-          activeBtn = btn;
-          updateButtonState(btn, 'playing');
-
-          try {
-            const resolvedUrl = new URL(srcUrl, window.location.href).href;
-            if (audio.getAttribute('data-current-src') !== resolvedUrl) {
-              audio.src = resolvedUrl;
-              audio.setAttribute('data-current-src', resolvedUrl);
-              audio.load();
-            }
-            audio.currentTime = 0;
-            await audio.play();
-          } catch (err) {
-            console.warn('MP3再生エラー:', srcUrl, err);
-            updateButtonState(btn, 'error');
-            activeBtn = null;
-          }
-        });
-      });
-
-      audio.addEventListener('ended', () => {
-        stopCurrent();
-      });
-
-      audio.addEventListener('error', () => {
-        console.warn('MP3読み込みエラー:', audio.src);
-        if (activeBtn) {
-          updateButtonState(activeBtn, 'error');
-          activeBtn = null;
+        try {
+          await fetch(REVIEW_API_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'create', name, track, text, passcode })
+          });
+          reviewForm.reset();
+          if (reviewStatus) reviewStatus.textContent = 'レビューを投稿しました！反映まで数秒お待ちください。';
+          setTimeout(() => {
+            loadSharedReviews();
+            if (reviewStatus) reviewStatus.textContent = '';
+          }, 1500);
+        } catch (err) {
+          if (reviewStatus) reviewStatus.textContent = '投稿中にエラーが発生しました。';
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
         }
       });
-    })();
-
-    loadSharedReviews();
-          reviewStatus.textContent = '';
-        }, 1500);
-      } catch (err) {
-        reviewStatus.textContent = '投稿中にエラーが発生しました。';
-      } finally {
-        submitBtn.disabled = false;
-      }
-    });
-
-
+    }
 
     // ヘッダーの格納は行わず、スマホ縦画面でテキストが潜り込む位置からヘッダー下端にかけて画像を徐々に透明（0）にする
     (function setupGradualArtworkFade() {
@@ -1987,13 +1903,11 @@
           const wrapRect = wrap.getBoundingClientRect();
           const bodyRect = body.getBoundingClientRect();
 
-          // セクションが画面内にない場合はリセット
           if (secRect.bottom <= headerBottom || secRect.top >= window.innerHeight) {
             resetSectionStyle(wrap, img);
             return;
           }
 
-          // テキストが画像エリアの下端（wrapRect.bottom）から潜り込み始め、ヘッダー下端（headerBottom）に達したときに完全透明（opacity: 0）
           const startY = wrapRect.bottom;
           const endY = Math.min(startY - 1, headerBottom);
           const span = startY - endY;
@@ -2059,7 +1973,6 @@
       let panX = 0;
       let panY = 0;
 
-      // 1本指 / スワイプ / パン用
       let isTouchingOne = false;
       let touchStartX = 0;
       let touchStartY = 0;
@@ -2068,7 +1981,6 @@
       let swipeDeltaX = 0;
       let lastTapTime = 0;
 
-      // 2本指ピンチ用
       let isPinching = false;
       let pinchStartDist = 0;
       let pinchStartScale = 1;
@@ -2293,7 +2205,6 @@
             (e.changedTouches[0]?.clientY ?? touchStartY) - touchStartY
           );
 
-          // タップ判定（ダブルタップでズーム切替）
           if (movedDist < 12 && scale <= 1) {
             const now = Date.now();
             if (now - lastTapTime < 300) {
@@ -2331,7 +2242,6 @@
         }
       });
 
-      // PC向けダブルクリックズーム対応
       imgEl.addEventListener('dblclick', (e) => {
         if (scale > 1) {
           resetZoom(true);
@@ -2341,8 +2251,103 @@
       });
     })();
 
-
     loadSharedReviews();
   </script>
+  <script>
+    // 歌詞とクレジット下部の SAMPLE 試聴ボタン（sample-01.mp3 ～ sample-08.mp3）独立再生制御
+    (function setupSampleAudioPlayer() {
+      function initSampleButtons() {
+        const buttons = Array.from(document.querySelectorAll('.sample-btn'));
+        if (buttons.length === 0) return;
+
+        const audio = new Audio();
+        audio.preload = 'none';
+        let activeBtn = null;
+
+        function setLabel(btn, text) {
+          const span = btn.querySelector('span:last-child');
+          if (span) span.textContent = text;
+        }
+
+        function updateButtonState(btn, state) {
+          if (!btn) return;
+          const playing = state === 'playing';
+          btn.classList.toggle('is-playing', playing);
+          btn.setAttribute('aria-pressed', String(playing));
+          if (playing) {
+            setLabel(btn, 'STOP');
+          } else if (state === 'error') {
+            setLabel(btn, 'SAMPLE (NO FILE)');
+          } else {
+            setLabel(btn, 'SAMPLE');
+          }
+        }
+
+        function stopCurrent() {
+          audio.pause();
+          if (activeBtn) {
+            updateButtonState(activeBtn, 'idle');
+            activeBtn = null;
+          }
+        }
+
+        buttons.forEach(btn => {
+          if (btn.dataset.sampleBound === '1') return;
+          btn.dataset.sampleBound = '1';
+
+          btn.addEventListener('click', async () => {
+            const srcUrl = btn.getAttribute('data-src');
+            if (!srcUrl) return;
+
+            if (activeBtn === btn && !audio.paused) {
+              stopCurrent();
+              return;
+            }
+
+            const prevBtn = activeBtn;
+            stopCurrent();
+            if (prevBtn && prevBtn !== btn) {
+              updateButtonState(prevBtn, 'idle');
+            }
+
+            activeBtn = btn;
+            updateButtonState(btn, 'playing');
+
+            try {
+              const resolvedUrl = new URL(srcUrl, window.location.href).href;
+              if (audio.getAttribute('data-current-src') !== resolvedUrl) {
+                audio.src = resolvedUrl;
+                audio.setAttribute('data-current-src', resolvedUrl);
+                audio.load();
+              }
+              audio.currentTime = 0;
+              await audio.play();
+            } catch (err) {
+              console.warn('MP3再生エラー:', srcUrl, err);
+              updateButtonState(btn, 'error');
+              activeBtn = null;
+            }
+          });
+        });
+
+        audio.addEventListener('ended', () => {
+          stopCurrent();
+        });
+
+        audio.addEventListener('error', () => {
+          console.warn('MP3読み込みエラー:', audio.src);
+          if (activeBtn) {
+            updateButtonState(activeBtn, 'error');
+            activeBtn = null;
+          }
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSampleButtons, { once: true });
+      } else {
+        initSampleButtons();
+      }
+    })();</script>
 </body>
 </html>
