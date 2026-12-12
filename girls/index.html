@@ -283,7 +283,59 @@
       .track-artwork {
         transition: none;
       }
-      .lyrics-text {
+      /* ================= 試聴SAMPLEボタン ================= */
+    .sample-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 28px;
+      border-radius: 9999px;
+      border: 2px solid var(--accent-pink);
+      background: linear-gradient(135deg, #ff3b94 0%, #ff2a85 52%, #ff66a8 100%);
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      line-height: 1;
+      cursor: pointer;
+      margin-bottom: 18px;
+      transition: transform 0.18s ease, background 0.22s ease, border-color 0.22s ease, color 0.22s ease;
+    }
+
+    .sample-btn:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, #ff2488 0%, #e81a74 55%, #ff529c 100%);
+      border-color: #e81a74;
+    }
+
+    .sample-btn:active {
+      transform: scale(0.97);
+    }
+
+    .sample-btn.is-playing {
+      background: linear-gradient(135deg, #1b1b24 0%, #2d2336 100%);
+      border-color: var(--accent-pink);
+      color: #ff8bc0;
+    }
+
+    .sample-btn-indicator {
+      display: inline-block;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 6px 0 6px 10px;
+      border-color: transparent transparent transparent currentColor;
+    }
+
+    .sample-btn.is-playing .sample-btn-indicator {
+      width: 10px;
+      height: 12px;
+      border: none;
+      border-left: 3.5px solid currentColor;
+      border-right: 3.5px solid currentColor;
+    }
+
+    .lyrics-text {
         font-weight: 500;
         color: #000000;
       }
@@ -879,6 +931,7 @@
           <div class="track-credits">
             <span>歌詞 Lyrics：蜜ヰ(Mitsui)</span>
           </div>
+          <button type="button" class="sample-btn" data-src="sample-01.mp3" aria-pressed="false"><span class="sample-btn-indicator" aria-hidden="true"></span><span>SAMPLE</span></button>
           <div class="lyrics-text">[Meru]
 「ふふふ……ついに封印を解く時が来たわ。
 ひれ伏しなさい、三次元の愚民ども！
@@ -988,6 +1041,7 @@
             <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
             <span>Vocal sampling：とろ美 (Toromi)</span>
           </div>
+          <button type="button" class="sample-btn" data-src="sample-02.mp3" aria-pressed="false"><span class="sample-btn-indicator" aria-hidden="true"></span><span>SAMPLE</span></button>
           <div class="lyrics-text">[Yuki]「 アオイちゃんこのクルマどうしたの？」
 
 [Aoi]「ザンクレで買ったんや！『お客様だけの大特価』やで！」
@@ -1079,6 +1133,7 @@
             <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
             <span>Vocal sampling：とろ美 (Toromi)</span>
           </div>
+          <button type="button" class="sample-btn" data-src="sample-03.mp3" aria-pressed="false"><span class="sample-btn-indicator" aria-hidden="true"></span><span>SAMPLE</span></button>
           <div class="lyrics-text">別に……誰かに分かってほしいわけじゃないし
 思いがけない休校の午後 静かすぎる街
 楽しそうに群れる人達 誰の噂話？
@@ -1141,6 +1196,7 @@
             <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
             <span>Vocal sampling：とろ美 (Toromi)</span>
           </div>
+          <button type="button" class="sample-btn" data-src="sample-04.mp3" aria-pressed="false"><span class="sample-btn-indicator" aria-hidden="true"></span><span>SAMPLE</span></button>
           <div class="lyrics-text">漆黒のヴェール
 長き封印を解き放ちて舞い降りたこの宴
 クローゼットの奥底の礼服（ふく）を纏えば
@@ -1195,6 +1251,7 @@
             <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
             <span>Vocal sampling：とろ美 (Toromi)</span>
           </div>
+          <button type="button" class="sample-btn" data-src="sample-05.mp3" aria-pressed="false"><span class="sample-btn-indicator" aria-hidden="true"></span><span>SAMPLE</span></button>
           <div class="lyrics-text">「お帰りなさいませ」言っただけで声が裏返りそう
 ソファで読書するその横顔、天使ですか？
 10歳のマコ様、破壊力が高すぎますっ！
@@ -1255,6 +1312,7 @@
             <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
             <span>Vocal sampling：とろ美 (Toromi)</span>
           </div>
+          <button type="button" class="sample-btn" data-src="sample-06.mp3" aria-pressed="false"><span class="sample-btn-indicator" aria-hidden="true"></span><span>SAMPLE</span></button>
           <div class="lyrics-text">「ねえ見て、今日の推し様のビジュやばくない？」
 「まって、可愛すぎる！」
 「あの前髪の分け目とかもう…無理、しんどい」
@@ -1321,6 +1379,7 @@
             <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
             <span>Vocal sampling：とろ美 (Toromi)</span>
           </div>
+          <button type="button" class="sample-btn" data-src="sample-07.mp3" aria-pressed="false"><span class="sample-btn-indicator" aria-hidden="true"></span><span>SAMPLE</span></button>
           <div class="lyrics-text">「ターゲット発見！ 今日も笑顔が眩しいでごじゃる！」
 （シュタタタッ）
 楓子はね、ただいまより隠密護衛ミッションを開始するでごじゃる！
@@ -1390,6 +1449,7 @@
             <span>歌詞 Lyrics：蜜ヰ (Mitsui)</span>
             <span>Vocal sampling：とろ美 (Toromi)</span>
           </div>
+          <button type="button" class="sample-btn" data-src="sample-08.mp3" aria-pressed="false"><span class="sample-btn-indicator" aria-hidden="true"></span><span>SAMPLE</span></button>
           <div class="lyrics-text">お部屋の中はマイペースでいこう (Take it easy! )
 誰にも邪魔させない私の秘密 (My sweet room!)
 
@@ -1789,7 +1849,67 @@
         reviewForm.reset();
         reviewStatus.textContent = 'レビューを投稿しました！反映まで数秒お待ちください。';
         setTimeout(() => {
-          loadSharedReviews();
+          // 歌詞上部の SAMPLE 試聴ボタン（sample-01.mp3 ～ sample-08.mp3）再生制御
+    (function setupSampleAudioPlayer() {
+      const buttons = Array.from(document.querySelectorAll('.sample-btn'));
+      if (buttons.length === 0) return;
+
+      const audio = new Audio();
+      audio.preload = 'none';
+      let activeBtn = null;
+
+      function updateButtonState(btn, playing) {
+        if (!btn) return;
+        btn.classList.toggle('is-playing', playing);
+        btn.setAttribute('aria-pressed', String(playing));
+      }
+
+      function stopCurrent() {
+        audio.pause();
+        if (activeBtn) {
+          updateButtonState(activeBtn, false);
+          activeBtn = null;
+        }
+      }
+
+      buttons.forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const srcUrl = btn.getAttribute('data-src');
+          if (!srcUrl) return;
+
+          if (activeBtn === btn && !audio.paused) {
+            stopCurrent();
+            return;
+          }
+
+          stopCurrent();
+          activeBtn = btn;
+          updateButtonState(btn, true);
+
+          try {
+            if (audio.getAttribute('data-current-src') !== srcUrl) {
+              audio.src = srcUrl;
+              audio.setAttribute('data-current-src', srcUrl);
+              audio.currentTime = 0;
+            }
+            await audio.play();
+          } catch (err) {
+            updateButtonState(btn, false);
+            activeBtn = null;
+          }
+        });
+      });
+
+      audio.addEventListener('ended', () => {
+        stopCurrent();
+      });
+
+      audio.addEventListener('error', () => {
+        stopCurrent();
+      });
+    })();
+
+    loadSharedReviews();
           reviewStatus.textContent = '';
         }, 1500);
       } catch (err) {
