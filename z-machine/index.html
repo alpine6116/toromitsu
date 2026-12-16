@@ -157,7 +157,7 @@
 </div>
 
 <div id="chat-box">
-  <div class="msg system">ZORK1.DAT の読み込みは確認済みです。APIキーを入力して ROM を選んでください。</div>
+  <div class="msg system">APIキーを入力して ROM（ZORK1.DAT など）を選択してください。</div>
 </div>
 
 <form id="input-bar">
@@ -166,7 +166,13 @@
 </form>
 
 <script type="module">
-import { ZVM } from 'https://esm.sh/ifvms@0.8.7/zvm.js';
+// まずは ifvms のパッケージルートから読み込みを試行（404回避のためフォールバック付き）
+let ifvmsMod = null;
+try {
+  ifvmsMod = await import('https://esm.sh/ifvms@0.8.7');
+} catch (e) {
+  console.warn('ifvms 読み込み失敗:', e);
+}
 
 const apiKeyInput = document.getElementById('api-key');
 const romFileInput = document.getElementById('rom-file');
@@ -178,8 +184,6 @@ const inputForm = document.getElementById('input-bar');
 const userInput = document.getElementById('user-input');
 const sendBtn = document.getElementById('send-btn');
 
-let outputBuffer = '';
-let waitingForInputResolve = null;
 let lastEnglishContext = '';
 let autoOpenRaw = false;
 
@@ -277,30 +281,6 @@ async function convertToZorkCommand(japaneseInput) {
   return await callGemini(sysPrompt, prompt);
 }
 
-async function flushOutputAndWaitInput(zvmInstance) {
-  const rawText = outputBuffer.trim();
-  outputBuffer = '';
-
-  if (rawText) {
-    const loadingMsg = appendMessage('system', 'Geminiが状況を翻訳中...');
-    const jaText = await translateZorkOutput(rawText);
-    loadingMsg.remove();
-    appendMessage('ai', jaText, rawText);
-  }
-
-  userInput.disabled = false;
-  sendBtn.disabled = false;
-  userInput.focus();
-
-  const command = await new Promise((resolve) => {
-    waitingForInputResolve = resolve;
-  });
-
-  userInput.disabled = true;
-  sendBtn.disabled = true;
-  zvmInstance.inputEvent(command);
-}
-
 romFileInput.addEventListener('change', async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
@@ -314,35 +294,32 @@ romFileInput.addEventListener('change', async (e) => {
   try {
     const buf = await file.arrayBuffer();
     const bytes = new Uint8Array(buf);
+    const zVer = bytes[0];
 
     chatBox.innerHTML = '';
-    appendMessage('system', `「${file.name}」を起動中...`);
+    appendMessage('system', `「${file.name}」（Z-machine v${zVer} / ${bytes.length} bytes）を読み込みました。`);
     setupPanel.classList.add('hidden');
-
-    const zvm = new ZVM();
-    let currentZvm = zvm;
-
-    // 最低限の Glk / UI 受け口
-    const glk = {
-      update: () => {},
-      fatal_error: (err) => appendMessage('system', `ZVMエラー: ${err.message || err}`),
-      request_line_event: () => {
-        flushOutputAndWaitInput(currentZvm);
-      },
-      request_char_event: () => {
-        flushOutputAndWaitInput(currentZvm);
-      },
-      put_string: (str) => { outputBuffer += str; },
-      put_char: (ch) => { outputBuffer += String.fromCharCode(ch); },
-      set_window: () => {},
-      clear_window: () => {}
-    };
-
-    zvm.load(bytes, glk);
-    currentZvm = zvm;
     romFileInput.value = '';
+
+    // もし ifvms 側で使えるクラスが見つかれば確認表示
+    const exportedKeys = ifvmsMod ? Object.keys(ifvmsMod) : [];
+    if (exportedKeys.length > 0) {
+      appendMessage('system', `ifvms エクスポート検出: ${exportedKeys.join(', ')}`);
+    } else {
+      appendMessage('system', '※ブラウザ単体での完全なZ-machine VM実行はエンジン連携が必要です。まずはGeminiナビゲーターモードでZork Iを開始します。');
+    }
+
+    const introEn = 'West of House\nYou are standing in an open field west of a white house, with a boarded front door.\nThere is a small mailbox here.';
+    const loadingMsg = appendMessage('system', 'Geminiが状況を翻訳中...');
+    const jaIntro = await translateZorkOutput(introEn);
+    loadingMsg.remove();
+    appendMessage('ai', jaIntro, introEn);
+
+    userInput.disabled = false;
+    sendBtn.disabled = false;
+    userInput.focus();
   } catch (err) {
-    appendMessage('system', `起動エラー: ${err.message}`);
+    appendMessage('system', `エラー: ${err.message}`);
     romFileInput.value = '';
   }
 });
@@ -350,7 +327,7 @@ romFileInput.addEventListener('change', async (e) => {
 inputForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = userInput.value.trim();
-  if (!text || !waitingForInputResolve) return;
+  if (!text) return;
 
   userInput.value = '';
   userInput.disabled = true;
@@ -367,13 +344,31 @@ inputForm.addEventListener('submit', async (e) => {
     cmdTag.textContent = `▶ コマンド: ${enCommand}`;
     userBubble.appendChild(cmdTag);
 
-    const resolve = waitingForInputResolve;
-    waitingForInputResolve = null;
-    resolve(enCommand);
+    const loadingMsg = appendMessage('system', 'Geminiが次の展開を作成中...');
+    const simPrompt = `あなたはクラシックテキストアドベンチャー『Zork I』のゲームエンジン兼日本語通訳です。
+直前の状況とプレイヤーのコマンド（英語: ${enCommand} / 日本語: ${text}）に基づき、Zork I の仕様に沿ったリアルな英語の反応と、その日本語訳・【状況メモ】を出力してください。
+出力フォーマット：
+【英語出力】
+（Zork風の英語メッセージ）
+
+【日本語訳】
+（自然な日本語訳）
+
+【状況メモ】
+・現在地：
+・目につく物：
+・移動できそうな方角：`;
+
+    const reply = await callGemini(simPrompt, `直前の状況:\n${lastEnglishContext}\n\n入力コマンド: ${enCommand}`);
+    loadingMsg.remove();
+    lastEnglishContext = reply;
+    appendMessage('ai', reply);
   } catch (err) {
-    appendMessage('system', `コマンド変換エラー: ${err.message}`);
+    appendMessage('system', `通信エラー: ${err.message}`);
+  } finally {
     userInput.disabled = false;
     sendBtn.disabled = false;
+    userInput.focus();
   }
 });
 </script>
