@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Zork × Gemini 日本語アドベンチャー</title>
+<!-- JSZM (JavaScript Z-Machine) をCDNから読み込み -->
+<script src="https://cdn.jsdelivr.net/gh/DLehenbauer/jszm@master/jszm.js"></script>
+<style>
+  :root {
+    --bg: #121417;
+    --panel: #1e2228;
+    --border: #2e343d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #3fb950;
+    --user-msg: #1f6feb;
+    --ai-msg: #262c36;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--panel);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  header h1 { font-size: 1rem; font-weight: 600; color: var(--accent); }
+  .header-btns { display: flex; gap: 6px; }
+  button.sm-btn {
+    background: #2d333b;
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  /* 設定パネル */
+  #setup-panel {
+    background: var(--panel);
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #setup-panel.hidden { display: none; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+  .field label { color: var(--muted); }
+  .field input[type="password"], .field input[type="text"], .field input[type="file"] {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+  }
+  /* チャットエリア */
+  #chat-box {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .msg {
+    max-width: 88%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    line-height: 1.55;
+    font-size: 0.95rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.ai {
+    align-self: flex-start;
+    background: var(--ai-msg);
+    border: 1px solid var(--border);
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--user-msg);
+    color: #fff;
+  }
+  .msg.system {
+    align-self: center;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: center;
+  }
+  details.raw-en {
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  details.raw-en summary { cursor: pointer; }
+  /* 入力エリア */
+  #input-bar {
+    background: var(--panel);
+    padding: 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+  }
+  #user-input {
+    flex: 1;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 10px 14px;
+    font-size: 1rem;
+    outline: none;
+  }
+  #send-btn {
+    background: var(--accent);
+    color: #000;
+    font-weight: bold;
+    border: none;
+    border-radius: 20px;
+    padding: 0 18px;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  #send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ZORK × Gemini</h1>
+  <div class="header-btns">
+    <button class="sm-btn" id="toggle-raw-btn">原文表示: 折りたたみ</button>
+    <button class="sm-btn" id="toggle-setup-btn">設定 / ROM読込</button>
+  </div>
+</header>
+
+<div id="setup-panel">
+  <div class="field">
+    <label for="api-key">Gemini API キー（ブラウザ内にのみ保存）</label>
+    <input type="password" id="api-key" placeholder="AIzaSy...">
+  </div>
+  <div class="field">
+    <label for="rom-file">Zork ROMファイル（.z3 / .z5 / .dat）を選択</label>
+    <input type="file" id="rom-file" accept=".z1,.z2,.z3,.z4,.z5,.z8,.dat">
+  </div>
+</div>
+
+<div id="chat-box">
+  <div class="msg system">上部の「設定 / ROM読込」から Gemini APIキーを入力し、Zork のROMファイルを選択してください。</div>
+</div>
+
+<form id="input-bar">
+  <input type="text" id="user-input" placeholder="日本語で行動を入力（例：郵便受けを開ける）" disabled autocomplete="off">
+  <button type="submit" id="send-btn" disabled>送信</button>
+</form>
+
+<script>
+const apiKeyInput = document.getElementById('api-key');
+const romFileInput = document.getElementById('rom-file');
+const setupPanel = document.getElementById('setup-panel');
+const toggleSetupBtn = document.getElementById('toggle-setup-btn');
+const toggleRawBtn = document.getElementById('toggle-raw-btn');
+const chatBox = document.getElementById('chat-box');
+const inputForm = document.getElementById('input-bar');
+const userInput = document.getElementById('user-input');
+const sendBtn = document.getElementById('send-btn');
+
+let outputBuffer = "";
+let waitingForInputResolve = null;
+let lastEnglishContext = "";
+let autoOpenRaw = false;
+
+// 保存済みAPIキーの復元
+apiKeyInput.value = localStorage.getItem('gemini_zork_api_key') || '';
+apiKeyInput.addEventListener('change', () => {
+  localStorage.setItem('gemini_zork_api_key', apiKeyInput.value.trim());
+});
+
+toggleSetupBtn.addEventListener('click', () => {
+  setupPanel.classList.toggle('hidden');
+});
+
+toggleRawBtn.addEventListener('click', () => {
+  autoOpenRaw = !autoOpenRaw;
+  toggleRawBtn.textContent = autoOpenRaw ? '原文表示: 常に開く' : '原文表示: 折りたたみ';
+  document.querySelectorAll('details.raw-en').forEach(el => el.open = autoOpenRaw);
+});
+
+function appendMessage(role, text, rawEnglish = null) {
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.textContent = text;
+
+  if (rawEnglish) {
+    const details = document.createElement('details');
+    details.className = 'raw-en';
+    if (autoOpenRaw) details.open = true;
+    const summary = document.createElement('summary');
+    summary.textContent = 'Z-machine 原文 (英語)';
+    const pre = document.createElement('div');
+    pre.style.marginTop = '4px';
+    pre.textContent = rawEnglish;
+    details.appendChild(summary);
+    details.appendChild(pre);
+    div.appendChild(details);
+  }
+
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+  return div;
+}
+
+// Gemini API 呼び出し関数
+async function callGemini(systemInstruction, userPrompt) {
+  const apiKey = apiKeyInput.value.trim();
+  if (!apiKey) throw new Error('Gemini APIキーが設定されていません。');
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+      generationConfig: { temperature: 0.3 }
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `APIエラー (${res.status})`);
+  }
+
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+}
+
+// Z-machine の英語出力を日本語に翻訳・整理
+async function translateZorkOutput(englishText) {
+  lastEnglishContext = englishText;
+  const sysPrompt = `あなたはクラシックテキストアドベンチャー『Zork』の優秀な日本語通訳兼ナビゲーターです。
+Z-machineから出力された英語テキストを、プレイヤーに分かりやすく自然な日本語に翻訳してください。
+ルール：
+1. 情景描写やセリフは雰囲気を活かして自然な日本語に訳す。
+2. 翻訳のあとに、【状況メモ】として「現在地」「目につく物・調べられそうな対象」「移動できそうな方角」を簡潔に箇条書きで添える（該当情報がない場合は省略可）。
+3. ネタバレはしない。`;
+
+  try {
+    return await callGemini(sysPrompt, `以下のZorkの出力を日本語にしてください:\n\n${englishText}`);
+  } catch (e) {
+    return `（※翻訳エラー: ${e.message}）\n\n${englishText}`;
+  }
+}
+
+// プレイヤーの日本語入力を Zork の英語コマンドに変換
+async function convertToZorkCommand(japaneseInput) {
+  // 英数字のみ（直接コマンド入力）の場合はそのまま通す
+  if (/^[a-zA-Z0-9\s.,'"!?-]+$/.test(japaneseInput)) {
+    return japaneseInput;
+  }
+
+  const sysPrompt = `あなたはテキストアドベンチャー『Zork』のコマンド変換器です。
+直前の英語の状況描写と、プレイヤーの「日本語の行動指示」をもとに、Zorkのパーサーが理解できる最もシンプルで正確な英語コマンド（1行のみ）を出力してください。
+ルール：
+- 余計な説明、挨拶、カギカッコ、ピリオドは一切出力せず、英語コマンド文字列だけを返すこと。
+- 例：「郵便受けを開ける」→ open mailbox
+- 例：「北へ行く」→ north
+- 例：「持ち物を確認する」→ inventory
+- 例：「チラシを読む」→ read leaflet
+- プレイヤーが「セーブ」と言ったら save、「ロード/復元」と言ったら restore を返す。`;
+
+  const prompt = `【直前の状況（英語）】\n${lastEnglishContext}\n\n【プレイヤーの日本語指示】\n${japaneseInput}`;
+  return await callGemini(sysPrompt, prompt);
+}
+
+// ROMファイルの読み込みと Z-machine 起動
+romFileInput.addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  if (!apiKeyInput.value.trim()) {
+    alert('先に Gemini API キーを入力してください。');
+    romFileInput.value = '';
+    return;
+  }
+
+  if (typeof JSZM === 'undefined') {
+    appendMessage('system', 'エラー: Z-machineエンジン(JSZM)の読み込みに失敗しました。ネット接続を確認してください。');
+    return;
+  }
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const storyData = new Uint8Array(arrayBuffer);
+
+    chatBox.innerHTML = '';
+    appendMessage('system', `「${file.name}」を読み込みました。ゲームを開始します...`);
+    setupPanel.classList.add('hidden');
+
+    startZMachine(storyData);
+  } catch (err) {
+    appendMessage('system', `ROM読み込みエラー: ${err.message}`);
+  }
+});
+
+// JSZM インタプリタの実行ループ
+async function startZMachine(storyData) {
+  outputBuffer = "";
+  const zm = new JSZM(storyData);
+
+  // テキスト出力フック
+  zm.print = function* (text) {
+    outputBuffer += text;
+  };
+
+  // 入力待ちフック（ここに来た時点で溜まった出力を翻訳して表示し、ユーザー入力を待つ）
+  zm.read = function* () {
+    const rawText = outputBuffer.trim();
+    outputBuffer = "";
+
+    if (rawText) {
+      const loadingMsg = appendMessage('system', 'Geminiが状況を翻訳中...');
+      const jaText = await translateZorkOutput(rawText);
+      loadingMsg.remove();
+      appendMessage('ai', jaText, rawText);
+    }
+
+    userInput.disabled = false;
+    sendBtn.disabled = false;
+    userInput.focus();
+
+    // ユーザーの入力が送信されるまで待機
+    const command = await new Promise((resolve) => {
+      waitingForInputResolve = resolve;
+    });
+
+    userInput.disabled = true;
+    sendBtn.disabled = true;
+    return command;
+  };
+
+  // セーブ・リストア（簡易ブラウザ保存対応）
+  zm.save = function* (data) {
+    try {
+      const b64 = btoa(String.fromCharCode(...data));
+      localStorage.setItem('zork_save_data', b64);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  zm.restore = function* () {
+    try {
+      const b64 = localStorage.getItem('zork_save_data');
+      if (!b64) return null;
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    } catch {
+      return null;
+    }
+  };
+
+  // ジェネレータの駆動
+  const gen = zm.run();
+  let step = gen.next();
+  while (!step.done) {
+    if (step.value instanceof Promise) {
+      const resolved = await step.value;
+      step = gen.next(resolved);
+    } else {
+      step = gen.next(step.value);
+    }
+  }
+
+  // ゲーム終了時の残り出力
+  if (outputBuffer.trim()) {
+    const jaText = await translateZorkOutput(outputBuffer.trim());
+    appendMessage('ai', jaText, outputBuffer.trim());
+  }
+  appendMessage('system', '--- ゲーム終了 ---');
+}
+
+// フォーム送信（日本語入力 → 英語コマンド変換 → Z-machineへ送信）
+inputForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = userInput.value.trim();
+  if (!text || !waitingForInputResolve) return;
+
+  userInput.value = '';
+  userInput.disabled = true;
+  sendBtn.disabled = true;
+
+  const userBubble = appendMessage('user', text);
+
+  try {
+    const enCommand = await convertToZorkCommand(text);
+    // 変換された英語コマンドを吹き出しに小さく追記
+    const cmdTag = document.createElement('div');
+    cmdTag.style.fontSize = '0.75rem';
+    cmdTag.style.opacity = '0.8';
+    cmdTag.style.marginTop = '4px';
+    cmdTag.textContent = `▶ コマンド: ${enCommand}`;
+    userBubble.appendChild(cmdTag);
+
+    const resolve = waitingForInputResolve;
+    waitingForInputResolve = null;
+    resolve(enCommand);
+  } catch (err) {
+    appendMessage('system', `コマンド変換エラー: ${err.message}`);
+    userInput.disabled = false;
+    sendBtn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
