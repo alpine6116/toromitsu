@@ -164,16 +164,20 @@
     color: var(--text);
   }
 
-  /* 挿絵画像（枠なし・完全グレースケール） */
-  .scene-art {
+  /* ブラウザ内蔵モノクロ線画（枠なし・完全モノクロ） */
+  .scene-art-wrap {
     flex-shrink: 0;
     align-self: flex-start;
+    width: 100%;
+    max-width: 320px;
+    margin: 2px 0 4px 0;
+  }
+  .scene-art-svg {
     display: block;
     width: 100%;
-    max-width: 340px;
     height: auto;
-    filter: grayscale(100%) contrast(115%);
-    margin: 2px 0 4px 0;
+    background: #f4f1ea;
+    color: #111111;
   }
 
   /* こちらの入力表示のみ枠あり・モノクロ */
@@ -268,9 +272,8 @@ const inputForm = document.getElementById('input-bar');
 const userInput = document.getElementById('user-input');
 
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
-const IMAGE_MODEL = 'gemini-2.5-flash-image';
-const AUTOSAVE_KEY = 'zork_autosave_slot_v2';
-const MANUALSAVE_KEY = 'zork_manualsave_slot_v2';
+const AUTOSAVE_KEY = 'zork_autosave_slot_v3';
+const MANUALSAVE_KEY = 'zork_manualsave_slot_v3';
 const GRID_X = 150;
 const GRID_Y = 80;
 const ORIGIN = 800;
@@ -279,6 +282,7 @@ let apiKey = (localStorage.getItem('gemini_zork_api_key') || '').trim();
 let romLoaded = false;
 let romName = '';
 let autoIllust = true;
+let currentRoomName = 'West of House';
 let lastEnglishScene = '';
 let historyLog = [];
 let chatMessages = [];
@@ -290,11 +294,105 @@ let mapState = {
   currentKey: null
 };
 
+// 決定的乱数（部屋名や場面ごとに一貫した線画を生成）
+function createRng(seedStr) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return function () {
+    h += 0x6d2b79f5;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// 費用ゼロ・API不要のモノクロペン画＆クロスハッチング SVG 生成
+function buildMonochromeInkSvg(roomName, sceneText) {
+  const combined = `${roomName || ''} ${sceneText || ''}`.toLowerCase();
+  const rng = createRng(`${roomName}|${sceneText}`);
+  const isDungeon = /(cellar|dungeon|cave|cavern|crypt|underground|passage|tunnel|chasm|grue|troll|maze|altar|temple|well|reservoir|dam|coal|mine)/.test(combined);
+  const isIndoor = /(kitchen|living|attic|house|room|hall|study|library|bedroom|stair|door|window|chimney|trophy)/.test(combined) && !/(west of house|north of house|behind house|south of house)/.test(combined);
+
+  let hatching = '';
+  // クロスハッチング（斜線影）
+  for (let i = 0; i < 42; i++) {
+    const x1 = Math.floor(rng() * 300);
+    const y1 = Math.floor(rng() * 340);
+    const len = 18 + Math.floor(rng() * 36);
+    const x2 = x1 + len;
+    const y2 = y1 + Math.floor(len * 0.75);
+    hatching += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#111111" stroke-width="0.9" opacity="0.65"/>`;
+  }
+
+  let sceneShapes = '';
+  if (isDungeon) {
+    // 中世ダンジョン・石柱・アーチ・中央の鎖（添付画像テイストの線画）
+    sceneShapes = `
+      <rect x="0" y="0" width="320" height="380" fill="#181818"/>
+      <path d="M25,360 L25,90 Q160,10 295,90 L295,360 Z" fill="#f4f1ea" stroke="#111111" stroke-width="3"/>
+      <path d="M62,360 L62,130 Q160,65 258,130 L258,360 Z" fill="#dcd7cc" stroke="#111111" stroke-width="2.5"/>
+      <path d="M102,360 L102,175 Q160,130 218,175 L218,360 Z" fill="#1d1d1d" stroke="#111111" stroke-width="2.5"/>
+      <rect x="20" y="90" width="34" height="270" fill="#ece8de" stroke="#111111" stroke-width="2.5"/>
+      <rect x="266" y="90" width="34" height="270" fill="#ece8de" stroke="#111111" stroke-width="2.5"/>
+      <line x1="160" y1="0" x2="160" y2="235" stroke="#111111" stroke-width="5" stroke-dasharray="10 5"/>
+      <polygon points="0,330 320,330 320,380 0,380" fill="#e6e1d6" stroke="#111111" stroke-width="2"/>
+    `;
+  } else if (isIndoor) {
+    // 屋内の部屋・窓・テーブル・棚の線画
+    sceneShapes = `
+      <rect x="0" y="0" width="320" height="380" fill="#f4f1ea"/>
+      <rect x="45" y="55" width="90" height="115" fill="#e2ddd2" stroke="#111111" stroke-width="2.5"/>
+      <line x1="90" y1="55" x2="90" y2="170" stroke="#111111" stroke-width="2"/>
+      <line x1="45" y1="112" x2="135" y2="112" stroke="#111111" stroke-width="2"/>
+      <rect x="180" y="75" width="95" height="95" fill="#dcd7cc" stroke="#111111" stroke-width="2.5"/>
+      <line x1="180" y1="110" x2="275" y2="110" stroke="#111111" stroke-width="2"/>
+      <line x1="180" y1="142" x2="275" y2="142" stroke="#111111" stroke-width="2"/>
+      <polygon points="0,275 320,275 320,380 0,380" fill="#e6e1d6" stroke="#111111" stroke-width="2"/>
+      <rect x="95" y="235" width="130" height="14" fill="#d4cfc3" stroke="#111111" stroke-width="2"/>
+      <line x1="108" y1="249" x2="108" y2="305" stroke="#111111" stroke-width="2.5"/>
+      <line x1="212" y1="249" x2="212" y2="305" stroke="#111111" stroke-width="2.5"/>
+    `;
+  } else {
+    // 屋外・森・家・郵便受けの線画
+    sceneShapes = `
+      <rect x="0" y="0" width="320" height="380" fill="#f4f1ea"/>
+      <path d="M0,235 Q160,210 320,240 L320,380 L0,380 Z" fill="#e5e0d5" stroke="#111111" stroke-width="2"/>
+      <polygon points="120,175 185,120 250,175" fill="#dcd7cc" stroke="#111111" stroke-width="2.5"/>
+      <rect x="132" y="175" width="106" height="75" fill="#ece8de" stroke="#111111" stroke-width="2.5"/>
+      <rect x="155" y="198" width="24" height="52" fill="#d4cfc3" stroke="#111111" stroke-width="2"/>
+      <rect x="196" y="192" width="24" height="22" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+      <line x1="58" y1="120" x2="58" y2="265" stroke="#111111" stroke-width="4"/>
+      <circle cx="58" cy="105" r="44" fill="#dcd7cc" stroke="#111111" stroke-width="2.5"/>
+      <rect x="66" y="255" width="22" height="16" rx="3" fill="#dcd7cc" stroke="#111111" stroke-width="2"/>
+      <line x1="77" y1="271" x2="77" y2="315" stroke="#111111" stroke-width="2.5"/>
+    `;
+  }
+
+  // 手前の石畳・地面テクスチャ線
+  let groundLines = '';
+  for (let y = 265; y < 372; y += 14) {
+    groundLines += `<line x1="15" y1="${y}" x2="305" y2="${y + (rng() * 6 - 3).toFixed(1)}" stroke="#111111" stroke-width="1.2" opacity="0.55"/>`;
+  }
+
+  return `
+    <svg class="scene-art-svg" viewBox="0 0 320 380" xmlns="http://www.w3.org/2000/svg">
+      ${sceneShapes}
+      ${groundLines}
+      ${hatching}
+      <rect x="6" y="6" width="308" height="368" fill="none" stroke="#111111" stroke-width="2.5"/>
+    </svg>
+  `;
+}
+
 function createSnapshot() {
   return {
     savedAt: new Date().toLocaleString('ja-JP'),
     romName,
     autoIllust,
+    currentRoomName,
     lastEnglishScene,
     historyLog,
     chatMessages,
@@ -305,13 +403,8 @@ function createSnapshot() {
 function saveToStorage(storageKey) {
   try {
     const data = createSnapshot();
-    // 容量節約のため保存時は画像データを除いたメッセージ履歴を保持
-    const slimData = {
-      ...data,
-      chatMessages: data.chatMessages.filter(m => m.role !== 'image')
-    };
-    localStorage.setItem(storageKey, JSON.stringify(slimData));
-    return slimData.savedAt;
+    localStorage.setItem(storageKey, JSON.stringify(data));
+    return data.savedAt;
   } catch {
     return null;
   }
@@ -329,6 +422,7 @@ function restoreFromStorage(storageKey) {
     romName = data.romName || 'ZORK1.DAT';
     romLoaded = true;
     autoIllust = data.autoIllust !== undefined ? data.autoIllust : true;
+    currentRoomName = data.currentRoomName || 'West of House';
     lastEnglishScene = data.lastEnglishScene || '';
     historyLog = Array.isArray(data.historyLog) ? data.historyLog : [];
     chatMessages = data.chatMessages;
@@ -385,7 +479,6 @@ function extractCommand(aiReply) {
   return m ? m[1].trim() : '';
 }
 
-// 部屋が変わったかどうかも返す
 function updateAutoMap(roomName, enCommand) {
   if (!roomName) return false;
 
@@ -521,16 +614,15 @@ function formatAiMessage(rawText) {
 }
 
 function renderMessageBubble(role, text) {
-  if (role === 'image') {
-    const img = document.createElement('img');
-    img.className = 'scene-art';
-    img.src = text;
-    img.alt = '挿絵';
-    chatBox.appendChild(img);
+  if (role === 'art') {
+    const wrap = document.createElement('div');
+    wrap.className = 'scene-art-wrap';
+    wrap.innerHTML = buildMonochromeInkSvg(currentRoomName, text);
+    chatBox.appendChild(wrap);
     requestAnimationFrame(() => {
       chatBox.scrollTop = chatBox.scrollHeight;
     });
-    return img;
+    return wrap;
   }
 
   const div = document.createElement('div');
@@ -642,51 +734,8 @@ async function callGemini(systemInstruction, userPrompt) {
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }
 
-// 80年代モノクロペン画・クロスハッチング調の挿絵を生成
-async function generateSceneIllustration(sceneText) {
-  if (!apiKey || !sceneText) return;
-  const loadingMsg = appendMessage('system', '挿絵を描画中...', false);
-
-  try {
-    const artPrompt = [
-      '1980s classic dark fantasy gamebook illustration, pure black and white pen and ink drawing, heavy cross-hatching, woodcut engraving texture, high contrast monochrome, dramatic shadows, vertical composition, no text, no frame, no border.',
-      'Scene to depict:',
-      sceneText
-    ].join('\n');
-
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: artPrompt }] }],
-        generationConfig: {
-          responseModalities: ['IMAGE']
-        }
-      })
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error?.message || `画像生成エラー (${res.status})`);
-    }
-
-    const data = await res.json();
-    const parts = data.candidates?.[0]?.content?.parts || [];
-    const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
-    loadingMsg.remove();
-
-    if (imgPart) {
-      const mime = imgPart.inlineData.mimeType || 'image/png';
-      const dataUrl = `data:${mime};base64,${imgPart.inlineData.data}`;
-      appendMessage('image', dataUrl, false);
-    } else {
-      appendMessage('system', '挿絵データを取得できませんでした。', false);
-    }
-  } catch (err) {
-    loadingMsg.remove();
-    appendMessage('system', `挿絵生成スキップ: ${err.message}`, false);
-  }
+function showFreeIllustration(sceneText) {
+  appendMessage('art', sceneText || currentRoomName);
 }
 
 async function startGameWithRom(file, hintEl) {
@@ -729,12 +778,12 @@ There is a small mailbox here.
     loadingMsg.remove();
     historyLog.push(`開始:\n${introText}`);
 
-    const startLoc = extractLocationName(introText) || 'West of House';
-    lastEnglishScene = extractEnglishScene(introText) || 'West of House, open field west of a white house with boarded front door and a small mailbox';
-    updateAutoMap(startLoc, '');
+    currentRoomName = extractLocationName(introText) || 'West of House';
+    lastEnglishScene = extractEnglishScene(introText) || 'West of House';
+    updateAutoMap(currentRoomName, '');
 
     if (autoIllust) {
-      await generateSceneIllustration(lastEnglishScene);
+      showFreeIllustration(lastEnglishScene);
     }
 
     appendMessage('ai', introText);
@@ -771,10 +820,10 @@ inputForm.addEventListener('submit', async (e) => {
     return;
   }
 
-  // 挿絵の手動生成・オンオフ
+  // 挿絵の手動表示・オンオフ（課金・API消費ゼロ）
   if (/^(絵を見る|イラスト|挿絵|絵)$/.test(lower)) {
     appendMessage('user', text, false);
-    await generateSceneIllustration(lastEnglishScene || 'Zork dark dungeon stone archway');
+    showFreeIllustration(lastEnglishScene || currentRoomName);
     return;
   }
 
@@ -870,9 +919,10 @@ inputForm.addEventListener('submit', async (e) => {
     if (engScene) lastEnglishScene = engScene;
 
     const movedToNewPlace = locName ? updateAutoMap(locName, cmdUsed) : false;
+    if (locName) currentRoomName = locName;
 
     if (autoIllust && movedToNewPlace) {
-      await generateSceneIllustration(lastEnglishScene || locName);
+      showFreeIllustration(lastEnglishScene || currentRoomName);
     }
 
     appendMessage('ai', reply);
