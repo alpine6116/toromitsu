@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Zork × Gemini 日本語アドベンチャー</title>
+<link rel="icon" href="data:,">
 <style>
   :root {
     --bg: #121417;
@@ -13,99 +14,212 @@
     --muted: #8b949e;
     --accent: #3fb950;
     --user-msg: #1f6feb;
-    --ai-msg: #262c36;
+    --ai-msg: #22272e;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
     background: var(--bg);
     color: var(--text);
     height: 100dvh;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
   }
-  header {
-    background: var(--panel);
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-  }
-  header h1 { font-size: 1rem; font-weight: 600; color: var(--accent); }
-  .header-btns { display: flex; gap: 6px; }
-  button.sm-btn {
-    background: #2d333b;
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 5px 10px;
-    border-radius: 6px;
-    font-size: 0.8rem;
-    cursor: pointer;
-  }
-  #setup-panel {
-    background: var(--panel);
-    padding: 12px 14px;
+
+  /* オートマップパネル（ヘッダーなし・常時表示） */
+  #map-panel {
+    flex-shrink: 0;
+    background: #161a20;
     border-bottom: 1px solid var(--border);
     display: flex;
     flex-direction: column;
-    gap: 10px;
   }
-  #setup-panel.hidden { display: none; }
-  .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
-  .field label { color: var(--muted); }
-  .field input[type="password"], .field input[type="text"], .field input[type="file"] {
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 8px;
+  .map-status-bar {
+    padding: 6px 12px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  #map-viewport {
+    position: relative;
+    width: 100%;
+    height: 190px;
+    overflow: auto;
+    background-image: radial-gradient(#2a3038 1px, transparent 1px);
+    background-size: 20px 20px;
+    touch-action: pan-x pan-y;
+  }
+  #map-canvas {
+    position: relative;
+    width: 1600px;
+    height: 1600px;
+  }
+  #map-lines {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1600px;
+    height: 1600px;
+    pointer-events: none;
+  }
+  .map-node {
+    position: absolute;
+    width: 116px;
+    min-height: 44px;
+    padding: 5px 6px;
+    background: #22272e;
+    border: 1px solid #444c56;
     border-radius: 6px;
-    font-size: 0.9rem;
+    font-size: 0.72rem;
+    line-height: 1.25;
+    color: var(--text);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
   }
+  .map-node.current {
+    border: 2px solid var(--accent);
+    background: #1b2e21;
+    color: #aff5b4;
+    font-weight: 600;
+    z-index: 2;
+  }
+  .map-node .floor-tag {
+    font-size: 0.65rem;
+    color: #79c0ff;
+    margin-top: 2px;
+  }
+
+  /* チャットエリア */
   #chat-box {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* チャット欄に表示される未設定時の「設定 / ROM読み込み」カード */
+  .setup-card {
+    flex-shrink: 0;
+    align-self: center;
+    width: 100%;
+    max-width: 440px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
     padding: 14px;
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
+  .setup-card-title {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.84rem;
+  }
+  .field label { color: var(--muted); }
+  .field input[type="password"],
+  .field input[type="file"] {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    width: 100%;
+  }
+  .setup-hint {
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
   .msg {
-    max-width: 88%;
-    padding: 10px 14px;
-    border-radius: 12px;
-    line-height: 1.55;
+    flex-shrink: 0;
+    display: block;
+    max-width: 92%;
+    padding: 12px 15px;
+    border-radius: 14px;
+    line-height: 1.7;
     font-size: 0.95rem;
+    letter-spacing: 0.02em;
     white-space: pre-wrap;
-    word-break: break-word;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+    line-break: strict;
   }
   .msg.ai {
     align-self: flex-start;
     background: var(--ai-msg);
     border: 1px solid var(--border);
+    border-top-left-radius: 4px;
   }
   .msg.user {
     align-self: flex-end;
     background: var(--user-msg);
     color: #fff;
+    border-top-right-radius: 4px;
   }
   .msg.system {
     align-self: center;
-    background: transparent;
+    max-width: 95%;
+    background: rgba(255, 255, 255, 0.04);
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    padding: 6px 12px;
+    border-radius: 8px;
     text-align: center;
   }
+  .msg.ai .sec-title {
+    display: inline-block;
+    margin-top: 8px;
+    margin-bottom: 2px;
+    padding: 1px 7px;
+    border-radius: 4px;
+    background: rgba(63, 185, 80, 0.16);
+    color: #7ee787;
+    font-weight: 600;
+    font-size: 0.84rem;
+  }
+  .msg.ai .sec-title:first-child { margin-top: 0; }
+  .msg.ai .cmd-line {
+    display: block;
+    padding: 4px 8px;
+    margin-bottom: 6px;
+    border-left: 3px solid var(--accent);
+    background: rgba(255, 255, 255, 0.04);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85rem;
+    color: #a5d6ff;
+  }
+
+  /* 入力エリア（ボタンなし・Enterで送信） */
   #input-bar {
+    flex-shrink: 0;
     background: var(--panel);
     padding: 10px;
     border-top: 1px solid var(--border);
     display: flex;
-    gap: 8px;
   }
   #user-input {
-    flex: 1;
+    width: 100%;
+    min-width: 0;
     background: var(--bg);
     color: var(--text);
     border: 1px solid var(--border);
@@ -114,90 +228,371 @@
     font-size: 1rem;
     outline: none;
   }
-  #send-btn {
-    background: var(--accent);
-    color: #000;
-    font-weight: bold;
-    border: none;
-    border-radius: 20px;
-    padding: 0 18px;
-    font-size: 0.95rem;
-    cursor: pointer;
+  #user-input:disabled {
+    opacity: 0.45;
   }
-  #send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 </style>
 </head>
 <body>
 
-<header>
-  <h1>ZORK × Gemini</h1>
-  <div class="header-btns">
-    <button class="sm-btn" id="toggle-setup-btn">設定 / ROM読込</button>
-  </div>
-</header>
-
-<div id="setup-panel">
-  <div class="field">
-    <label for="api-key">Gemini API キー（ブラウザ内にのみ保存）</label>
-    <input type="password" id="api-key" placeholder="AQ... または AIza...">
-  </div>
-  <div class="field">
-    <label for="rom-file">Zork ROMファイル（ZORK1.DAT など）を選択</label>
-    <input type="file" id="rom-file">
+<div id="map-panel">
+  <div class="map-status-bar" id="map-status">現在地: 未開始</div>
+  <div id="map-viewport">
+    <div id="map-canvas">
+      <svg id="map-lines" viewBox="0 0 1600 1600"></svg>
+    </div>
   </div>
 </div>
 
-<div id="chat-box">
-  <div class="msg system">APIキーを入力して、ZORK1.DAT を選択してください。</div>
-</div>
+<div id="chat-box"></div>
 
 <form id="input-bar">
-  <input type="text" id="user-input" placeholder="日本語で行動を入力（例：郵便受けを開ける）" disabled autocomplete="off">
-  <button type="submit" id="send-btn" disabled>送信</button>
+  <input type="text" id="user-input" placeholder="日本語で行動を入力（セーブ / ロード / 最初から も可）" disabled autocomplete="off">
 </form>
 
 <script>
-const apiKeyInput = document.getElementById('api-key');
-const romFileInput = document.getElementById('rom-file');
-const setupPanel = document.getElementById('setup-panel');
-const toggleSetupBtn = document.getElementById('toggle-setup-btn');
+const mapViewport = document.getElementById('map-viewport');
+const mapCanvas = document.getElementById('map-canvas');
+const mapLinesSvg = document.getElementById('map-lines');
+const mapStatus = document.getElementById('map-status');
 const chatBox = document.getElementById('chat-box');
 const inputForm = document.getElementById('input-bar');
 const userInput = document.getElementById('user-input');
-const sendBtn = document.getElementById('send-btn');
 
+const MODEL_NAME = 'gemini-3.5-flash-lite';
+const AUTOSAVE_KEY = 'zork_autosave_slot_v1';
+const MANUALSAVE_KEY = 'zork_manualsave_slot_v1';
+const GRID_X = 150;
+const GRID_Y = 80;
+const ORIGIN = 800;
+
+let apiKey = (localStorage.getItem('gemini_zork_api_key') || '').trim();
+let romLoaded = false;
+let romName = '';
 let historyLog = [];
+let chatMessages = []; // { role: 'user' | 'ai' | 'system', text: string }
+let setupCardEl = null;
 
-apiKeyInput.value = localStorage.getItem('gemini_zork_api_key') || '';
-apiKeyInput.addEventListener('input', () => {
-  localStorage.setItem('gemini_zork_api_key', apiKeyInput.value.trim());
-});
+let mapState = {
+  nodes: {},
+  edges: [],
+  currentKey: null
+};
 
-toggleSetupBtn.addEventListener('click', () => {
-  setupPanel.classList.toggle('hidden');
-});
+// セーブデータの作成・保存・復元
+function createSnapshot() {
+  return {
+    savedAt: new Date().toLocaleString('ja-JP'),
+    romName,
+    historyLog,
+    chatMessages,
+    mapState
+  };
+}
 
-function appendMessage(role, text) {
+function saveToStorage(storageKey) {
+  try {
+    const data = createSnapshot();
+    localStorage.setItem(storageKey, JSON.stringify(data));
+    return data.savedAt;
+  } catch {
+    return null;
+  }
+}
+
+function restoreFromStorage(storageKey) {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.chatMessages) || data.chatMessages.length === 0) {
+      return null;
+    }
+
+    romName = data.romName || 'ZORK1.DAT';
+    romLoaded = true;
+    historyLog = Array.isArray(data.historyLog) ? data.historyLog : [];
+    chatMessages = data.chatMessages;
+    mapState = data.mapState || { nodes: {}, edges: [], currentKey: null };
+
+    chatBox.innerHTML = '';
+    setupCardEl = null;
+    for (const m of chatMessages) {
+      renderMessageBubble(m.role, m.text);
+    }
+    renderMap(true);
+
+    if (apiKey) {
+      userInput.disabled = false;
+    }
+    return data.savedAt || '不明';
+  } catch {
+    return null;
+  }
+}
+
+function getDirectionDelta(cmd) {
+  const c = (cmd || '').toLowerCase().trim();
+  if (/^(n|north|go north)$/.test(c)) return { dx: 0, dy: -1, dz: 0 };
+  if (/^(s|south|go south)$/.test(c)) return { dx: 0, dy: 1, dz: 0 };
+  if (/^(e|east|go east)$/.test(c)) return { dx: 1, dy: 0, dz: 0 };
+  if (/^(w|west|go west)$/.test(c)) return { dx: -1, dy: 0, dz: 0 };
+  if (/^(ne|northeast)$/.test(c)) return { dx: 1, dy: -1, dz: 0 };
+  if (/^(nw|northwest)$/.test(c)) return { dx: -1, dy: -1, dz: 0 };
+  if (/^(se|southeast)$/.test(c)) return { dx: 1, dy: 1, dz: 0 };
+  if (/^(sw|southwest)$/.test(c)) return { dx: -1, dy: 1, dz: 0 };
+  if (/^(u|up|climb up|climb tree)$/.test(c)) return { dx: 0, dy: 0, dz: 1 };
+  if (/^(d|down|climb down)$/.test(c)) return { dx: 0, dy: 0, dz: -1 };
+  if (/^(enter|in|go in|enter window|enter house)$/.test(c)) return { dx: 1, dy: 0, dz: 0 };
+  if (/^(exit|out|go out|leave)$/.test(c)) return { dx: -1, dy: 0, dz: 0 };
+  return null;
+}
+
+function extractLocationName(aiReply) {
+  const m = aiReply.match(/・現在地[:：]\s*(.+)/);
+  if (m && m[1]) {
+    return m[1].trim().replace(/[（(].*?[）)]/g, '').trim() || m[1].trim();
+  }
+  return null;
+}
+
+function extractCommand(aiReply) {
+  const m = aiReply.match(/▶\s*英語コマンド[:：]\s*(.+)/);
+  return m ? m[1].trim() : '';
+}
+
+function updateAutoMap(roomName, enCommand) {
+  if (!roomName) return;
+
+  if (!mapState.currentKey || !mapState.nodes[mapState.currentKey]) {
+    const key = '0,0,0';
+    mapState.nodes[key] = { name: roomName, x: 0, y: 0, z: 0 };
+    mapState.currentKey = key;
+    renderMap(true);
+    return;
+  }
+
+  const prevNode = mapState.nodes[mapState.currentKey];
+  if (prevNode.name === roomName) {
+    renderMap(false);
+    return;
+  }
+
+  const existingEntry = Object.entries(mapState.nodes).find(([, n]) => n.name === roomName);
+  const delta = getDirectionDelta(enCommand);
+
+  let nextKey;
+  if (existingEntry) {
+    nextKey = existingEntry[0];
+  } else if (delta) {
+    let nx = prevNode.x + delta.dx;
+    let ny = prevNode.y + delta.dy;
+    let nz = prevNode.z + delta.dz;
+    if (delta.dz !== 0) {
+      nx += 1;
+      ny += (delta.dz > 0 ? -1 : 1);
+    }
+    nextKey = `${nx},${ny},${nz}`;
+    mapState.nodes[nextKey] = { name: roomName, x: nx, y: ny, z: nz };
+  } else {
+    const nx = prevNode.x + 1;
+    const ny = prevNode.y;
+    const nz = prevNode.z;
+    nextKey = `${nx},${ny},${nz}`;
+    mapState.nodes[nextKey] = { name: roomName, x: nx, y: ny, z: nz };
+  }
+
+  const edgeExists = mapState.edges.some(
+    e => (e.from === mapState.currentKey && e.to === nextKey) ||
+         (e.from === nextKey && e.to === mapState.currentKey)
+  );
+  if (!edgeExists && mapState.currentKey !== nextKey) {
+    mapState.edges.push({
+      from: mapState.currentKey,
+      to: nextKey,
+      vertical: Boolean(delta && delta.dz !== 0)
+    });
+  }
+
+  mapState.currentKey = nextKey;
+  renderMap(true);
+}
+
+function centerOnCurrentNode() {
+  if (!mapState.currentKey || !mapState.nodes[mapState.currentKey]) {
+    mapViewport.scrollLeft = ORIGIN - mapViewport.clientWidth / 2;
+    mapViewport.scrollTop = ORIGIN - mapViewport.clientHeight / 2;
+    return;
+  }
+  const cur = mapState.nodes[mapState.currentKey];
+  const px = ORIGIN + cur.x * GRID_X;
+  const py = ORIGIN + cur.y * GRID_Y;
+  mapViewport.scrollLeft = px - mapViewport.clientWidth / 2;
+  mapViewport.scrollTop = py - mapViewport.clientHeight / 2;
+}
+
+function renderMap(shouldCenter = false) {
+  mapCanvas.querySelectorAll('.map-node').forEach(el => el.remove());
+  mapLinesSvg.innerHTML = '';
+
+  const nodeEntries = Object.entries(mapState.nodes);
+  if (nodeEntries.length === 0) {
+    mapStatus.textContent = '現在地: 未開始';
+    return;
+  }
+
+  for (const edge of mapState.edges) {
+    const a = mapState.nodes[edge.from];
+    const b = mapState.nodes[edge.to];
+    if (!a || !b) continue;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', ORIGIN + a.x * GRID_X);
+    line.setAttribute('y1', ORIGIN + a.y * GRID_Y);
+    line.setAttribute('x2', ORIGIN + b.x * GRID_X);
+    line.setAttribute('y2', ORIGIN + b.y * GRID_Y);
+    line.setAttribute('stroke', edge.vertical ? '#79c0ff' : '#586069');
+    line.setAttribute('stroke-width', '2');
+    if (edge.vertical) line.setAttribute('stroke-dasharray', '4 3');
+    mapLinesSvg.appendChild(line);
+  }
+
+  for (const [key, node] of nodeEntries) {
+    const el = document.createElement('div');
+    el.className = 'map-node' + (key === mapState.currentKey ? ' current' : '');
+    el.style.left = `${ORIGIN + node.x * GRID_X}px`;
+    el.style.top = `${ORIGIN + node.y * GRID_Y}px`;
+    el.textContent = node.name;
+    if (node.z !== 0) {
+      const f = document.createElement('span');
+      f.className = 'floor-tag';
+      f.textContent = node.z > 0 ? `上層 (+${node.z})` : `地下 (${node.z})`;
+      el.appendChild(f);
+    }
+    mapCanvas.appendChild(el);
+  }
+
+  const curNode = mapState.nodes[mapState.currentKey];
+  if (curNode) {
+    mapStatus.textContent = `現在地: ${curNode.name}（${nodeEntries.length}箇所）`;
+  }
+  if (shouldCenter) {
+    requestAnimationFrame(centerOnCurrentNode);
+  }
+}
+
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function formatAiMessage(rawText) {
+  const escaped = escapeHtml(rawText.trim());
+  return escaped
+    .replace(/^(▶\s*英語コマンド:.*)$/gm, '<span class="cmd-line">$1</span>')
+    .replace(/^(【[^】]+】)$/gm, '<span class="sec-title">$1</span>');
+}
+
+function renderMessageBubble(role, text) {
   const div = document.createElement('div');
   div.className = `msg ${role}`;
-  div.textContent = text;
+  if (role === 'ai') {
+    div.innerHTML = formatAiMessage(text);
+  } else {
+    div.textContent = text;
+  }
   chatBox.appendChild(div);
-  chatBox.scrollTop = chatBox.scrollHeight;
+  requestAnimationFrame(() => {
+    chatBox.scrollTop = chatBox.scrollHeight;
+  });
   return div;
 }
 
+function appendMessage(role, text, persist = true) {
+  const div = renderMessageBubble(role, text);
+  if (persist) {
+    chatMessages.push({ role, text });
+  }
+  return div;
+}
+
+// 未設定のときだけチャット欄に「設定 / ROM読み込み」を表示
+function renderSetupCardIfNeeded() {
+  if (apiKey && romLoaded) {
+    if (setupCardEl) {
+      setupCardEl.remove();
+      setupCardEl = null;
+    }
+    return;
+  }
+
+  if (setupCardEl) return;
+
+  const card = document.createElement('div');
+  card.className = 'setup-card';
+  card.innerHTML = `
+    <div class="setup-card-title">設定 / ROM読み込み</div>
+    <div class="field">
+      <label for="card-api-key">Gemini API キー</label>
+      <input type="password" id="card-api-key" placeholder="AQ... または AIza..." value="${escapeHtml(apiKey)}">
+    </div>
+    <div class="field">
+      <label for="card-rom-file">ROMファイル（ZORK1.DAT など）</label>
+      <input type="file" id="card-rom-file">
+    </div>
+    <div class="setup-hint" id="setup-status-hint">
+      ${!apiKey ? 'APIキーを入力し、ROMファイルを選択すると開始します。' : 'ROMファイルを選択するとゲームが開始します。'}
+    </div>
+  `;
+
+  chatBox.appendChild(card);
+  setupCardEl = card;
+
+  const keyInput = card.querySelector('#card-api-key');
+  const fileInput = card.querySelector('#card-rom-file');
+  const hintEl = card.querySelector('#setup-status-hint');
+
+  keyInput.addEventListener('input', () => {
+    apiKey = keyInput.value.trim();
+    localStorage.setItem('gemini_zork_api_key', apiKey);
+    if (apiKey && !romLoaded) {
+      hintEl.textContent = 'APIキーを保存しました。ROMファイルを選択してください。';
+    }
+  });
+
+  fileInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    apiKey = keyInput.value.trim();
+    localStorage.setItem('gemini_zork_api_key', apiKey);
+
+    if (!apiKey) {
+      hintEl.textContent = '先に Gemini API キーを入力してください。';
+      fileInput.value = '';
+      return;
+    }
+
+    await startGameWithRom(file, hintEl);
+    fileInput.value = '';
+  });
+}
+
 async function callGemini(systemInstruction, userPrompt) {
-  const apiKey = apiKeyInput.value.trim();
   if (!apiKey) throw new Error('Gemini APIキーが設定されていません。');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      generationConfig: { temperature: 0.35 }
+      generationConfig: {
+        temperature: 0.35,
+        maxOutputTokens: 1024
+      }
     })
   });
 
@@ -210,32 +605,29 @@ async function callGemini(systemInstruction, userPrompt) {
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }
 
-romFileInput.addEventListener('change', async (e) => {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-
-  if (!apiKeyInput.value.trim()) {
-    appendMessage('system', '先に Gemini API キーを入力してから、もう一度 ROM を選択してください。');
-    romFileInput.value = '';
-    return;
-  }
-
+async function startGameWithRom(file, hintEl) {
   try {
+    if (hintEl) hintEl.textContent = 'ROMを読み込み中...';
     const buf = await file.arrayBuffer();
     const bytes = new Uint8Array(buf);
     const zVer = bytes[0];
 
-    chatBox.innerHTML = '';
+    romName = file.name;
+    romLoaded = true;
     historyLog = [];
-    appendMessage('system', `「${file.name}」（Z-machine v${zVer} / ${bytes.length} bytes）を確認しました。`);
-    setupPanel.classList.add('hidden');
-    romFileInput.value = '';
+    chatMessages = [];
+    mapState = { nodes: {}, edges: [], currentKey: null };
+    renderMap(true);
 
-    const loadingMsg = appendMessage('system', 'Zork I の開始場面を準備中...');
+    renderSetupCardIfNeeded();
+    appendMessage('system', `「${file.name}」（Z-machine v${zVer} / ${bytes.length} bytes）`);
+
+    const loadingMsg = appendMessage('system', '開始場面を準備中...', false);
     const introPrompt = `あなたはクラシックテキストアドベンチャー『Zork I』の案内役兼ゲーム進行役です。
 プレイヤーが英語が苦手なため、Zork I のオープニング（West of House：白い家の西側の空き地と小さな郵便受け）から分かりやすく案内してください。
+余計な前置き挨拶は省き、必ず以下の3つの見出し形式で簡潔に出力してください。
+※「・現在地：」には必ず英語の正式な場所名を記載してください（例：West of House）。
 
-以下の形式で出力してください：
 【英語の情景】
 West of House
 You are standing in an open field west of a white house, with a boarded front door.
@@ -245,41 +637,84 @@ There is a small mailbox here.
 （自然な日本語訳）
 
 【状況メモ】
-・現在地：
+・現在地：West of House
 ・目につく物：
 ・移動できそうな方角：`;
 
-    const introText = await callGemini('あなたはZork Iの親切な日本語ナビゲーターです。', introPrompt);
+    const introText = await callGemini('あなたはZork Iの親切な日本語ナビゲーターです。前置きなしで指定フォーマットのみ出力します。', introPrompt);
     loadingMsg.remove();
     historyLog.push(`開始:\n${introText}`);
     appendMessage('ai', introText);
 
+    const startLoc = extractLocationName(introText) || 'West of House';
+    updateAutoMap(startLoc, '');
+    saveToStorage(AUTOSAVE_KEY);
+
     userInput.disabled = false;
-    sendBtn.disabled = false;
     userInput.focus();
   } catch (err) {
-    appendMessage('system', `エラー: ${err.message}`);
-    romFileInput.value = '';
+    romLoaded = false;
+    appendMessage('system', `エラー: ${err.message}`, false);
+    renderSetupCardIfNeeded();
   }
-});
+}
 
 inputForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = userInput.value.trim();
-  if (!text) return;
+  if (!text || !romLoaded) return;
 
   userInput.value = '';
-  userInput.disabled = true;
-  sendBtn.disabled = true;
+  const lower = text.toLowerCase();
 
+  // チャットコマンドでのセーブ / ロード / リセット処理
+  if (/^(セーブ|save|保存)$/.test(lower)) {
+    appendMessage('user', text, false);
+    const savedTime = saveToStorage(MANUALSAVE_KEY);
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage(
+      'system',
+      savedTime ? `セーブしました（${savedTime}）` : 'セーブに失敗しました。',
+      false
+    );
+    return;
+  }
+
+  if (/^(ロード|restore|load|復元)$/.test(lower)) {
+    const restoredTime = restoreFromStorage(MANUALSAVE_KEY);
+    if (restoredTime) {
+      saveToStorage(AUTOSAVE_KEY);
+      appendMessage('system', `手動セーブ（${restoredTime}）から復元しました。`, false);
+    } else {
+      appendMessage('system', '保存された手動セーブデータが見つかりません。', false);
+    }
+    return;
+  }
+
+  if (/^(最初から|リセット|reset)$/.test(lower)) {
+    localStorage.removeItem(AUTOSAVE_KEY);
+    romLoaded = false;
+    historyLog = [];
+    chatMessages = [];
+    mapState = { nodes: {}, edges: [], currentKey: null };
+    chatBox.innerHTML = '';
+    setupCardEl = null;
+    renderMap(true);
+    userInput.disabled = true;
+    renderSetupCardIfNeeded();
+    return;
+  }
+
+  userInput.disabled = true;
   appendMessage('user', text);
-  const loadingMsg = appendMessage('system', 'Geminiがコマンド変換と状況描写を作成中...');
+  const loadingMsg = appendMessage('system', '応答を作成中...', false);
 
   try {
     const sysPrompt = `あなたはクラシックテキストアドベンチャー『Zork I』のコマンド変換器兼ゲーム進行役です。
 これまでの流れとプレイヤーの日本語入力を受けて、Zork I の世界観に沿った英語コマンドと結果・日本語訳を返してください。
+前置き挨拶は不要です。必ず以下のフォーマットで出力してください。
+※「・現在地：」には必ずZork Iの英語の場所名を記載してください（例：West of House, North of House, Behind House, Kitchen など）。
 
-出力フォーマット：
 ▶ 英語コマンド: （例: open mailbox）
 
 【英語の反応】
@@ -289,7 +724,7 @@ inputForm.addEventListener('submit', async (e) => {
 （自然な日本語訳）
 
 【状況メモ】
-・現在地：
+・現在地：（英語の場所名）
 ・持ち物：
 ・目につく物：
 ・移動できそうな方角：`;
@@ -301,15 +736,28 @@ inputForm.addEventListener('submit', async (e) => {
     loadingMsg.remove();
     historyLog.push(`プレイヤー: ${text}\n${reply}`);
     appendMessage('ai', reply);
+
+    const locName = extractLocationName(reply);
+    const cmdUsed = extractCommand(reply) || text;
+    if (locName) {
+      updateAutoMap(locName, cmdUsed);
+    }
+    saveToStorage(AUTOSAVE_KEY);
   } catch (err) {
     loadingMsg.remove();
-    appendMessage('system', `通信エラー: ${err.message}`);
+    appendMessage('system', `通信エラー: ${err.message}`, false);
   } finally {
     userInput.disabled = false;
-    sendBtn.disabled = false;
     userInput.focus();
   }
 });
+
+// 起動時：オートセーブがあれば自動復元し、未設定ならチャット欄に設定カードを表示
+const autoRestoredAt = restoreFromStorage(AUTOSAVE_KEY);
+if (autoRestoredAt) {
+  appendMessage('system', `前回の続きを自動復元しました（${autoRestoredAt}）`, false);
+}
+renderSetupCardIfNeeded();
 </script>
 </body>
 </html>
