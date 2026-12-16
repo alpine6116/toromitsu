@@ -24,7 +24,6 @@
     overflow: hidden;
   }
 
-  /* オートマップパネル（初期非表示・モノクロ） */
   #map-panel {
     flex-shrink: 0;
     background: var(--surface);
@@ -92,7 +91,6 @@
     margin-top: 2px;
   }
 
-  /* チャットエリア */
   #chat-box {
     flex: 1;
     min-height: 0;
@@ -104,7 +102,6 @@
     gap: 14px;
   }
 
-  /* 未設定時の設定ブロック（外枠なし・モノクロ） */
   .setup-card {
     flex-shrink: 0;
     align-self: center;
@@ -143,7 +140,6 @@
     line-height: 1.5;
   }
 
-  /* メッセージ共通 */
   .msg {
     flex-shrink: 0;
     display: block;
@@ -156,29 +152,21 @@
     overflow-wrap: anywhere;
     line-break: strict;
   }
-
-  /* AIの返信（枠なし・モノクロ） */
   .msg.ai {
     align-self: flex-start;
     padding: 4px 2px;
     color: var(--text);
   }
-
-  /* 無料AI生成のモノクロペン画（枠なし・完全グレースケール） */
   .scene-art {
     flex-shrink: 0;
     align-self: flex-start;
     display: block;
     width: 100%;
     max-width: 340px;
-    min-height: 180px;
     height: auto;
-    background: #181818;
     filter: grayscale(100%) contrast(125%);
     margin: 2px 0 4px 0;
   }
-
-  /* こちらの入力表示のみ枠あり・モノクロ */
   .msg.user {
     align-self: flex-end;
     padding: 10px 14px;
@@ -188,8 +176,6 @@
     background: var(--surface);
     color: var(--text);
   }
-
-  /* システムメッセージ（枠なし） */
   .msg.system {
     align-self: center;
     max-width: 95%;
@@ -199,7 +185,6 @@
     padding: 4px 8px;
     text-align: center;
   }
-
   .msg.ai .sec-title {
     display: inline-block;
     margin-top: 10px;
@@ -218,7 +203,6 @@
     color: var(--muted);
   }
 
-  /* 入力エリア（ボタンなし・モノクロ） */
   #input-bar {
     flex-shrink: 0;
     background: var(--bg);
@@ -270,8 +254,8 @@ const inputForm = document.getElementById('input-bar');
 const userInput = document.getElementById('user-input');
 
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
-const AUTOSAVE_KEY = 'zork_autosave_slot_v4';
-const MANUALSAVE_KEY = 'zork_manualsave_slot_v4';
+const AUTOSAVE_KEY = 'zork_autosave_slot_v5';
+const MANUALSAVE_KEY = 'zork_manualsave_slot_v5';
 const GRID_X = 150;
 const GRID_Y = 80;
 const ORIGIN = 800;
@@ -279,7 +263,7 @@ const ORIGIN = 800;
 let apiKey = (localStorage.getItem('gemini_zork_api_key') || '').trim();
 let romLoaded = false;
 let romName = '';
-let autoIllust = true;
+let autoIllust = false; // 最初は詰まり防止のためオフ開始（「絵を見る」で手動呼び出し可能）
 let currentRoomName = 'West of House';
 let lastEnglishScene = '';
 let historyLog = [];
@@ -292,6 +276,11 @@ let mapState = {
   currentKey: null
 };
 
+window.addEventListener('error', (ev) => {
+  appendMessage('system', `エラー: ${ev.message}`, false);
+  userInput.disabled = !romLoaded;
+});
+
 function stringToSeed(str) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < str.length; i++) {
@@ -301,23 +290,22 @@ function stringToSeed(str) {
   return (h % 999999) + 1;
 }
 
-// 完全無料・APIキー不要のAI画像生成URL（80年代ゲームブック・クロスハッチングペン画風）
 function buildFreeAiArtUrl(roomName, sceneText, forceNewSeed = false) {
-  const cleanScene = (sceneText || roomName || 'dark stone dungeon archway with hanging iron chain')
+  const cleanScene = (sceneText || roomName || 'dark stone dungeon archway')
     .replace(/[\r\n]+/g, ' ')
     .replace(/[^\w\s.,'-]/g, '')
     .trim()
-    .slice(0, 180);
+    .slice(0, 140);
 
   const stylePrompt =
-    '1980s classic fantasy gamebook illustration, intricate black and white pen and ink drawing, heavy cross-hatching, woodcut engraving style, high contrast monochrome, dramatic shadows, no text, no watermark, no frame';
+    '1980s classic fantasy gamebook illustration, black and white pen and ink drawing, cross-hatching, monochrome, no text, no border';
 
   const fullPrompt = `${stylePrompt}, ${cleanScene}`;
   const seed = forceNewSeed
     ? Math.floor(Math.random() * 999999) + 1
     : stringToSeed(roomName || cleanScene);
 
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=512&height=640&seed=${seed}&nologo=true&model=flux`;
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=512&height=640&seed=${seed}&nologo=true`;
 }
 
 function createSnapshot() {
@@ -354,7 +342,7 @@ function restoreFromStorage(storageKey) {
 
     romName = data.romName || 'ZORK1.DAT';
     romLoaded = true;
-    autoIllust = data.autoIllust !== undefined ? data.autoIllust : true;
+    autoIllust = Boolean(data.autoIllust);
     currentRoomName = data.currentRoomName || 'West of House';
     lastEnglishScene = data.lastEnglishScene || '';
     historyLog = Array.isArray(data.historyLog) ? data.historyLog : [];
@@ -510,4 +498,238 @@ function renderMap(shouldCenter = false) {
 
   for (const [key, node] of nodeEntries) {
     const el = document.createElement('div');
-    el.className = 'map-node' + (key === mapState.currentKey
+    el.className = 'map-node' + (key === mapState.currentKey ? ' current' : '');
+    el.style.left = `${ORIGIN + node.x * GRID_X}px`;
+    el.style.top = `${ORIGIN + node.y * GRID_Y}px`;
+    el.textContent = node.name;
+    if (node.z !== 0) {
+      const f = document.createElement('span');
+      f.className = 'floor-tag';
+      f.textContent = node.z > 0 ? `上層 (+${node.z})` : `地下 (${node.z})`;
+      el.appendChild(f);
+    }
+    mapCanvas.appendChild(el);
+  }
+
+  const curNode = mapState.nodes[mapState.currentKey];
+  if (curNode) {
+    mapStatus.textContent = `現在地: ${curNode.name}（${nodeEntries.length}箇所）`;
+  }
+  if (shouldCenter) {
+    requestAnimationFrame(centerOnCurrentNode);
+  }
+}
+
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function formatAiMessage(rawText) {
+  const escaped = escapeHtml(rawText.trim());
+  return escaped
+    .replace(/^(▶\s*英語コマンド:.*)$/gm, '<span class="cmd-line">$1</span>')
+    .replace(/^(【[^】]+】)$/gm, '<span class="sec-title">$1</span>');
+}
+
+function renderMessageBubble(role, text) {
+  if (role === 'image') {
+    const img = document.createElement('img');
+    img.className = 'scene-art';
+    img.src = text;
+    img.alt = '挿絵';
+    const timer = setTimeout(() => {
+      if (!img.complete) img.remove();
+    }, 8000);
+    img.onload = () => {
+      clearTimeout(timer);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      img.remove();
+    };
+    chatBox.appendChild(img);
+    requestAnimationFrame(() => {
+      chatBox.scrollTop = chatBox.scrollHeight;
+    });
+    return img;
+  }
+
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  if (role === 'ai') {
+    div.innerHTML = formatAiMessage(text);
+  } else {
+    div.textContent = text;
+  }
+  chatBox.appendChild(div);
+  requestAnimationFrame(() => {
+    chatBox.scrollTop = chatBox.scrollHeight;
+  });
+  return div;
+}
+
+function appendMessage(role, text, persist = true) {
+  const div = renderMessageBubble(role, text);
+  if (persist) {
+    chatMessages.push({ role, text });
+  }
+  return div;
+}
+
+function renderSetupCardIfNeeded() {
+  if (apiKey && romLoaded) {
+    if (setupCardEl) {
+      setupCardEl.remove();
+      setupCardEl = null;
+    }
+    return;
+  }
+
+  if (setupCardEl) return;
+
+  const card = document.createElement('div');
+  card.className = 'setup-card';
+  card.innerHTML = `
+    <div class="setup-card-title">設定 / ROM読み込み</div>
+    <div class="field">
+      <label for="card-api-key">Gemini API キー</label>
+      <input type="password" id="card-api-key" placeholder="AQ... または AIza..." value="${escapeHtml(apiKey)}">
+    </div>
+    <div class="field">
+      <label for="card-rom-file">ROMファイル（ZORK1.DAT など）</label>
+      <input type="file" id="card-rom-file">
+    </div>
+    <div class="setup-hint" id="setup-status-hint">
+      ${!apiKey ? 'APIキーを入力し、ROMファイルを選択すると開始します。' : 'ROMファイルを選択するとゲームが開始します。'}
+    </div>
+  `;
+
+  chatBox.appendChild(card);
+  setupCardEl = card;
+
+  const keyInput = card.querySelector('#card-api-key');
+  const fileInput = card.querySelector('#card-rom-file');
+  const hintEl = card.querySelector('#setup-status-hint');
+
+  keyInput.addEventListener('input', () => {
+    apiKey = keyInput.value.trim();
+    localStorage.setItem('gemini_zork_api_key', apiKey);
+    if (apiKey && !romLoaded) {
+      hintEl.textContent = 'APIキーを保存しました。ROMファイルを選択してください。';
+    }
+  });
+
+  fileInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    apiKey = keyInput.value.trim();
+    localStorage.setItem('gemini_zork_api_key', apiKey);
+
+    if (!apiKey) {
+      hintEl.textContent = '先に Gemini API キーを入力してください。';
+      fileInput.value = '';
+      return;
+    }
+
+    await startGameWithRom(file, hintEl);
+    fileInput.value = '';
+  });
+}
+
+async function callGemini(systemInstruction, userPrompt) {
+  if (!apiKey) throw new Error('Gemini APIキーが設定されていません。');
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+      generationConfig: {
+        temperature: 0.35,
+        maxOutputTokens: 1024
+      }
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `APIエラー (${res.status})`);
+  }
+
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+}
+
+function showFreeAiIllustration(sceneText, forceNewSeed = false) {
+  const artUrl = buildFreeAiArtUrl(currentRoomName, sceneText, forceNewSeed);
+  appendMessage('image', artUrl);
+}
+
+async function startGameWithRom(file, hintEl) {
+  try {
+    if (hintEl) hintEl.textContent = 'ROMを読み込み中...';
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const zVer = bytes[0];
+
+    romName = file.name;
+    romLoaded = true;
+    historyLog = [];
+    chatMessages = [];
+    mapState = { nodes: {}, edges: [], currentKey: null };
+    renderMap(true);
+
+    renderSetupCardIfNeeded();
+    appendMessage('system', `「${file.name}」（Z-machine v${zVer} / ${bytes.length} bytes）`);
+
+    const loadingMsg = appendMessage('system', '開始場面を準備中...', false);
+    const introPrompt = `あなたはクラシックテキストアドベンチャー『Zork I』の案内役兼ゲーム進行役です。
+プレイヤーが英語が苦手なため、Zork I のオープニング（West of House：白い家の西側の空き地と小さな郵便受け）から分かりやすく案内してください。
+余計な前置き挨拶は省き、必ず以下の3つの見出し形式で簡潔に出力してください。
+※「・現在地：」には必ず英語の正式な場所名を記載してください（例：West of House）。
+
+【英語の情景】
+West of House
+You are standing in an open field west of a white house, with a boarded front door.
+There is a small mailbox here.
+
+【日本語訳】
+（自然な日本語訳）
+
+【状況メモ】
+・現在地：West of House
+・目につく物：
+・移動できそうな方角：`;
+
+    const introText = await callGemini('あなたはZork Iの親切な日本語ナビゲーターです。前置きなしで指定フォーマットのみ出力します。', introPrompt);
+    loadingMsg.remove();
+    historyLog.push(`開始:\n${introText}`);
+
+    currentRoomName = extractLocationName(introText) || 'West of House';
+    lastEnglishScene = extractEnglishScene(introText) || 'open field west of a white house';
+    updateAutoMap(currentRoomName, '');
+
+    if (autoIllust) {
+      showFreeAiIllustration(lastEnglishScene, false);
+    }
+
+    appendMessage('ai', introText);
+    saveToStorage(AUTOSAVE_KEY);
+
+    userInput.disabled = false;
+    userInput.focus();
+  } catch (err) {
+    romLoaded = false;
+    appendMessage('system', `エラー: ${err.message}`, false);
+    renderSetupCardIfNeeded();
+  }
+}
+
+inputForm.addEventListener('submit', async (e) => {
