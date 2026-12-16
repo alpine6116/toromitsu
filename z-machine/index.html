@@ -164,20 +164,18 @@
     color: var(--text);
   }
 
-  /* ブラウザ内蔵モノクロ線画（枠なし・完全モノクロ） */
-  .scene-art-wrap {
+  /* 無料AI生成のモノクロペン画（枠なし・完全グレースケール） */
+  .scene-art {
     flex-shrink: 0;
     align-self: flex-start;
-    width: 100%;
-    max-width: 320px;
-    margin: 2px 0 4px 0;
-  }
-  .scene-art-svg {
     display: block;
     width: 100%;
+    max-width: 340px;
+    min-height: 180px;
     height: auto;
-    background: #f4f1ea;
-    color: #111111;
+    background: #181818;
+    filter: grayscale(100%) contrast(125%);
+    margin: 2px 0 4px 0;
   }
 
   /* こちらの入力表示のみ枠あり・モノクロ */
@@ -272,8 +270,8 @@ const inputForm = document.getElementById('input-bar');
 const userInput = document.getElementById('user-input');
 
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
-const AUTOSAVE_KEY = 'zork_autosave_slot_v3';
-const MANUALSAVE_KEY = 'zork_manualsave_slot_v3';
+const AUTOSAVE_KEY = 'zork_autosave_slot_v4';
+const MANUALSAVE_KEY = 'zork_manualsave_slot_v4';
 const GRID_X = 150;
 const GRID_Y = 80;
 const ORIGIN = 800;
@@ -294,97 +292,32 @@ let mapState = {
   currentKey: null
 };
 
-// 決定的乱数（部屋名や場面ごとに一貫した線画を生成）
-function createRng(seedStr) {
+function stringToSeed(str) {
   let h = 2166136261 >>> 0;
-  for (let i = 0; i < seedStr.length; i++) {
-    h ^= seedStr.charCodeAt(i);
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  return function () {
-    h += 0x6d2b79f5;
-    let t = Math.imul(h ^ (h >>> 15), 1 | h);
-    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  return (h % 999999) + 1;
 }
 
-// 費用ゼロ・API不要のモノクロペン画＆クロスハッチング SVG 生成
-function buildMonochromeInkSvg(roomName, sceneText) {
-  const combined = `${roomName || ''} ${sceneText || ''}`.toLowerCase();
-  const rng = createRng(`${roomName}|${sceneText}`);
-  const isDungeon = /(cellar|dungeon|cave|cavern|crypt|underground|passage|tunnel|chasm|grue|troll|maze|altar|temple|well|reservoir|dam|coal|mine)/.test(combined);
-  const isIndoor = /(kitchen|living|attic|house|room|hall|study|library|bedroom|stair|door|window|chimney|trophy)/.test(combined) && !/(west of house|north of house|behind house|south of house)/.test(combined);
+// 完全無料・APIキー不要のAI画像生成URL（80年代ゲームブック・クロスハッチングペン画風）
+function buildFreeAiArtUrl(roomName, sceneText, forceNewSeed = false) {
+  const cleanScene = (sceneText || roomName || 'dark stone dungeon archway with hanging iron chain')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[^\w\s.,'-]/g, '')
+    .trim()
+    .slice(0, 180);
 
-  let hatching = '';
-  // クロスハッチング（斜線影）
-  for (let i = 0; i < 42; i++) {
-    const x1 = Math.floor(rng() * 300);
-    const y1 = Math.floor(rng() * 340);
-    const len = 18 + Math.floor(rng() * 36);
-    const x2 = x1 + len;
-    const y2 = y1 + Math.floor(len * 0.75);
-    hatching += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#111111" stroke-width="0.9" opacity="0.65"/>`;
-  }
+  const stylePrompt =
+    '1980s classic fantasy gamebook illustration, intricate black and white pen and ink drawing, heavy cross-hatching, woodcut engraving style, high contrast monochrome, dramatic shadows, no text, no watermark, no frame';
 
-  let sceneShapes = '';
-  if (isDungeon) {
-    // 中世ダンジョン・石柱・アーチ・中央の鎖（添付画像テイストの線画）
-    sceneShapes = `
-      <rect x="0" y="0" width="320" height="380" fill="#181818"/>
-      <path d="M25,360 L25,90 Q160,10 295,90 L295,360 Z" fill="#f4f1ea" stroke="#111111" stroke-width="3"/>
-      <path d="M62,360 L62,130 Q160,65 258,130 L258,360 Z" fill="#dcd7cc" stroke="#111111" stroke-width="2.5"/>
-      <path d="M102,360 L102,175 Q160,130 218,175 L218,360 Z" fill="#1d1d1d" stroke="#111111" stroke-width="2.5"/>
-      <rect x="20" y="90" width="34" height="270" fill="#ece8de" stroke="#111111" stroke-width="2.5"/>
-      <rect x="266" y="90" width="34" height="270" fill="#ece8de" stroke="#111111" stroke-width="2.5"/>
-      <line x1="160" y1="0" x2="160" y2="235" stroke="#111111" stroke-width="5" stroke-dasharray="10 5"/>
-      <polygon points="0,330 320,330 320,380 0,380" fill="#e6e1d6" stroke="#111111" stroke-width="2"/>
-    `;
-  } else if (isIndoor) {
-    // 屋内の部屋・窓・テーブル・棚の線画
-    sceneShapes = `
-      <rect x="0" y="0" width="320" height="380" fill="#f4f1ea"/>
-      <rect x="45" y="55" width="90" height="115" fill="#e2ddd2" stroke="#111111" stroke-width="2.5"/>
-      <line x1="90" y1="55" x2="90" y2="170" stroke="#111111" stroke-width="2"/>
-      <line x1="45" y1="112" x2="135" y2="112" stroke="#111111" stroke-width="2"/>
-      <rect x="180" y="75" width="95" height="95" fill="#dcd7cc" stroke="#111111" stroke-width="2.5"/>
-      <line x1="180" y1="110" x2="275" y2="110" stroke="#111111" stroke-width="2"/>
-      <line x1="180" y1="142" x2="275" y2="142" stroke="#111111" stroke-width="2"/>
-      <polygon points="0,275 320,275 320,380 0,380" fill="#e6e1d6" stroke="#111111" stroke-width="2"/>
-      <rect x="95" y="235" width="130" height="14" fill="#d4cfc3" stroke="#111111" stroke-width="2"/>
-      <line x1="108" y1="249" x2="108" y2="305" stroke="#111111" stroke-width="2.5"/>
-      <line x1="212" y1="249" x2="212" y2="305" stroke="#111111" stroke-width="2.5"/>
-    `;
-  } else {
-    // 屋外・森・家・郵便受けの線画
-    sceneShapes = `
-      <rect x="0" y="0" width="320" height="380" fill="#f4f1ea"/>
-      <path d="M0,235 Q160,210 320,240 L320,380 L0,380 Z" fill="#e5e0d5" stroke="#111111" stroke-width="2"/>
-      <polygon points="120,175 185,120 250,175" fill="#dcd7cc" stroke="#111111" stroke-width="2.5"/>
-      <rect x="132" y="175" width="106" height="75" fill="#ece8de" stroke="#111111" stroke-width="2.5"/>
-      <rect x="155" y="198" width="24" height="52" fill="#d4cfc3" stroke="#111111" stroke-width="2"/>
-      <rect x="196" y="192" width="24" height="22" fill="#ffffff" stroke="#111111" stroke-width="2"/>
-      <line x1="58" y1="120" x2="58" y2="265" stroke="#111111" stroke-width="4"/>
-      <circle cx="58" cy="105" r="44" fill="#dcd7cc" stroke="#111111" stroke-width="2.5"/>
-      <rect x="66" y="255" width="22" height="16" rx="3" fill="#dcd7cc" stroke="#111111" stroke-width="2"/>
-      <line x1="77" y1="271" x2="77" y2="315" stroke="#111111" stroke-width="2.5"/>
-    `;
-  }
+  const fullPrompt = `${stylePrompt}, ${cleanScene}`;
+  const seed = forceNewSeed
+    ? Math.floor(Math.random() * 999999) + 1
+    : stringToSeed(roomName || cleanScene);
 
-  // 手前の石畳・地面テクスチャ線
-  let groundLines = '';
-  for (let y = 265; y < 372; y += 14) {
-    groundLines += `<line x1="15" y1="${y}" x2="305" y2="${y + (rng() * 6 - 3).toFixed(1)}" stroke="#111111" stroke-width="1.2" opacity="0.55"/>`;
-  }
-
-  return `
-    <svg class="scene-art-svg" viewBox="0 0 320 380" xmlns="http://www.w3.org/2000/svg">
-      ${sceneShapes}
-      ${groundLines}
-      ${hatching}
-      <rect x="6" y="6" width="308" height="368" fill="none" stroke="#111111" stroke-width="2.5"/>
-    </svg>
-  `;
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=512&height=640&seed=${seed}&nologo=true&model=flux`;
 }
 
 function createSnapshot() {
@@ -577,370 +510,4 @@ function renderMap(shouldCenter = false) {
 
   for (const [key, node] of nodeEntries) {
     const el = document.createElement('div');
-    el.className = 'map-node' + (key === mapState.currentKey ? ' current' : '');
-    el.style.left = `${ORIGIN + node.x * GRID_X}px`;
-    el.style.top = `${ORIGIN + node.y * GRID_Y}px`;
-    el.textContent = node.name;
-    if (node.z !== 0) {
-      const f = document.createElement('span');
-      f.className = 'floor-tag';
-      f.textContent = node.z > 0 ? `上層 (+${node.z})` : `地下 (${node.z})`;
-      el.appendChild(f);
-    }
-    mapCanvas.appendChild(el);
-  }
-
-  const curNode = mapState.nodes[mapState.currentKey];
-  if (curNode) {
-    mapStatus.textContent = `現在地: ${curNode.name}（${nodeEntries.length}箇所）`;
-  }
-  if (shouldCenter) {
-    requestAnimationFrame(centerOnCurrentNode);
-  }
-}
-
-function escapeHtml(str) {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-function formatAiMessage(rawText) {
-  const escaped = escapeHtml(rawText.trim());
-  return escaped
-    .replace(/^(▶\s*英語コマンド:.*)$/gm, '<span class="cmd-line">$1</span>')
-    .replace(/^(【[^】]+】)$/gm, '<span class="sec-title">$1</span>');
-}
-
-function renderMessageBubble(role, text) {
-  if (role === 'art') {
-    const wrap = document.createElement('div');
-    wrap.className = 'scene-art-wrap';
-    wrap.innerHTML = buildMonochromeInkSvg(currentRoomName, text);
-    chatBox.appendChild(wrap);
-    requestAnimationFrame(() => {
-      chatBox.scrollTop = chatBox.scrollHeight;
-    });
-    return wrap;
-  }
-
-  const div = document.createElement('div');
-  div.className = `msg ${role}`;
-  if (role === 'ai') {
-    div.innerHTML = formatAiMessage(text);
-  } else {
-    div.textContent = text;
-  }
-  chatBox.appendChild(div);
-  requestAnimationFrame(() => {
-    chatBox.scrollTop = chatBox.scrollHeight;
-  });
-  return div;
-}
-
-function appendMessage(role, text, persist = true) {
-  const div = renderMessageBubble(role, text);
-  if (persist) {
-    chatMessages.push({ role, text });
-  }
-  return div;
-}
-
-function renderSetupCardIfNeeded() {
-  if (apiKey && romLoaded) {
-    if (setupCardEl) {
-      setupCardEl.remove();
-      setupCardEl = null;
-    }
-    return;
-  }
-
-  if (setupCardEl) return;
-
-  const card = document.createElement('div');
-  card.className = 'setup-card';
-  card.innerHTML = `
-    <div class="setup-card-title">設定 / ROM読み込み</div>
-    <div class="field">
-      <label for="card-api-key">Gemini API キー</label>
-      <input type="password" id="card-api-key" placeholder="AQ... または AIza..." value="${escapeHtml(apiKey)}">
-    </div>
-    <div class="field">
-      <label for="card-rom-file">ROMファイル（ZORK1.DAT など）</label>
-      <input type="file" id="card-rom-file">
-    </div>
-    <div class="setup-hint" id="setup-status-hint">
-      ${!apiKey ? 'APIキーを入力し、ROMファイルを選択すると開始します。' : 'ROMファイルを選択するとゲームが開始します。'}
-    </div>
-  `;
-
-  chatBox.appendChild(card);
-  setupCardEl = card;
-
-  const keyInput = card.querySelector('#card-api-key');
-  const fileInput = card.querySelector('#card-rom-file');
-  const hintEl = card.querySelector('#setup-status-hint');
-
-  keyInput.addEventListener('input', () => {
-    apiKey = keyInput.value.trim();
-    localStorage.setItem('gemini_zork_api_key', apiKey);
-    if (apiKey && !romLoaded) {
-      hintEl.textContent = 'APIキーを保存しました。ROMファイルを選択してください。';
-    }
-  });
-
-  fileInput.addEventListener('change', async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-
-    apiKey = keyInput.value.trim();
-    localStorage.setItem('gemini_zork_api_key', apiKey);
-
-    if (!apiKey) {
-      hintEl.textContent = '先に Gemini API キーを入力してください。';
-      fileInput.value = '';
-      return;
-    }
-
-    await startGameWithRom(file, hintEl);
-    fileInput.value = '';
-  });
-}
-
-async function callGemini(systemInstruction, userPrompt) {
-  if (!apiKey) throw new Error('Gemini APIキーが設定されていません。');
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      generationConfig: {
-        temperature: 0.35,
-        maxOutputTokens: 1024
-      }
-    })
-  });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error?.message || `APIエラー (${res.status})`);
-  }
-
-  const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
-}
-
-function showFreeIllustration(sceneText) {
-  appendMessage('art', sceneText || currentRoomName);
-}
-
-async function startGameWithRom(file, hintEl) {
-  try {
-    if (hintEl) hintEl.textContent = 'ROMを読み込み中...';
-    const buf = await file.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    const zVer = bytes[0];
-
-    romName = file.name;
-    romLoaded = true;
-    historyLog = [];
-    chatMessages = [];
-    mapState = { nodes: {}, edges: [], currentKey: null };
-    renderMap(true);
-
-    renderSetupCardIfNeeded();
-    appendMessage('system', `「${file.name}」（Z-machine v${zVer} / ${bytes.length} bytes）`);
-
-    const loadingMsg = appendMessage('system', '開始場面を準備中...', false);
-    const introPrompt = `あなたはクラシックテキストアドベンチャー『Zork I』の案内役兼ゲーム進行役です。
-プレイヤーが英語が苦手なため、Zork I のオープニング（West of House：白い家の西側の空き地と小さな郵便受け）から分かりやすく案内してください。
-余計な前置き挨拶は省き、必ず以下の3つの見出し形式で簡潔に出力してください。
-※「・現在地：」には必ず英語の正式な場所名を記載してください（例：West of House）。
-
-【英語の情景】
-West of House
-You are standing in an open field west of a white house, with a boarded front door.
-There is a small mailbox here.
-
-【日本語訳】
-（自然な日本語訳）
-
-【状況メモ】
-・現在地：West of House
-・目につく物：
-・移動できそうな方角：`;
-
-    const introText = await callGemini('あなたはZork Iの親切な日本語ナビゲーターです。前置きなしで指定フォーマットのみ出力します。', introPrompt);
-    loadingMsg.remove();
-    historyLog.push(`開始:\n${introText}`);
-
-    currentRoomName = extractLocationName(introText) || 'West of House';
-    lastEnglishScene = extractEnglishScene(introText) || 'West of House';
-    updateAutoMap(currentRoomName, '');
-
-    if (autoIllust) {
-      showFreeIllustration(lastEnglishScene);
-    }
-
-    appendMessage('ai', introText);
-    saveToStorage(AUTOSAVE_KEY);
-
-    userInput.disabled = false;
-    userInput.focus();
-  } catch (err) {
-    romLoaded = false;
-    appendMessage('system', `エラー: ${err.message}`, false);
-    renderSetupCardIfNeeded();
-  }
-}
-
-inputForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const text = userInput.value.trim();
-  if (!text || !romLoaded) return;
-
-  userInput.value = '';
-  const lower = text.toLowerCase();
-
-  // 地図の表示 / 非表示
-  if (/^(地図を見る|マップを見る|地図|マップ)$/.test(lower)) {
-    appendMessage('user', text, false);
-    mapPanel.classList.remove('hidden');
-    requestAnimationFrame(centerOnCurrentNode);
-    return;
-  }
-
-  if (/^(地図を隠す|マップを隠す|地図を閉じる|マップを閉じる)$/.test(lower)) {
-    appendMessage('user', text, false);
-    mapPanel.classList.add('hidden');
-    return;
-  }
-
-  // 挿絵の手動表示・オンオフ（課金・API消費ゼロ）
-  if (/^(絵を見る|イラスト|挿絵|絵)$/.test(lower)) {
-    appendMessage('user', text, false);
-    showFreeIllustration(lastEnglishScene || currentRoomName);
-    return;
-  }
-
-  if (/^(絵をオフ|挿絵オフ|イラストオフ)$/.test(lower)) {
-    appendMessage('user', text, false);
-    autoIllust = false;
-    saveToStorage(AUTOSAVE_KEY);
-    appendMessage('system', '自動挿絵をオフにしました（「絵を見る」で手動表示できます）。', false);
-    return;
-  }
-
-  if (/^(絵をオン|挿絵オン|イラストオン)$/.test(lower)) {
-    appendMessage('user', text, false);
-    autoIllust = true;
-    saveToStorage(AUTOSAVE_KEY);
-    appendMessage('system', '場所移動時の自動挿絵をオンにしました。', false);
-    return;
-  }
-
-  // セーブ / ロード / リセット
-  if (/^(セーブ|save|保存)$/.test(lower)) {
-    appendMessage('user', text, false);
-    const savedTime = saveToStorage(MANUALSAVE_KEY);
-    saveToStorage(AUTOSAVE_KEY);
-    appendMessage(
-      'system',
-      savedTime ? `セーブしました（${savedTime}）` : 'セーブに失敗しました。',
-      false
-    );
-    return;
-  }
-
-  if (/^(ロード|restore|load|復元)$/.test(lower)) {
-    const restoredTime = restoreFromStorage(MANUALSAVE_KEY);
-    if (restoredTime) {
-      saveToStorage(AUTOSAVE_KEY);
-      appendMessage('system', `手動セーブ（${restoredTime}）から復元しました。`, false);
-    } else {
-      appendMessage('system', '保存された手動セーブデータが見つかりません。', false);
-    }
-    return;
-  }
-
-  if (/^(最初から|リセット|reset)$/.test(lower)) {
-    localStorage.removeItem(AUTOSAVE_KEY);
-    romLoaded = false;
-    historyLog = [];
-    chatMessages = [];
-    mapState = { nodes: {}, edges: [], currentKey: null };
-    mapPanel.classList.add('hidden');
-    chatBox.innerHTML = '';
-    setupCardEl = null;
-    renderMap(true);
-    userInput.disabled = true;
-    renderSetupCardIfNeeded();
-    return;
-  }
-
-  userInput.disabled = true;
-  appendMessage('user', text);
-  const loadingMsg = appendMessage('system', '応答を作成中...', false);
-
-  try {
-    const sysPrompt = `あなたはクラシックテキストアドベンチャー『Zork I』のコマンド変換器兼ゲーム進行役です。
-これまでの流れとプレイヤーの日本語入力を受けて、Zork I の世界観に沿った英語コマンドと結果・日本語訳を返してください。
-前置き挨拶は不要です。必ず以下のフォーマットで出力してください。
-※「・現在地：」には必ずZork Iの英語の場所名を記載してください（例：West of House, North of House, Behind House, Kitchen など）。
-
-▶ 英語コマンド: （例: open mailbox）
-
-【英語の反応】
-（Zork風の英語メッセージ）
-
-【日本語訳】
-（自然な日本語訳）
-
-【状況メモ】
-・現在地：（英語の場所名）
-・持ち物：
-・目につく物：
-・移動できそうな方角：`;
-
-    const recentLog = historyLog.slice(-4).join('\n---\n');
-    const prompt = `【これまでの流れ】\n${recentLog}\n\n【プレイヤーの日本語入力】\n${text}`;
-    const reply = await callGemini(sysPrompt, prompt);
-
-    loadingMsg.remove();
-    historyLog.push(`プレイヤー: ${text}\n${reply}`);
-
-    const locName = extractLocationName(reply);
-    const cmdUsed = extractCommand(reply) || text;
-    const engScene = extractEnglishScene(reply);
-    if (engScene) lastEnglishScene = engScene;
-
-    const movedToNewPlace = locName ? updateAutoMap(locName, cmdUsed) : false;
-    if (locName) currentRoomName = locName;
-
-    if (autoIllust && movedToNewPlace) {
-      showFreeIllustration(lastEnglishScene || currentRoomName);
-    }
-
-    appendMessage('ai', reply);
-    saveToStorage(AUTOSAVE_KEY);
-  } catch (err) {
-    loadingMsg.remove();
-    appendMessage('system', `通信エラー: ${err.message}`, false);
-  } finally {
-    userInput.disabled = false;
-    userInput.focus();
-  }
-});
-
-const autoRestoredAt = restoreFromStorage(AUTOSAVE_KEY);
-if (autoRestoredAt) {
-  appendMessage('system', `前回の続きを自動復元しました（${autoRestoredAt}）`, false);
-}
-renderSetupCardIfNeeded();
-</script>
-</body>
-</html>
+    el.className = 'map-node' + (key === mapState.currentKey
