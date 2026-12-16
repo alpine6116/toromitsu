@@ -7,14 +7,11 @@
 <link rel="icon" href="data:,">
 <style>
   :root {
-    --bg: #121417;
-    --panel: #1e2228;
-    --border: #2e343d;
-    --text: #e6edf3;
-    --muted: #8b949e;
-    --accent: #3fb950;
-    --user-msg: #1f6feb;
-    --ai-msg: #22272e;
+    --bg: #111111;
+    --surface: #1a1a1a;
+    --border: #3a3a3a;
+    --text: #ededed;
+    --muted: #999999;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -27,26 +24,27 @@
     overflow: hidden;
   }
 
-  /* オートマップパネル（ヘッダーなし・常時表示） */
+  /* オートマップパネル（初期非表示・モノクロ） */
   #map-panel {
     flex-shrink: 0;
-    background: #161a20;
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
     display: flex;
     flex-direction: column;
   }
+  #map-panel.hidden { display: none; }
   .map-status-bar {
     padding: 6px 12px;
     font-size: 0.78rem;
     color: var(--muted);
-    border-bottom: 1px solid rgba(255,255,255,0.06);
+    border-bottom: 1px solid #262626;
   }
   #map-viewport {
     position: relative;
     width: 100%;
     height: 190px;
     overflow: auto;
-    background-image: radial-gradient(#2a3038 1px, transparent 1px);
+    background-image: radial-gradient(#2c2c2c 1px, transparent 1px);
     background-size: 20px 20px;
     touch-action: pan-x pan-y;
   }
@@ -68,8 +66,8 @@
     width: 116px;
     min-height: 44px;
     padding: 5px 6px;
-    background: #22272e;
-    border: 1px solid #444c56;
+    background: #1c1c1c;
+    border: 1px solid #4d4d4d;
     border-radius: 6px;
     font-size: 0.72rem;
     line-height: 1.25;
@@ -80,18 +78,17 @@
     justify-content: center;
     align-items: center;
     transform: translate(-50%, -50%);
-    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
   }
   .map-node.current {
-    border: 2px solid var(--accent);
-    background: #1b2e21;
-    color: #aff5b4;
+    border: 2px solid #ffffff;
+    background: #2b2b2b;
+    color: #ffffff;
     font-weight: 600;
     z-index: 2;
   }
   .map-node .floor-tag {
     font-size: 0.65rem;
-    color: #79c0ff;
+    color: var(--muted);
     margin-top: 2px;
   }
 
@@ -107,16 +104,13 @@
     gap: 14px;
   }
 
-  /* チャット欄に表示される未設定時の「設定 / ROM読み込み」カード */
+  /* チャット欄に表示される未設定時の設定ブロック（外枠なし・モノクロ） */
   .setup-card {
     flex-shrink: 0;
     align-self: center;
     width: 100%;
     max-width: 440px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 14px;
+    padding: 8px 4px;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -124,7 +118,7 @@
   .setup-card-title {
     font-size: 0.92rem;
     font-weight: 600;
-    color: var(--accent);
+    color: var(--text);
   }
   .field {
     display: flex;
@@ -135,7 +129,7 @@
   .field label { color: var(--muted); }
   .field input[type="password"],
   .field input[type="file"] {
-    background: var(--bg);
+    background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
     padding: 8px 10px;
@@ -149,12 +143,11 @@
     line-height: 1.5;
   }
 
+  /* メッセージ共通 */
   .msg {
     flex-shrink: 0;
     display: block;
     max-width: 92%;
-    padding: 12px 15px;
-    border-radius: 14px;
     line-height: 1.7;
     font-size: 0.95rem;
     letter-spacing: 0.02em;
@@ -163,64 +156,66 @@
     overflow-wrap: anywhere;
     line-break: strict;
   }
+
+  /* AIの返信（枠なし・モノクロ） */
   .msg.ai {
     align-self: flex-start;
-    background: var(--ai-msg);
-    border: 1px solid var(--border);
-    border-top-left-radius: 4px;
+    padding: 4px 2px;
+    color: var(--text);
   }
+
+  /* こちらの入力表示のみ枠あり・モノクロ */
   .msg.user {
     align-self: flex-end;
-    background: var(--user-msg);
-    color: #fff;
+    padding: 10px 14px;
+    border: 1px solid #666666;
+    border-radius: 14px;
     border-top-right-radius: 4px;
+    background: var(--surface);
+    color: var(--text);
   }
+
+  /* システムメッセージ（枠なし） */
   .msg.system {
     align-self: center;
     max-width: 95%;
-    background: rgba(255, 255, 255, 0.04);
     color: var(--muted);
     font-size: 0.82rem;
     line-height: 1.5;
-    padding: 6px 12px;
-    border-radius: 8px;
+    padding: 4px 8px;
     text-align: center;
   }
+
   .msg.ai .sec-title {
     display: inline-block;
-    margin-top: 8px;
+    margin-top: 10px;
     margin-bottom: 2px;
-    padding: 1px 7px;
-    border-radius: 4px;
-    background: rgba(63, 185, 80, 0.16);
-    color: #7ee787;
-    font-weight: 600;
-    font-size: 0.84rem;
+    font-weight: 700;
+    font-size: 0.86rem;
+    color: #ffffff;
   }
   .msg.ai .sec-title:first-child { margin-top: 0; }
   .msg.ai .cmd-line {
     display: block;
-    padding: 4px 8px;
+    padding: 2px 0;
     margin-bottom: 6px;
-    border-left: 3px solid var(--accent);
-    background: rgba(255, 255, 255, 0.04);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.85rem;
-    color: #a5d6ff;
+    font-size: 0.84rem;
+    color: var(--muted);
   }
 
-  /* 入力エリア（ボタンなし・Enterで送信） */
+  /* 入力エリア（ボタンなし・モノクロ） */
   #input-bar {
     flex-shrink: 0;
-    background: var(--panel);
+    background: var(--bg);
     padding: 10px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid #262626;
     display: flex;
   }
   #user-input {
     width: 100%;
     min-width: 0;
-    background: var(--bg);
+    background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: 20px;
@@ -235,7 +230,7 @@
 </head>
 <body>
 
-<div id="map-panel">
+<div id="map-panel" class="hidden">
   <div class="map-status-bar" id="map-status">現在地: 未開始</div>
   <div id="map-viewport">
     <div id="map-canvas">
@@ -247,10 +242,11 @@
 <div id="chat-box"></div>
 
 <form id="input-bar">
-  <input type="text" id="user-input" placeholder="日本語で行動を入力（セーブ / ロード / 最初から も可）" disabled autocomplete="off">
+  <input type="text" id="user-input" placeholder="日本語で入力（地図を見る / 地図を隠す / セーブ / ロード）" disabled autocomplete="off">
 </form>
 
 <script>
+const mapPanel = document.getElementById('map-panel');
 const mapViewport = document.getElementById('map-viewport');
 const mapCanvas = document.getElementById('map-canvas');
 const mapLinesSvg = document.getElementById('map-lines');
@@ -270,7 +266,7 @@ let apiKey = (localStorage.getItem('gemini_zork_api_key') || '').trim();
 let romLoaded = false;
 let romName = '';
 let historyLog = [];
-let chatMessages = []; // { role: 'user' | 'ai' | 'system', text: string }
+let chatMessages = [];
 let setupCardEl = null;
 
 let mapState = {
@@ -279,7 +275,6 @@ let mapState = {
   currentKey: null
 };
 
-// セーブデータの作成・保存・復元
 function createSnapshot() {
   return {
     savedAt: new Date().toLocaleString('ja-JP'),
@@ -450,7 +445,7 @@ function renderMap(shouldCenter = false) {
     line.setAttribute('y1', ORIGIN + a.y * GRID_Y);
     line.setAttribute('x2', ORIGIN + b.x * GRID_X);
     line.setAttribute('y2', ORIGIN + b.y * GRID_Y);
-    line.setAttribute('stroke', edge.vertical ? '#79c0ff' : '#586069');
+    line.setAttribute('stroke', edge.vertical ? '#a0a0a0' : '#666666');
     line.setAttribute('stroke-width', '2');
     if (edge.vertical) line.setAttribute('stroke-dasharray', '4 3');
     mapLinesSvg.appendChild(line);
@@ -517,7 +512,6 @@ function appendMessage(role, text, persist = true) {
   return div;
 }
 
-// 未設定のときだけチャット欄に「設定 / ROM読み込み」を表示
 function renderSetupCardIfNeeded() {
   if (apiKey && romLoaded) {
     if (setupCardEl) {
@@ -667,7 +661,21 @@ inputForm.addEventListener('submit', async (e) => {
   userInput.value = '';
   const lower = text.toLowerCase();
 
-  // チャットコマンドでのセーブ / ロード / リセット処理
+  // 地図の表示 / 非表示
+  if (/^(地図を見る|マップを見る|地図|マップ)$/.test(lower)) {
+    appendMessage('user', text, false);
+    mapPanel.classList.remove('hidden');
+    requestAnimationFrame(centerOnCurrentNode);
+    return;
+  }
+
+  if (/^(地図を隠す|マップを隠す|地図を閉じる|マップを閉じる)$/.test(lower)) {
+    appendMessage('user', text, false);
+    mapPanel.classList.add('hidden');
+    return;
+  }
+
+  // セーブ / ロード / リセット
   if (/^(セーブ|save|保存)$/.test(lower)) {
     appendMessage('user', text, false);
     const savedTime = saveToStorage(MANUALSAVE_KEY);
@@ -697,6 +705,7 @@ inputForm.addEventListener('submit', async (e) => {
     historyLog = [];
     chatMessages = [];
     mapState = { nodes: {}, edges: [], currentKey: null };
+    mapPanel.classList.add('hidden');
     chatBox.innerHTML = '';
     setupCardEl = null;
     renderMap(true);
@@ -752,7 +761,6 @@ inputForm.addEventListener('submit', async (e) => {
   }
 });
 
-// 起動時：オートセーブがあれば自動復元し、未設定ならチャット欄に設定カードを表示
 const autoRestoredAt = restoreFromStorage(AUTOSAVE_KEY);
 if (autoRestoredAt) {
   appendMessage('system', `前回の続きを自動復元しました（${autoRestoredAt}）`, false);
