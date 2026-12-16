@@ -272,20 +272,18 @@ const userInput = document.getElementById('user-input');
 
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
 const IMAGE_MODEL = 'gemini-2.5-flash-image';
-const AUTOSAVE_KEY = 'zork_autosave_slot_i18n';
-const MANUALSAVE_KEY = 'zork_manualsave_slot_i18n';
+const AUTOSAVE_KEY = 'zork_autosave_slot_v4';
+const MANUALSAVE_KEY = 'zork_manualsave_slot_v4';
 const GRID_X = 150;
 const GRID_Y = 80;
 const ORIGIN = 800;
 
-// ブラウザの言語設定を取得（例: "ja", "en-US", "ko", "zh-CN", "fr"）
 const USER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
 const IS_JA = /^ja\b/i.test(USER_LANG);
 const IS_EN = /^en\b/i.test(USER_LANG);
 
 document.documentElement.lang = USER_LANG;
 
-// ブラウザ言語に応じた言語名を取得（例: "Korean", "Spanish", "Japanese"）
 function getTargetLanguageName() {
   try {
     const dn = new Intl.DisplayNames(['en'], { type: 'language' });
@@ -296,7 +294,6 @@ function getTargetLanguageName() {
 }
 const TARGET_LANG_NAME = getTargetLanguageName();
 
-// UIテキスト辞書（日本語ブラウザは日本語、それ以外は英語UI＋対象言語翻訳で動作）
 const UI = IS_JA ? {
   title: 'Zork × Gemini 日本語アドベンチャー',
   placeholder: '日本語で入力（ヘルプ / 地図を見る / セーブ / ロード）',
@@ -461,26 +458,26 @@ function restoreFromStorage(storageKey) {
 
 function getDirectionDelta(cmd) {
   const c = (cmd || '').toLowerCase().trim();
-  if (/^(n|north|go north)$/.test(c)) return { dx: 0, dy: -1, dz: 0 };
-  if (/^(s|south|go south)$/.test(c)) return { dx: 0, dy: 1, dz: 0 };
-  if (/^(e|east|go east)$/.test(c)) return { dx: 1, dy: 0, dz: 0 };
-  if (/^(w|west|go west)$/.test(c)) return { dx: -1, dy: 0, dz: 0 };
-  if (/^(ne|northeast)$/.test(c)) return { dx: 1, dy: -1, dz: 0 };
-  if (/^(nw|northwest)$/.test(c)) return { dx: -1, dy: -1, dz: 0 };
-  if (/^(se|southeast)$/.test(c)) return { dx: 1, dy: 1, dz: 0 };
-  if (/^(sw|southwest)$/.test(c)) return { dx: -1, dy: 1, dz: 0 };
-  if (/^(u|up|climb up|climb tree)$/.test(c)) return { dx: 0, dy: 0, dz: 1 };
-  if (/^(d|down|climb down)$/.test(c)) return { dx: 0, dy: 0, dz: -1 };
+  if (/^(n|north|go north|walk north)$/.test(c)) return { dx: 0, dy: -1, dz: 0 };
+  if (/^(s|south|go south|walk south)$/.test(c)) return { dx: 0, dy: 1, dz: 0 };
+  if (/^(e|east|go east|walk east)$/.test(c)) return { dx: 1, dy: 0, dz: 0 };
+  if (/^(w|west|go west|walk west)$/.test(c)) return { dx: -1, dy: 0, dz: 0 };
+  if (/^(ne|northeast|go northeast)$/.test(c)) return { dx: 1, dy: -1, dz: 0 };
+  if (/^(nw|northwest|go northwest)$/.test(c)) return { dx: -1, dy: -1, dz: 0 };
+  if (/^(se|southeast|go southeast)$/.test(c)) return { dx: 1, dy: 1, dz: 0 };
+  if (/^(sw|southwest|go southwest)$/.test(c)) return { dx: -1, dy: 1, dz: 0 };
+  if (/^(u|up|go up|climb up|climb tree)$/.test(c)) return { dx: 0, dy: 0, dz: 1 };
+  if (/^(d|down|go down|climb down)$/.test(c)) return { dx: 0, dy: 0, dz: -1 };
   if (/^(enter|in|go in|enter window|enter house)$/.test(c)) return { dx: 1, dy: 0, dz: 0 };
   if (/^(exit|out|go out|leave)$/.test(c)) return { dx: -1, dy: 0, dz: 0 };
   return null;
 }
 
-// 英語・日本語・他言語の見出しから「現在地（英語の部屋名）」を抽出
+// 括弧付きの区別ラベル（例: Forest (West)）は保持したまま現在地を抽出
 function extractLocationName(aiReply) {
   const m = aiReply.match(/^[・\-\*]\s*(?:現在地|Location|Current Location|현재 위치|当前位置|現在位置)[:：]\s*(.+)/im);
   if (m && m[1]) {
-    return m[1].trim().replace(/[（(].*?[）)]/g, '').trim() || m[1].trim();
+    return m[1].trim();
   }
   return null;
 }
@@ -495,9 +492,11 @@ function extractCommand(aiReply) {
   return m ? m[1].trim() : '';
 }
 
+// 同名の部屋（Forest / Maze等）が勝手に合体しないよう、座標ベースで判定するオートマップ更新
 function updateAutoMap(roomName, enCommand) {
   if (!roomName) return false;
 
+  // 1. 初回開始地点
   if (!mapState.currentKey || !mapState.nodes[mapState.currentKey]) {
     const key = '0,0,0';
     mapState.nodes[key] = { name: roomName, x: 0, y: 0, z: 0 };
@@ -507,32 +506,58 @@ function updateAutoMap(roomName, enCommand) {
   }
 
   const prevNode = mapState.nodes[mapState.currentKey];
-  if (prevNode.name === roomName) {
+  const delta = getDirectionDelta(enCommand);
+
+  // 2. 移動コマンドではなく、同じ部屋に留まっている場合
+  if (!delta && prevNode.name === roomName) {
     renderMap(false);
     return false;
   }
 
-  const existingEntry = Object.entries(mapState.nodes).find(([, n]) => n.name === roomName);
-  const delta = getDirectionDelta(enCommand);
+  // 移動先候補の座標を計算
+  let nx = prevNode.x;
+  let ny = prevNode.y;
+  let nz = prevNode.z;
 
-  let nextKey;
-  if (existingEntry) {
-    nextKey = existingEntry[0];
-  } else if (delta) {
-    let nx = prevNode.x + delta.dx;
-    let ny = prevNode.y + delta.dy;
-    let nz = prevNode.z + delta.dz;
+  if (delta) {
+    nx += delta.dx;
+    ny += delta.dy;
+    nz += delta.dz;
     if (delta.dz !== 0) {
       nx += 1;
       ny += (delta.dz > 0 ? -1 : 1);
     }
-    nextKey = `${nx},${ny},${nz}`;
-    mapState.nodes[nextKey] = { name: roomName, x: nx, y: ny, z: nz };
   } else {
-    const nx = prevNode.x + 1;
-    const ny = prevNode.y;
-    const nz = prevNode.z;
-    nextKey = `${nx},${ny},${nz}`;
+    // 移動コマンドが不明なまま部屋名が変わった場合
+    if (prevNode.name === roomName) {
+      renderMap(false);
+      return false;
+    }
+    nx += 1;
+  }
+
+  const candidateKey = `${nx},${ny},${nz}`;
+  const isAmbiguousName = /^(forest|maze)\b/i.test(roomName);
+  let nextKey = null;
+
+  if (mapState.nodes[candidateKey]) {
+    // 移動先の座標にすでにノードが存在する（来た道を戻った等）
+    nextKey = candidateKey;
+    // より具体的なラベル（例: Forest -> Forest (North)）が得られた場合は更新
+    if (mapState.nodes[candidateKey].name === 'Forest' && roomName !== 'Forest') {
+      mapState.nodes[candidateKey].name = roomName;
+    }
+  } else if (!isAmbiguousName) {
+    // ForestやMaze以外の固有の部屋名なら、既知の同名ノードへのワープ・合流を許可
+    const existingEntry = Object.entries(mapState.nodes).find(([, n]) => n.name === roomName);
+    if (existingEntry) {
+      nextKey = existingEntry[0];
+    }
+  }
+
+  // 未探索の座標（または別のForest）なら新規ノードとして登録
+  if (!nextKey) {
+    nextKey = candidateKey;
     mapState.nodes[nextKey] = { name: roomName, x: nx, y: ny, z: nz };
   }
 
@@ -548,9 +573,10 @@ function updateAutoMap(roomName, enCommand) {
     });
   }
 
+  const moved = mapState.currentKey !== nextKey;
   mapState.currentKey = nextKey;
-  renderMap(true);
-  return true;
+  renderMap(moved);
+  return moved;
 }
 
 function centerOnCurrentNode() {
@@ -799,7 +825,6 @@ async function generateSceneIllustration(sceneText) {
   }
 }
 
-// ブラウザの言語設定に合わせたオープニング＆進行プロンプトを生成
 function buildIntroPrompt() {
   if (IS_JA) {
     return `あなたはクラシックテキストアドベンチャー『Zork I』の案内役兼ゲーム進行役です。
@@ -855,11 +880,14 @@ There is a small mailbox here.
 }
 
 function buildTurnSystemPrompt() {
+  const forestRule = `In Zork I, multiple distinct rooms are named "Forest". Distinguish them in the Location field using relative position or landmarks such as "Forest (West)", "Forest (North)", "Forest (South)", or "Forest (East)" based on where the player came from and surrounding paths.`;
+
   if (IS_JA) {
     return `あなたはクラシックテキストアドベンチャー『Zork I』のコマンド変換器兼ゲーム進行役です。
 これまでの流れとプレイヤーの入力を受けて、Zork I の世界観に沿った英語コマンドと結果・日本語訳を返してください。
 前置き挨拶は不要です。必ず以下のフォーマットで出力してください。
 ※「・現在地：」には必ずZork Iの英語の場所名を記載してください（例：West of House, North of House, Behind House, Kitchen など）。
+※${forestRule}
 
 ▶ 英語コマンド: （例: open mailbox）
 
@@ -870,7 +898,7 @@ function buildTurnSystemPrompt() {
 （自然な日本語訳）
 
 【状況メモ】
-・現在地：（英語の場所名）
+・現在地：（英語の場所名。森の場合は Forest (West) のように方角を付記）
 ・持ち物：
 ・目につく物：
 ・移動できそうな方角：`;
@@ -879,6 +907,7 @@ function buildTurnSystemPrompt() {
   if (IS_EN) {
     return `You are the parser and game master for the classic text adventure "Zork I".
 Convert the player's input into a valid Zork I command and respond authentically in the Zork I world.
+${forestRule}
 No greetings. Output strictly in this format:
 
 ▶ Command: (e.g. open mailbox)
@@ -887,7 +916,7 @@ No greetings. Output strictly in this format:
 (Authentic Zork-style English response)
 
 [Status]
-- Location: (Official English Zork room name, e.g. West of House, North of House, Behind House, Kitchen)
+- Location: (Official English Zork room name, e.g. West of House, Forest (West), Forest (North), Kitchen)
 - Inventory:
 - Visible items:
 - Available directions:`;
@@ -896,6 +925,7 @@ No greetings. Output strictly in this format:
   return `You are the parser, game master, and translator for the classic text adventure "Zork I".
 The player's browser language is ${TARGET_LANG_NAME} (${USER_LANG}).
 Interpret the player's input (in ${TARGET_LANG_NAME} or English), convert it into a valid Zork I English command, and respond authentically.
+${forestRule}
 No greetings. Output strictly using the exact section headers below (keep "- Location:" in English so the auto-mapper works):
 
 ▶ Command: (e.g. open mailbox)
@@ -907,7 +937,7 @@ No greetings. Output strictly using the exact section headers below (keep "- Loc
 (Natural translation in ${TARGET_LANG_NAME})
 
 [Status]
-- Location: (Official English Zork room name, e.g. West of House, North of House, Behind House, Kitchen)
+- Location: (Official English Zork room name, e.g. West of House, Forest (West), Forest (North), Kitchen)
 - Inventory: (in ${TARGET_LANG_NAME})
 - Visible items: (in ${TARGET_LANG_NAME})
 - Available directions: (in ${TARGET_LANG_NAME})`;
@@ -966,7 +996,7 @@ inputForm.addEventListener('submit', async (e) => {
   userInput.value = '';
   const lower = text.toLowerCase();
 
-  // ヘルプ表示（日・英・記号対応）
+  // ヘルプ表示
   if (/^(ヘルプ|help|\?|？|도움말|帮助|幫助|ayuda|aide)$/.test(lower)) {
     appendMessage('user', text, false);
     appendMessage('help', UI.helpText, false);
