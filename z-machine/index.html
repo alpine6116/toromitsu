@@ -2,441 +2,63 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Zork × Gemini 日本語アドベンチャー</title>
-<script src="https://cdn.jsdelivr.net/gh/DLehenbauer/jszm@master/jszm.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROM読み込み切り分けテスト</title>
 <style>
-  :root {
-    --bg: #121417;
-    --panel: #1e2228;
-    --border: #2e343d;
-    --text: #e6edf3;
-    --muted: #8b949e;
-    --accent: #3fb950;
-    --user-msg: #1f6feb;
-    --ai-msg: #262c36;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    height: 100dvh;
-    display: flex;
-    flex-direction: column;
-  }
-  header {
-    background: var(--panel);
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-  }
-  header h1 { font-size: 1rem; font-weight: 600; color: var(--accent); }
-  .header-btns { display: flex; gap: 6px; }
-  button.sm-btn {
-    background: #2d333b;
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 5px 10px;
-    border-radius: 6px;
-    font-size: 0.8rem;
-    cursor: pointer;
-  }
-  #setup-panel {
-    background: var(--panel);
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  #setup-panel.hidden { display: none; }
-  .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
-  .field label { color: var(--muted); }
-  .field input[type="password"], .field input[type="text"], .field input[type="file"] {
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 8px;
-    border-radius: 6px;
-    font-size: 0.9rem;
-  }
-  #chat-box {
-    flex: 1;
-    overflow-y: auto;
-    padding: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .msg {
-    max-width: 88%;
-    padding: 10px 14px;
-    border-radius: 12px;
-    line-height: 1.55;
-    font-size: 0.95rem;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-  .msg.ai {
-    align-self: flex-start;
-    background: var(--ai-msg);
-    border: 1px solid var(--border);
-  }
-  .msg.user {
-    align-self: flex-end;
-    background: var(--user-msg);
-    color: #fff;
-  }
-  .msg.system {
-    align-self: center;
-    background: transparent;
-    color: var(--muted);
-    font-size: 0.8rem;
-    text-align: center;
-  }
-  details.raw-en {
-    margin-top: 8px;
-    padding-top: 6px;
-    border-top: 1px dashed var(--border);
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  details.raw-en summary { cursor: pointer; }
-  #input-bar {
-    background: var(--panel);
-    padding: 10px;
-    border-top: 1px solid var(--border);
-    display: flex;
-    gap: 8px;
-  }
-  #user-input {
-    flex: 1;
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 10px 14px;
-    font-size: 1rem;
-    outline: none;
-  }
-  #send-btn {
-    background: var(--accent);
-    color: #000;
-    font-weight: bold;
-    border: none;
-    border-radius: 20px;
-    padding: 0 18px;
-    font-size: 0.95rem;
-    cursor: pointer;
-  }
-  #send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  body { font-family: sans-serif; background: #121417; color: #e6edf3; padding: 14px; }
+  .box { background: #1e2228; border: 1px solid #2e343d; padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+  #out { background: #0b0d10; border: 1px solid #2e343d; padding: 10px; border-radius: 8px; min-height: 180px; white-space: pre-wrap; font-size: 0.85rem; line-height: 1.5; }
 </style>
 </head>
 <body>
 
-<header>
-  <h1>ZORK × Gemini</h1>
-  <div class="header-btns">
-    <button class="sm-btn" id="toggle-raw-btn">原文表示: 折りたたみ</button>
-    <button class="sm-btn" id="toggle-setup-btn">設定 / ROM読込</button>
-  </div>
-</header>
-
-<div id="setup-panel">
-  <div class="field">
-    <label for="api-key">Gemini API キー（ブラウザ内にのみ保存）</label>
-    <input type="password" id="api-key" placeholder="AIzaSy...">
-  </div>
-  <div class="field">
-    <label for="rom-file">Zork ROMファイル（.z3 / .z5 / .dat）を選択</label>
-    <input type="file" id="rom-file" accept="*/*">
-  </div>
+<div class="box">
+  <label for="rom">ROMファイルを選択：</label><br><br>
+  <input type="file" id="rom">
 </div>
 
-<div id="chat-box">
-  <div class="msg system">1. Gemini APIキーを入力 → 2. ROMファイルを選択してください。</div>
-</div>
-
-<form id="input-bar">
-  <input type="text" id="user-input" placeholder="日本語で行動を入力（例：郵便受けを開ける）" disabled autocomplete="off">
-  <button type="submit" id="send-btn" disabled>送信</button>
-</form>
+<div id="out">ファイルを選ぶとここに結果が出ます。</div>
 
 <script>
-const apiKeyInput = document.getElementById('api-key');
-const romFileInput = document.getElementById('rom-file');
-const setupPanel = document.getElementById('setup-panel');
-const toggleSetupBtn = document.getElementById('toggle-setup-btn');
-const toggleRawBtn = document.getElementById('toggle-raw-btn');
-const chatBox = document.getElementById('chat-box');
-const inputForm = document.getElementById('input-bar');
-const userInput = document.getElementById('user-input');
-const sendBtn = document.getElementById('send-btn');
+const romInput = document.getElementById('rom');
+const outEl = document.getElementById('out');
 
-let outputBuffer = "";
-let waitingForInputResolve = null;
-let lastEnglishContext = "";
-let autoOpenRaw = false;
-
-apiKeyInput.value = localStorage.getItem('gemini_zork_api_key') || '';
-function saveApiKey() {
-  localStorage.setItem('gemini_zork_api_key', apiKeyInput.value.trim());
-}
-apiKeyInput.addEventListener('input', saveApiKey);
-apiKeyInput.addEventListener('change', saveApiKey);
-
-toggleSetupBtn.addEventListener('click', () => {
-  setupPanel.classList.toggle('hidden');
-});
-
-toggleRawBtn.addEventListener('click', () => {
-  autoOpenRaw = !autoOpenRaw;
-  toggleRawBtn.textContent = autoOpenRaw ? '原文表示: 常に開く' : '原文表示: 折りたたみ';
-  document.querySelectorAll('details.raw-en').forEach(el => el.open = autoOpenRaw);
-});
-
-function appendMessage(role, text, rawEnglish = null) {
-  const div = document.createElement('div');
-  div.className = `msg ${role}`;
-  div.textContent = text;
-
-  if (rawEnglish) {
-    const details = document.createElement('details');
-    details.className = 'raw-en';
-    if (autoOpenRaw) details.open = true;
-    const summary = document.createElement('summary');
-    summary.textContent = 'Z-machine 原文 (英語)';
-    const pre = document.createElement('div');
-    pre.style.marginTop = '4px';
-    pre.textContent = rawEnglish;
-    details.appendChild(summary);
-    details.appendChild(pre);
-    div.appendChild(details);
-  }
-
-  chatBox.appendChild(div);
-  chatBox.scrollTop = chatBox.scrollHeight;
-  return div;
+function log(msg) {
+  outEl.textContent += msg + '\n';
 }
 
-window.addEventListener('error', (event) => {
-  appendMessage('system', `スクリプトエラー: ${event.message}`);
-});
-
-async function callGemini(systemInstruction, userPrompt) {
-  const apiKey = apiKeyInput.value.trim();
-  if (!apiKey) throw new Error('Gemini APIキーが設定されていません。');
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      generationConfig: { temperature: 0.3 }
-    })
-  });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error?.message || `APIエラー (${res.status})`);
-  }
-
-  const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
-}
-
-async function translateZorkOutput(englishText) {
-  lastEnglishContext = englishText;
-  const sysPrompt = `あなたはクラシックテキストアドベンチャー『Zork』の優秀な日本語通訳兼ナビゲーターです。
-Z-machineから出力された英語テキストを、プレイヤーに分かりやすく自然な日本語に翻訳してください。
-ルール：
-1. 情景描写やセリフは雰囲気を活かして自然な日本語に訳す。
-2. 翻訳のあとに、【状況メモ】として「現在地」「目につく物・調べられそうな対象」「移動できそうな方角」を簡潔に箇条書きで添える（該当情報がない場合は省略可）。
-3. ネタバレはしない。`;
-
-  try {
-    return await callGemini(sysPrompt, `以下のZorkの出力を日本語にしてください:\n\n${englishText}`);
-  } catch (e) {
-    return `（※翻訳エラー: ${e.message}）\n\n${englishText}`;
-  }
-}
-
-async function convertToZorkCommand(japaneseInput) {
-  if (/^[a-zA-Z0-9\s.,'"!?-]+$/.test(japaneseInput)) {
-    return japaneseInput;
-  }
-
-  const sysPrompt = `あなたはテキストアドベンチャー『Zork』のコマンド変換器です。
-直前の英語の状況描写と、プレイヤーの「日本語の行動指示」をもとに、Zorkのパーサーが理解できる最もシンプルで正確な英語コマンド（1行のみ）を出力してください。
-ルール：
-- 余計な説明、挨拶、カギカッコ、ピリオドは一切出力せず、英語コマンド文字列だけを返すこと。
-- 例：「郵便受けを開ける」→ open mailbox
-- 例：「北へ行く」→ north
-- 例：「持ち物を確認する」→ inventory
-- 例：「チラシを読む」→ read leaflet
-- プレイヤーが「セーブ」と言ったら save、「ロード/復元」と言ったら restore を返す。`;
-
-  const prompt = `【直前の状況（英語）】\n${lastEnglishContext}\n\n【プレイヤーの日本語指示】\n${japaneseInput}`;
-  return await callGemini(sysPrompt, prompt);
-}
-
-romFileInput.addEventListener('change', async (e) => {
+romInput.addEventListener('change', async (e) => {
+  outEl.textContent = '';
   const file = e.target.files && e.target.files[0];
-  if (!file) return;
-
-  saveApiKey();
-  const key = apiKeyInput.value.trim();
-  if (!key) {
-    appendMessage('system', '先に Gemini API キーを入力してから、もう一度ROMファイルを選択してください。');
-    romFileInput.value = '';
+  if (!file) {
+    log('ファイルが取得できませんでした。');
     return;
   }
 
-  if (typeof JSZM === 'undefined') {
-    appendMessage('system', 'エラー: Z-machineエンジン(JSZM)の読み込みに失敗しました。通信状況や広告ブロックを確認して再読み込みしてください。');
-    romFileInput.value = '';
-    return;
-  }
+  log(`ファイル名: ${file.name}`);
+  log(`サイズ: ${file.size} bytes`);
 
   try {
-    const arrayBuffer = await file.arrayBuffer();
-    const storyData = new Uint8Array(arrayBuffer);
-    if (storyData.length < 64) {
-      appendMessage('system', `エラー: 「${file.name}」のサイズが小さすぎます（${storyData.length} bytes）。正しいROMファイルか確認してください。`);
-      romFileInput.value = '';
-      return;
-    }
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    const zVersion = u8[0];
+    log(`読み込み成功！先頭バイト（Z-machineバージョン目安）: ${zVersion}`);
 
-    chatBox.innerHTML = '';
-    appendMessage('system', `「${file.name}」（${storyData.length} bytes）を読み込みました。ゲームを開始します...`);
-    setupPanel.classList.add('hidden');
-    romFileInput.value = '';
-
-    await startZMachine(storyData);
-  } catch (err) {
-    appendMessage('system', `ROM読み込みエラー: ${err.message}`);
-    romFileInput.value = '';
-  }
-});
-
-async function startZMachine(storyData) {
-  outputBuffer = "";
-  waitingForInputResolve = null;
-
-  let zm;
-  try {
-    zm = new JSZM(storyData);
-  } catch (err) {
-    appendMessage('system', `Z-machine初期化エラー: ${err.message}`);
-    return;
-  }
-
-  zm.print = function* (text) {
-    outputBuffer += text;
-  };
-
-  zm.read = function* () {
-    const rawText = outputBuffer.trim();
-    outputBuffer = "";
-
-    if (rawText) {
-      const loadingMsg = appendMessage('system', 'Geminiが状況を翻訳中...');
-      const jaText = await translateZorkOutput(rawText);
-      loadingMsg.remove();
-      appendMessage('ai', jaText, rawText);
-    }
-
-    userInput.disabled = false;
-    sendBtn.disabled = false;
-    userInput.focus();
-
-    const command = await new Promise((resolve) => {
-      waitingForInputResolve = resolve;
-    });
-
-    userInput.disabled = true;
-    sendBtn.disabled = true;
-    return command;
-  };
-
-  zm.save = function* (data) {
-    try {
-      const b64 = btoa(String.fromCharCode(...data));
-      localStorage.setItem('zork_save_data', b64);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
-  zm.restore = function* () {
-    try {
-      const b64 = localStorage.getItem('zork_save_data');
-      if (!b64) return null;
-      const bin = atob(b64);
-      const arr = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      return arr;
-    } catch {
-      return null;
-    }
-  };
-
-  try {
-    const gen = zm.run();
-    let step = gen.next();
-    while (!step.done) {
-      if (step.value instanceof Promise) {
-        const resolved = await step.value;
-        step = gen.next(resolved);
+    // ファイル内から読めるASCII文字列を少し抜き出して確認
+    let ascii = '';
+    for (let i = 0; i < Math.min(u8.length, 200000); i++) {
+      const c = u8[i];
+      if ((c >= 32 && c <= 126) || c === 10) {
+        ascii += String.fromCharCode(c);
       } else {
-        step = gen.next(step.value);
+        ascii += ' ';
       }
     }
-
-    if (outputBuffer.trim()) {
-      const jaText = await translateZorkOutput(outputBuffer.trim());
-      appendMessage('ai', jaText, outputBuffer.trim());
-    }
-    appendMessage('system', '--- ゲーム終了 ---');
+    const words = ascii.match(/[A-Za-z][A-Za-z0-9' -]{12,}/g) || [];
+    log('--- ファイル内の文字列サンプル ---');
+    log(words.slice(0, 10).join('\n') || '（ASCII文字列サンプルなし）');
   } catch (err) {
-    appendMessage('system', `実行中エラー: ${err.message}`);
-  }
-}
-
-inputForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const text = userInput.value.trim();
-  if (!text || !waitingForInputResolve) return;
-
-  userInput.value = '';
-  userInput.disabled = true;
-  sendBtn.disabled = true;
-
-  const userBubble = appendMessage('user', text);
-
-  try {
-    const enCommand = await convertToZorkCommand(text);
-    const cmdTag = document.createElement('div');
-    cmdTag.style.fontSize = '0.75rem';
-    cmdTag.style.opacity = '0.8';
-    cmdTag.style.marginTop = '4px';
-    cmdTag.textContent = `▶ コマンド: ${enCommand}`;
-    userBubble.appendChild(cmdTag);
-
-    const resolve = waitingForInputResolve;
-    waitingForInputResolve = null;
-    resolve(enCommand);
-  } catch (err) {
-    appendMessage('system', `コマンド変換エラー: ${err.message}`);
-    userInput.disabled = false;
-    sendBtn.disabled = false;
+    log('読み込みエラー: ' + err.message);
   }
 });
 </script>
