@@ -302,6 +302,8 @@ const UI = IS_JA ? {
   placeholder: '日本語で入力（ヘルプ / 地図を見る / セーブ / ロード）',
   mapUnstarted: '現在地: 未開始',
   mapCurrent: (name, count) => `現在地: ${name}（${count}箇所）`,
+  mapShownMsg: 'マップを表示しました（「地図を隠す」で非表示）。',
+  mapHiddenMsg: 'マップを非表示にしました（「地図を見る」で再表示）。',
   floorUp: (z) => `上層 (+${z})`,
   floorDown: (z) => `地下 (${z})`,
   setupTitle: '設定 / ROM読み込み',
@@ -316,8 +318,8 @@ const UI = IS_JA ? {
   generatingIllust: '挿絵を描画中...',
   illustNoData: '挿絵データを取得できませんでした。',
   illustSkip: (msg) => `挿絵生成スキップ: ${msg}`,
-  illustOffMsg: '自動挿絵をオフにしました（「絵を見る」で手動表示できます）。',
-  illustOnMsg: '場所移動時の自動挿絵をオンにしました。',
+  illustOffMsg: '画像の自動生成をオフにしました（「絵を見る」で手動表示できます）。',
+  illustOnMsg: '画像の自動生成をオンにしました。',
   savedMsg: (t) => `セーブしました（${t}）`,
   saveFailed: 'セーブに失敗しました。',
   restoredMsg: (t) => `手動セーブ（${t}）から復元しました。`,
@@ -343,6 +345,8 @@ const UI = IS_JA ? {
   placeholder: `Enter action in ${TARGET_LANG_NAME} (help / map / save / load)`,
   mapUnstarted: 'Location: Not started',
   mapCurrent: (name, count) => `Location: ${name} (${count} visited)`,
+  mapShownMsg: 'Map shown (type "hide map" to hide).',
+  mapHiddenMsg: 'Map hidden (type "map" to show again).',
   floorUp: (z) => `Upper (+${z})`,
   floorDown: (z) => `Underground (${z})`,
   setupTitle: 'Setup / Load ROM',
@@ -358,7 +362,7 @@ const UI = IS_JA ? {
   illustNoData: 'Could not retrieve illustration data.',
   illustSkip: (msg) => `Illustration skipped: ${msg}`,
   illustOffMsg: 'Auto-illustration turned OFF (type "art" to generate manually).',
-  illustOnMsg: 'Auto-illustration on room change turned ON.',
+  illustOnMsg: 'Auto-illustration turned ON.',
   savedMsg: (t) => `Saved (${t})`,
   saveFailed: 'Failed to save.',
   restoredMsg: (t) => `Restored from manual save (${t}).`,
@@ -975,21 +979,23 @@ inputForm.addEventListener('submit', async (e) => {
 
   if (!romLoaded) return;
 
-  // 地図の表示 / 非表示
-  if (/^(地図を見る|マップを見る|地図|マップ|map|show map|view map)$/.test(lower)) {
+  // 地図の表示 / 非表示（テキスト通知付き）
+  if (/^(地図を見る|マップを見る|地図|マップ|地図をオン|マップをオン|map|map on|show map|view map)$/.test(lower)) {
     appendMessage('user', text, false);
     mapPanel.classList.remove('hidden');
     requestAnimationFrame(centerOnCurrentNode);
+    appendMessage('system', UI.mapShownMsg, false);
     return;
   }
 
-  if (/^(地図を隠す|マップを隠す|地図を閉じる|マップを閉じる|hide map|close map)$/.test(lower)) {
+  if (/^(地図を隠す|マップを隠す|地図を閉じる|マップを閉じる|地図をオフ|マップをオフ|hide map|close map|map off)$/.test(lower)) {
     appendMessage('user', text, false);
     mapPanel.classList.add('hidden');
+    appendMessage('system', UI.mapHiddenMsg, false);
     return;
   }
 
-  // 挿絵の手動生成・オンオフ
+  // 挿絵の手動生成・オンオフ（テキスト通知付き）
   if (/^(絵を見る|イラスト|挿絵|絵|art|image|illust|illustration|show art|draw)$/.test(lower)) {
     appendMessage('user', text, false);
     userInput.disabled = true;
@@ -1002,7 +1008,7 @@ inputForm.addEventListener('submit', async (e) => {
     return;
   }
 
-  if (/^(絵をオフ|挿絵オフ|イラストオフ|art off|image off|illust off)$/.test(lower)) {
+  if (/^(絵をオフ|挿絵オフ|イラストオフ|画像オフ|画像をオフ|art off|image off|illust off)$/.test(lower)) {
     appendMessage('user', text, false);
     autoIllust = false;
     saveToStorage(AUTOSAVE_KEY);
@@ -1010,7 +1016,7 @@ inputForm.addEventListener('submit', async (e) => {
     return;
   }
 
-  if (/^(絵をオン|挿絵オン|イラストオン|art on|image on|illust on)$/.test(lower)) {
+  if (/^(絵をオン|挿絵オン|イラストオン|画像オン|画像をオン|art on|image on|illust on)$/.test(lower)) {
     appendMessage('user', text, false);
     autoIllust = true;
     saveToStorage(AUTOSAVE_KEY);
