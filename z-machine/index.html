@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Zork × Gemini 日本語アドベンチャー</title>
-<!-- JSZM (JavaScript Z-Machine) をCDNから読み込み -->
 <script src="https://cdn.jsdelivr.net/gh/DLehenbauer/jszm@master/jszm.js"></script>
 <style>
   :root {
@@ -46,7 +45,6 @@
     font-size: 0.8rem;
     cursor: pointer;
   }
-  /* 設定パネル */
   #setup-panel {
     background: var(--panel);
     padding: 12px 14px;
@@ -66,7 +64,6 @@
     border-radius: 6px;
     font-size: 0.9rem;
   }
-  /* チャットエリア */
   #chat-box {
     flex: 1;
     overflow-y: auto;
@@ -109,7 +106,6 @@
     color: var(--muted);
   }
   details.raw-en summary { cursor: pointer; }
-  /* 入力エリア */
   #input-bar {
     background: var(--panel);
     padding: 10px;
@@ -157,12 +153,12 @@
   </div>
   <div class="field">
     <label for="rom-file">Zork ROMファイル（.z3 / .z5 / .dat）を選択</label>
-    <input type="file" id="rom-file" accept=".z1,.z2,.z3,.z4,.z5,.z8,.dat">
+    <input type="file" id="rom-file" accept="*/*">
   </div>
 </div>
 
 <div id="chat-box">
-  <div class="msg system">上部の「設定 / ROM読込」から Gemini APIキーを入力し、Zork のROMファイルを選択してください。</div>
+  <div class="msg system">1. Gemini APIキーを入力 → 2. ROMファイルを選択してください。</div>
 </div>
 
 <form id="input-bar">
@@ -186,11 +182,12 @@ let waitingForInputResolve = null;
 let lastEnglishContext = "";
 let autoOpenRaw = false;
 
-// 保存済みAPIキーの復元
 apiKeyInput.value = localStorage.getItem('gemini_zork_api_key') || '';
-apiKeyInput.addEventListener('change', () => {
+function saveApiKey() {
   localStorage.setItem('gemini_zork_api_key', apiKeyInput.value.trim());
-});
+}
+apiKeyInput.addEventListener('input', saveApiKey);
+apiKeyInput.addEventListener('change', saveApiKey);
 
 toggleSetupBtn.addEventListener('click', () => {
   setupPanel.classList.toggle('hidden');
@@ -226,7 +223,10 @@ function appendMessage(role, text, rawEnglish = null) {
   return div;
 }
 
-// Gemini API 呼び出し関数
+window.addEventListener('error', (event) => {
+  appendMessage('system', `スクリプトエラー: ${event.message}`);
+});
+
 async function callGemini(systemInstruction, userPrompt) {
   const apiKey = apiKeyInput.value.trim();
   if (!apiKey) throw new Error('Gemini APIキーが設定されていません。');
@@ -251,7 +251,6 @@ async function callGemini(systemInstruction, userPrompt) {
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }
 
-// Z-machine の英語出力を日本語に翻訳・整理
 async function translateZorkOutput(englishText) {
   lastEnglishContext = englishText;
   const sysPrompt = `あなたはクラシックテキストアドベンチャー『Zork』の優秀な日本語通訳兼ナビゲーターです。
@@ -268,9 +267,7 @@ Z-machineから出力された英語テキストを、プレイヤーに分か�
   }
 }
 
-// プレイヤーの日本語入力を Zork の英語コマンドに変換
 async function convertToZorkCommand(japaneseInput) {
-  // 英数字のみ（直接コマンド入力）の場合はそのまま通す
   if (/^[a-zA-Z0-9\s.,'"!?-]+$/.test(japaneseInput)) {
     return japaneseInput;
   }
@@ -289,47 +286,61 @@ async function convertToZorkCommand(japaneseInput) {
   return await callGemini(sysPrompt, prompt);
 }
 
-// ROMファイルの読み込みと Z-machine 起動
 romFileInput.addEventListener('change', async (e) => {
-  const file = e.target.files[0];
+  const file = e.target.files && e.target.files[0];
   if (!file) return;
 
-  if (!apiKeyInput.value.trim()) {
-    alert('先に Gemini API キーを入力してください。');
+  saveApiKey();
+  const key = apiKeyInput.value.trim();
+  if (!key) {
+    appendMessage('system', '先に Gemini API キーを入力してから、もう一度ROMファイルを選択してください。');
     romFileInput.value = '';
     return;
   }
 
   if (typeof JSZM === 'undefined') {
-    appendMessage('system', 'エラー: Z-machineエンジン(JSZM)の読み込みに失敗しました。ネット接続を確認してください。');
+    appendMessage('system', 'エラー: Z-machineエンジン(JSZM)の読み込みに失敗しました。通信状況や広告ブロックを確認して再読み込みしてください。');
+    romFileInput.value = '';
     return;
   }
 
   try {
     const arrayBuffer = await file.arrayBuffer();
     const storyData = new Uint8Array(arrayBuffer);
+    if (storyData.length < 64) {
+      appendMessage('system', `エラー: 「${file.name}」のサイズが小さすぎます（${storyData.length} bytes）。正しいROMファイルか確認してください。`);
+      romFileInput.value = '';
+      return;
+    }
 
     chatBox.innerHTML = '';
-    appendMessage('system', `「${file.name}」を読み込みました。ゲームを開始します...`);
+    appendMessage('system', `「${file.name}」（${storyData.length} bytes）を読み込みました。ゲームを開始します...`);
     setupPanel.classList.add('hidden');
+    romFileInput.value = '';
 
-    startZMachine(storyData);
+    await startZMachine(storyData);
   } catch (err) {
     appendMessage('system', `ROM読み込みエラー: ${err.message}`);
+    romFileInput.value = '';
   }
 });
 
-// JSZM インタプリタの実行ループ
 async function startZMachine(storyData) {
   outputBuffer = "";
-  const zm = new JSZM(storyData);
+  waitingForInputResolve = null;
 
-  // テキスト出力フック
+  let zm;
+  try {
+    zm = new JSZM(storyData);
+  } catch (err) {
+    appendMessage('system', `Z-machine初期化エラー: ${err.message}`);
+    return;
+  }
+
   zm.print = function* (text) {
     outputBuffer += text;
   };
 
-  // 入力待ちフック（ここに来た時点で溜まった出力を翻訳して表示し、ユーザー入力を待つ）
   zm.read = function* () {
     const rawText = outputBuffer.trim();
     outputBuffer = "";
@@ -345,7 +356,6 @@ async function startZMachine(storyData) {
     sendBtn.disabled = false;
     userInput.focus();
 
-    // ユーザーの入力が送信されるまで待機
     const command = await new Promise((resolve) => {
       waitingForInputResolve = resolve;
     });
@@ -355,7 +365,6 @@ async function startZMachine(storyData) {
     return command;
   };
 
-  // セーブ・リストア（簡易ブラウザ保存対応）
   zm.save = function* (data) {
     try {
       const b64 = btoa(String.fromCharCode(...data));
@@ -379,27 +388,28 @@ async function startZMachine(storyData) {
     }
   };
 
-  // ジェネレータの駆動
-  const gen = zm.run();
-  let step = gen.next();
-  while (!step.done) {
-    if (step.value instanceof Promise) {
-      const resolved = await step.value;
-      step = gen.next(resolved);
-    } else {
-      step = gen.next(step.value);
+  try {
+    const gen = zm.run();
+    let step = gen.next();
+    while (!step.done) {
+      if (step.value instanceof Promise) {
+        const resolved = await step.value;
+        step = gen.next(resolved);
+      } else {
+        step = gen.next(step.value);
+      }
     }
-  }
 
-  // ゲーム終了時の残り出力
-  if (outputBuffer.trim()) {
-    const jaText = await translateZorkOutput(outputBuffer.trim());
-    appendMessage('ai', jaText, outputBuffer.trim());
+    if (outputBuffer.trim()) {
+      const jaText = await translateZorkOutput(outputBuffer.trim());
+      appendMessage('ai', jaText, outputBuffer.trim());
+    }
+    appendMessage('system', '--- ゲーム終了 ---');
+  } catch (err) {
+    appendMessage('system', `実行中エラー: ${err.message}`);
   }
-  appendMessage('system', '--- ゲーム終了 ---');
 }
 
-// フォーム送信（日本語入力 → 英語コマンド変換 → Z-machineへ送信）
 inputForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = userInput.value.trim();
@@ -413,7 +423,6 @@ inputForm.addEventListener('submit', async (e) => {
 
   try {
     const enCommand = await convertToZorkCommand(text);
-    // 変換された英語コマンドを吹き出しに小さく追記
     const cmdTag = document.createElement('div');
     cmdTag.style.fontSize = '0.75rem';
     cmdTag.style.opacity = '0.8';
