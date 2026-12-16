@@ -97,14 +97,6 @@
     font-size: 0.8rem;
     text-align: center;
   }
-  details.raw-en {
-    margin-top: 8px;
-    padding-top: 6px;
-    border-top: 1px dashed var(--border);
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  details.raw-en summary { cursor: pointer; }
   #input-bar {
     background: var(--panel);
     padding: 10px;
@@ -140,7 +132,6 @@
 <header>
   <h1>ZORK × Gemini</h1>
   <div class="header-btns">
-    <button class="sm-btn" id="toggle-raw-btn">原文表示: 折りたたみ</button>
     <button class="sm-btn" id="toggle-setup-btn">設定 / ROM読込</button>
   </div>
 </header>
@@ -151,13 +142,13 @@
     <input type="password" id="api-key" placeholder="AQ... または AIza...">
   </div>
   <div class="field">
-    <label for="rom-file">Zork ROMファイル（ZORK1.DAT / .z3 / .z5）を選択</label>
+    <label for="rom-file">Zork ROMファイル（ZORK1.DAT など）を選択</label>
     <input type="file" id="rom-file">
   </div>
 </div>
 
 <div id="chat-box">
-  <div class="msg system">APIキーを入力して ROM（ZORK1.DAT など）を選択してください。</div>
+  <div class="msg system">APIキーを入力して、ZORK1.DAT を選択してください。</div>
 </div>
 
 <form id="input-bar">
@@ -165,27 +156,17 @@
   <button type="submit" id="send-btn" disabled>送信</button>
 </form>
 
-<script type="module">
-// まずは ifvms のパッケージルートから読み込みを試行（404回避のためフォールバック付き）
-let ifvmsMod = null;
-try {
-  ifvmsMod = await import('https://esm.sh/ifvms@0.8.7');
-} catch (e) {
-  console.warn('ifvms 読み込み失敗:', e);
-}
-
+<script>
 const apiKeyInput = document.getElementById('api-key');
 const romFileInput = document.getElementById('rom-file');
 const setupPanel = document.getElementById('setup-panel');
 const toggleSetupBtn = document.getElementById('toggle-setup-btn');
-const toggleRawBtn = document.getElementById('toggle-raw-btn');
 const chatBox = document.getElementById('chat-box');
 const inputForm = document.getElementById('input-bar');
 const userInput = document.getElementById('user-input');
 const sendBtn = document.getElementById('send-btn');
 
-let lastEnglishContext = '';
-let autoOpenRaw = false;
+let historyLog = [];
 
 apiKeyInput.value = localStorage.getItem('gemini_zork_api_key') || '';
 apiKeyInput.addEventListener('input', () => {
@@ -196,31 +177,10 @@ toggleSetupBtn.addEventListener('click', () => {
   setupPanel.classList.toggle('hidden');
 });
 
-toggleRawBtn.addEventListener('click', () => {
-  autoOpenRaw = !autoOpenRaw;
-  toggleRawBtn.textContent = autoOpenRaw ? '原文表示: 常に開く' : '原文表示: 折りたたみ';
-  document.querySelectorAll('details.raw-en').forEach(el => { el.open = autoOpenRaw; });
-});
-
-function appendMessage(role, text, rawEnglish = null) {
+function appendMessage(role, text) {
   const div = document.createElement('div');
   div.className = `msg ${role}`;
   div.textContent = text;
-
-  if (rawEnglish) {
-    const details = document.createElement('details');
-    details.className = 'raw-en';
-    if (autoOpenRaw) details.open = true;
-    const summary = document.createElement('summary');
-    summary.textContent = 'Z-machine 原文 (英語)';
-    const pre = document.createElement('div');
-    pre.style.marginTop = '4px';
-    pre.textContent = rawEnglish;
-    details.appendChild(summary);
-    details.appendChild(pre);
-    div.appendChild(details);
-  }
-
   chatBox.appendChild(div);
   chatBox.scrollTop = chatBox.scrollHeight;
   return div;
@@ -230,14 +190,14 @@ async function callGemini(systemInstruction, userPrompt) {
   const apiKey = apiKeyInput.value.trim();
   if (!apiKey) throw new Error('Gemini APIキーが設定されていません。');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      generationConfig: { temperature: 0.3 }
+      generationConfig: { temperature: 0.35 }
     })
   });
 
@@ -248,37 +208,6 @@ async function callGemini(systemInstruction, userPrompt) {
 
   const data = await res.json();
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
-}
-
-async function translateZorkOutput(englishText) {
-  lastEnglishContext = englishText;
-  const sysPrompt = `あなたはクラシックテキストアドベンチャー『Zork』の優秀な日本語通訳兼ナビゲーターです。
-Z-machineから出力された英語テキストを、プレイヤーに分かりやすく自然な日本語に翻訳してください。
-ルール：
-1. 情景描写やセリフは雰囲気を活かして自然な日本語に訳す。
-2. 翻訳のあとに、【状況メモ】として「現在地」「目につく物・調べられそうな対象」「移動できそうな方角」を簡潔に箇条書きで添える（該当情報がない場合は省略可）。
-3. ネタバレはしない。`;
-
-  try {
-    return await callGemini(sysPrompt, `以下のZorkの出力を日本語にしてください:\n\n${englishText}`);
-  } catch (e) {
-    return `（※翻訳エラー: ${e.message}）\n\n${englishText}`;
-  }
-}
-
-async function convertToZorkCommand(japaneseInput) {
-  if (/^[a-zA-Z0-9\s.,'"!?-]+$/.test(japaneseInput)) {
-    return japaneseInput;
-  }
-
-  const sysPrompt = `あなたはテキストアドベンチャー『Zork』のコマンド変換器です。
-直前の英語の状況描写と、プレイヤーの「日本語の行動指示」をもとに、Zorkのパーサーが理解できる最もシンプルで正確な英語コマンド（1行のみ）を出力してください。
-ルール：
-- 余計な説明、挨拶、カギカッコ、ピリオドは一切出力せず、英語コマンド文字列だけを返すこと。
-- 例：「郵便受けを開ける」→ open mailbox、「北へ行く」→ north、「持ち物を確認する」→ inventory、「チラシを読む」→ read leaflet`;
-
-  const prompt = `【直前の状況（英語）】\n${lastEnglishContext}\n\n【プレイヤーの日本語指示】\n${japaneseInput}`;
-  return await callGemini(sysPrompt, prompt);
 }
 
 romFileInput.addEventListener('change', async (e) => {
@@ -297,23 +226,33 @@ romFileInput.addEventListener('change', async (e) => {
     const zVer = bytes[0];
 
     chatBox.innerHTML = '';
-    appendMessage('system', `「${file.name}」（Z-machine v${zVer} / ${bytes.length} bytes）を読み込みました。`);
+    historyLog = [];
+    appendMessage('system', `「${file.name}」（Z-machine v${zVer} / ${bytes.length} bytes）を確認しました。`);
     setupPanel.classList.add('hidden');
     romFileInput.value = '';
 
-    // もし ifvms 側で使えるクラスが見つかれば確認表示
-    const exportedKeys = ifvmsMod ? Object.keys(ifvmsMod) : [];
-    if (exportedKeys.length > 0) {
-      appendMessage('system', `ifvms エクスポート検出: ${exportedKeys.join(', ')}`);
-    } else {
-      appendMessage('system', '※ブラウザ単体での完全なZ-machine VM実行はエンジン連携が必要です。まずはGeminiナビゲーターモードでZork Iを開始します。');
-    }
+    const loadingMsg = appendMessage('system', 'Zork I の開始場面を準備中...');
+    const introPrompt = `あなたはクラシックテキストアドベンチャー『Zork I』の案内役兼ゲーム進行役です。
+プレイヤーが英語が苦手なため、Zork I のオープニング（West of House：白い家の西側の空き地と小さな郵便受け）から分かりやすく案内してください。
 
-    const introEn = 'West of House\nYou are standing in an open field west of a white house, with a boarded front door.\nThere is a small mailbox here.';
-    const loadingMsg = appendMessage('system', 'Geminiが状況を翻訳中...');
-    const jaIntro = await translateZorkOutput(introEn);
+以下の形式で出力してください：
+【英語の情景】
+West of House
+You are standing in an open field west of a white house, with a boarded front door.
+There is a small mailbox here.
+
+【日本語訳】
+（自然な日本語訳）
+
+【状況メモ】
+・現在地：
+・目につく物：
+・移動できそうな方角：`;
+
+    const introText = await callGemini('あなたはZork Iの親切な日本語ナビゲーターです。', introPrompt);
     loadingMsg.remove();
-    appendMessage('ai', jaIntro, introEn);
+    historyLog.push(`開始:\n${introText}`);
+    appendMessage('ai', introText);
 
     userInput.disabled = false;
     sendBtn.disabled = false;
@@ -333,22 +272,17 @@ inputForm.addEventListener('submit', async (e) => {
   userInput.disabled = true;
   sendBtn.disabled = true;
 
-  const userBubble = appendMessage('user', text);
+  appendMessage('user', text);
+  const loadingMsg = appendMessage('system', 'Geminiがコマンド変換と状況描写を作成中...');
 
   try {
-    const enCommand = await convertToZorkCommand(text);
-    const cmdTag = document.createElement('div');
-    cmdTag.style.fontSize = '0.75rem';
-    cmdTag.style.opacity = '0.8';
-    cmdTag.style.marginTop = '4px';
-    cmdTag.textContent = `▶ コマンド: ${enCommand}`;
-    userBubble.appendChild(cmdTag);
+    const sysPrompt = `あなたはクラシックテキストアドベンチャー『Zork I』のコマンド変換器兼ゲーム進行役です。
+これまでの流れとプレイヤーの日本語入力を受けて、Zork I の世界観に沿った英語コマンドと結果・日本語訳を返してください。
 
-    const loadingMsg = appendMessage('system', 'Geminiが次の展開を作成中...');
-    const simPrompt = `あなたはクラシックテキストアドベンチャー『Zork I』のゲームエンジン兼日本語通訳です。
-直前の状況とプレイヤーのコマンド（英語: ${enCommand} / 日本語: ${text}）に基づき、Zork I の仕様に沿ったリアルな英語の反応と、その日本語訳・【状況メモ】を出力してください。
 出力フォーマット：
-【英語出力】
+▶ 英語コマンド: （例: open mailbox）
+
+【英語の反応】
 （Zork風の英語メッセージ）
 
 【日本語訳】
@@ -356,14 +290,19 @@ inputForm.addEventListener('submit', async (e) => {
 
 【状況メモ】
 ・現在地：
+・持ち物：
 ・目につく物：
 ・移動できそうな方角：`;
 
-    const reply = await callGemini(simPrompt, `直前の状況:\n${lastEnglishContext}\n\n入力コマンド: ${enCommand}`);
+    const recentLog = historyLog.slice(-4).join('\n---\n');
+    const prompt = `【これまでの流れ】\n${recentLog}\n\n【プレイヤーの日本語入力】\n${text}`;
+    const reply = await callGemini(sysPrompt, prompt);
+
     loadingMsg.remove();
-    lastEnglishContext = reply;
+    historyLog.push(`プレイヤー: ${text}\n${reply}`);
     appendMessage('ai', reply);
   } catch (err) {
+    loadingMsg.remove();
     appendMessage('system', `通信エラー: ${err.message}`);
   } finally {
     userInput.disabled = false;
