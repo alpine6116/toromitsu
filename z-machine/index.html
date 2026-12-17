@@ -212,8 +212,9 @@
   .msg.help .sec-title:first-child { margin-top: 0; }
   .msg.ai .cmd-line {
     display: block;
-    padding: 2px 0;
-    margin-bottom: 6px;
+    padding: 0;
+    margin: 0;
+    line-height: 1.4;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.84rem;
     color: var(--muted);
@@ -721,7 +722,7 @@ function formatAiMessage(rawText) {
   const visibleText = applyDisplayFilters(rawText.trim());
   const escaped = escapeHtml(visibleText);
   return escaped
-    .replace(/^(▶\s*(?:英語コマンド|Command)[:：].*)$/gm, '<span class="cmd-line">$1</span>')
+    .replace(/^(▶\s*(?:英語コマンド|Command)[:：].*)\n+/gm, '<span class="cmd-line">$1</span>')
     .replace(/^((?:【[^】]+】|\[[^\]]+\]))$/gm, '<span class="sec-title">$1</span>');
 }
 
