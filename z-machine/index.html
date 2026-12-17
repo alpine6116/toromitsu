@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Zork × Gemini Adventure</title>
+<title>Z-translator</title>
 <link rel="icon" href="data:,">
 <style>
   :root {
@@ -280,165 +280,240 @@ const GRID_X = 150;
 const GRID_Y = 80;
 const ORIGIN = 800;
 
-const USER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
-const IS_JA = /^ja\b/i.test(USER_LANG);
-const IS_EN = /^en\b/i.test(USER_LANG);
+const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+let customLangOverride = null; // null なら自動言語設定（BROWSER_LANG）を使用
 
-document.documentElement.lang = USER_LANG;
+function getActiveLang() {
+  return customLangOverride || BROWSER_LANG;
+}
+
+function isJapaneseActive() {
+  return /^ja\b/i.test(getActiveLang());
+}
+
+function isEnglishActive() {
+  return /^en\b/i.test(getActiveLang());
+}
 
 function getTargetLanguageName() {
+  const lang = getActiveLang();
   try {
     const dn = new Intl.DisplayNames(['en'], { type: 'language' });
-    return dn.of(USER_LANG) || USER_LANG;
+    return dn.of(lang) || lang;
   } catch {
-    return USER_LANG;
+    return lang;
   }
 }
-const TARGET_LANG_NAME = getTargetLanguageName();
 
-const UI = IS_JA ? {
-  title: 'Zork × Gemini (VM) 日本語アドベンチャー',
-  placeholder: '日本語で入力（ヘルプ / 地図を見る / 原文をオフ / セーブ）',
-  mapUnstarted: '現在地: 未開始',
-  mapCurrent: (name, count) => `現在地: ${name}（${count}箇所）`,
-  mapShownMsg: 'マップを表示しました（「地図を隠す」で非表示）。',
-  mapHiddenMsg: 'マップを非表示にしました（「地図を見る」で再表示）。',
-  floorUp: (z) => `上層 (+${z})`,
-  floorDown: (z) => `地下 (${z})`,
-  setupTitle: '設定 / ROM読み込み',
-  apiKeyLabel: 'Gemini API キー',
-  romFileLabel: 'ROMファイル（ZORK1.DAT など）',
-  hintNeedKey: 'APIキーを入力し、ROMファイルを選択すると開始します。',
-  hintNeedRom: 'ROMファイルを選択するとゲームが開始します。',
-  hintKeySaved: 'APIキーを保存しました。ROMファイルを選択してください。',
-  hintNeedKeyFirst: '先に Gemini API キーを入力してください。',
-  hintLoadingRom: 'ROMを起動中...',
-  preparingScene: '開始場面を翻訳・整理中...',
-  generatingIllust: '挿絵を描画中...',
-  illustNoData: '挿絵データを取得できませんでした。',
-  illustSkip: (msg) => `挿絵生成スキップ: ${msg}`,
-  illustOffMsg: '画像の自動生成をオフにしました（「絵を見る」で手動表示できます）。',
-  illustOnMsg: '画像の自動生成をオンにしました。',
-  rawOffMsg: '【原文】の表示をオフにしました（「原文をオン」で再表示）。',
-  rawOnMsg: '【原文】の表示をオンにしました。',
-  invOffMsg: '「持ち物」の表示をオフにしました（「持ち物をオン」で再表示）。',
-  invOnMsg: '「持ち物」の表示をオンにしました。',
-  itemsOffMsg: '「目につく物」の表示をオフにしました（「目につく物をオン」で再表示）。',
-  itemsOnMsg: '「目につく物」の表示をオンにしました。',
-  dirsOffMsg: '「移動できそうな方角」の表示をオフにしました（「方角をオン」で再表示）。',
-  dirsOnMsg: '「移動できそうな方角」の表示をオンにしました。',
-  savedMsg: (t) => `セーブしました（${t}）`,
-  saveFailed: 'セーブに失敗しました。',
-  restoredMsg: (t) => `手動セーブ（${t}）から復元しました（チャット履歴・マップ復元。VM状態はROM再読込で同期してください）。`,
-  noSaveMsg: '保存された手動セーブデータが見つかりません。',
-  autoRestoredMsg: (t) => `前回のチャット・マップ履歴を復元しました（${t}）。VM実行を続けるにはROMを再選択してください。`,
-  creatingReply: 'コマンド変換・VM実行中...',
-  commError: (msg) => `通信エラー: ${msg}`,
-  errNoKey: 'Gemini APIキーが設定されていません。',
-  errNoJszm: 'jszm.js が読み込まれていません。同じフォルダに jszm.js を配置してください。',
-  helpText: [
-    '【表示・操作コマンド】',
-    '・ヘルプ（help / ? / ？）：この案内を表示',
-    '・地図を見る / 地図を隠す：探索マップの表示・非表示',
-    '・原文をオフ / 原文をオン：【原文】の表示切替',
-    '・持ち物をオン / 持ち物をオフ：状況メモ「持ち物」の表示切替（初期オフ）',
-    '・目につく物をオン / 目につく物をオフ：状況メモ「目につく物」の表示切替（初期オフ）',
-    '・方角をオン / 方角をオフ：状況メモ「移動できそうな方角」の表示切替（初期オン）',
-    '・絵を見る：現在の場面の挿絵を生成',
-    '・絵をオフ / 絵をオン：移動時の自動挿絵の切替',
-    '・セーブ / ロード：手動保存・復元',
-    '・最初から：進行データを消去して初期設定へ戻る',
-    '',
-    '【基本的な英語コマンド（そのまま入力OK）】',
-    '・n / s / e / w ：北 / 南 / 東 / 西へ移動',
-    '・ne / nw / se / sw ：斜め移動',
-    '・u / d ：上へ / 下へ（climb tree なども可）',
-    '・look（l）：現在の場所を詳しく見る',
-    '・inventory（i）：持ち物を確認する',
-    '・open [物]：開ける（例: open mailbox）',
-    '・close [物]：閉める',
-    '・read [物]：読む（例: read leaflet）',
-    '・examine [物]（x [物]）：調べる',
-    '・take [物] / drop [物]：拾う / 置く',
-    '・turn on [物] / turn off [物]：スイッチを入れる / 切る',
-    '・wait（z）：1ターン待つ'
-  ].join('\n')
-} : {
-  title: `Zork × Gemini VM (${TARGET_LANG_NAME})`,
-  placeholder: `Enter action in ${TARGET_LANG_NAME} (help / map / raw off / save)`,
-  mapUnstarted: 'Location: Not started',
-  mapCurrent: (name, count) => `Location: ${name} (${count} visited)`,
-  mapShownMsg: 'Map shown (type "hide map" to hide).',
-  mapHiddenMsg: 'Map hidden (type "map" to show again).',
-  floorUp: (z) => `Upper (+${z})`,
-  floorDown: (z) => `Underground (${z})`,
-  setupTitle: 'Setup / Load ROM',
-  apiKeyLabel: 'Gemini API Key',
-  romFileLabel: 'ROM File (e.g. ZORK1.DAT)',
-  hintNeedKey: 'Enter your API key and select a ROM file to start.',
-  hintNeedRom: 'Select a ROM file to start the game.',
-  hintKeySaved: 'API key saved. Please select a ROM file.',
-  hintNeedKeyFirst: 'Please enter your Gemini API key first.',
-  hintLoadingRom: 'Booting Z-machine ROM...',
-  preparingScene: 'Translating opening scene...',
-  generatingIllust: 'Drawing illustration...',
-  illustNoData: 'Could not retrieve illustration data.',
-  illustSkip: (msg) => `Illustration skipped: ${msg}`,
-  illustOffMsg: 'Auto-illustration turned OFF (type "art" to generate manually).',
-  illustOnMsg: 'Auto-illustration turned ON.',
-  rawOffMsg: '[Original] display turned OFF (type "raw on" to show again).',
-  rawOnMsg: '[Original] display turned ON.',
-  invOffMsg: 'Inventory line hidden (type "inventory on" to show).',
-  invOnMsg: 'Inventory line shown.',
-  itemsOffMsg: 'Visible items line hidden (type "items on" to show).',
-  itemsOnMsg: 'Visible items line shown.',
-  dirsOffMsg: 'Available directions line hidden (type "directions on" to show).',
-  dirsOnMsg: 'Available directions line shown.',
-  savedMsg: (t) => `Saved (${t})`,
-  saveFailed: 'Failed to save.',
-  restoredMsg: (t) => `Restored chat/map from manual save (${t}).`,
-  noSaveMsg: 'No manual save data found.',
-  autoRestoredMsg: (t) => `Restored previous chat/map (${t}). Select ROM to resume live VM execution.`,
-  creatingReply: 'Translating command & running VM...',
-  commError: (msg) => `Error: ${msg}`,
-  errNoKey: 'Gemini API key is not set.',
-  errNoJszm: 'jszm.js is not loaded. Place jszm.js in the same folder.',
-  helpText: [
-    '[UI Commands]',
-    '- help / ? : Show this guide',
-    '- map / hide map : Show or hide the auto-map',
-    '- raw off / raw on : Toggle [Original] text section',
-    '- inventory on / off : Toggle Inventory line (default: off)',
-    '- items on / off : Toggle Visible items line (default: off)',
-    '- directions on / off : Toggle Available directions line (default: on)',
-    '- art / image : Generate an illustration for the current scene',
-    '- art off / art on : Toggle automatic illustrations when moving',
-    '- save / load : Manual save & restore',
-    '- reset : Clear progress and return to setup',
-    '',
-    '[Basic Zork Commands]',
-    '- n / s / e / w / ne / nw / se / sw / u / d : Move',
-    '- look (l) : Look around',
-    '- inventory (i) : Check inventory',
-    '- open / close [obj] : Open or close something',
-    '- read [obj] : Read text (e.g. read leaflet)',
-    '- examine [obj] (x [obj]) : Inspect closely',
-    '- take [obj] / drop [obj] : Pick up or drop an item',
-    '- turn on / turn off [obj] : Switch lamp, etc.',
-    '- wait (z) : Wait one turn'
-  ].join('\n')
-};
+function parseLanguageCommand(rawInput) {
+  const trimmed = rawInput.trim();
+  const m = trimmed.match(/^(?:言語|lang|language)(?:\s+|[:：]\s*)(.+)$/i);
+  if (!m) return null;
 
-document.title = UI.title;
+  const arg = m[1].trim();
+  if (/^(auto|自動|デフォルト|default)$/i.test(arg)) {
+    return { mode: 'auto', code: null, label: `自動 (${BROWSER_LANG})` };
+  }
+
+  const map = {
+    '日本語': { code: 'ja-JP', label: '日本語 (ja-JP)' },
+    'ja': { code: 'ja-JP', label: '日本語 (ja-JP)' },
+    'jp': { code: 'ja-JP', label: '日本語 (ja-JP)' },
+    'japanese': { code: 'ja-JP', label: 'Japanese (ja-JP)' },
+    '英語': { code: 'en-US', label: '英語 (en-US)' },
+    'en': { code: 'en-US', label: 'English (en-US)' },
+    'english': { code: 'en-US', label: 'English (en-US)' },
+    '韓国語': { code: 'ko-KR', label: '韓国語 (ko-KR)' },
+    'ko': { code: 'ko-KR', label: 'Korean (ko-KR)' },
+    'korean': { code: 'ko-KR', label: 'Korean (ko-KR)' },
+    '中国語': { code: 'zh-CN', label: '中国語 (zh-CN)' },
+    '簡体字': { code: 'zh-CN', label: '中国語 簡体字 (zh-CN)' },
+    '繁体字': { code: 'zh-TW', label: '中国語 繁体字 (zh-TW)' },
+    'zh': { code: 'zh-CN', label: 'Chinese (zh-CN)' },
+    'chinese': { code: 'zh-CN', label: 'Chinese (zh-CN)' },
+    'フランス語': { code: 'fr-FR', label: 'フランス語 (fr-FR)' },
+    'fr': { code: 'fr-FR', label: 'French (fr-FR)' },
+    'french': { code: 'fr-FR', label: 'French (fr-FR)' },
+    'ドイツ語': { code: 'de-DE', label: 'ドイツ語 (de-DE)' },
+    'de': { code: 'de-DE', label: 'German (de-DE)' },
+    'german': { code: 'de-DE', label: 'German (de-DE)' },
+    'スペイン語': { code: 'es-ES', label: 'スペイン語 (es-ES)' },
+    'es': { code: 'es-ES', label: 'Spanish (es-ES)' },
+    'spanish': { code: 'es-ES', label: 'Spanish (es-ES)' }
+  };
+
+  const key = arg.toLowerCase();
+  if (map[key]) {
+    return { mode: 'custom', code: map[key].code, label: map[key].label };
+  }
+  if (map[arg]) {
+    return { mode: 'custom', code: map[arg].code, label: map[arg].label };
+  }
+
+  return { mode: 'custom', code: arg, label: arg };
+}
+
+function buildUI() {
+  const activeLang = getActiveLang();
+  const isJa = isJapaneseActive();
+  const isEn = isEnglishActive();
+  const targetLangName = getTargetLanguageName();
+
+  document.documentElement.lang = activeLang;
+  document.title = 'Z-translator';
+
+  if (isJa) {
+    return {
+      placeholder: '日本語で入力（ヘルプ / 言語 英語 / 地図を見る / セーブ）',
+      mapUnstarted: '現在地: 未開始',
+      mapCurrent: (name, count) => `現在地: ${name}（${count}箇所）`,
+      mapShownMsg: 'マップを表示しました（「地図を隠す」で非表示）。',
+      mapHiddenMsg: 'マップを非表示にしました（「地図を見る」で再表示）。',
+      floorUp: (z) => `上層 (+${z})`,
+      floorDown: (z) => `地下 (${z})`,
+      setupTitle: 'Z-translator 設定 / ROM読み込み',
+      apiKeyLabel: 'Gemini API キー',
+      romFileLabel: 'ROMファイル（ZORK1.DAT など）',
+      hintNeedKey: 'APIキーを入力し、ROMファイルを選択すると開始します。',
+      hintNeedRom: 'ROMファイルを選択するとゲームが開始します。',
+      hintKeySaved: 'APIキーを保存しました。ROMファイルを選択してください。',
+      hintNeedKeyFirst: '先に Gemini API キーを入力してください。',
+      hintLoadingRom: 'ROMを起動中...',
+      preparingScene: '開始場面を翻訳・整理中...',
+      generatingIllust: '挿絵を描画中...',
+      illustNoData: '挿絵データを取得できませんでした。',
+      illustSkip: (msg) => `挿絵生成スキップ: ${msg}`,
+      illustOffMsg: '画像の自動生成をオフにしました（「絵を見る」で手動表示できます）。',
+      illustOnMsg: '画像の自動生成をオンにしました。',
+      rawOffMsg: '【原文】の表示をオフにしました（「原文をオン」で再表示）。',
+      rawOnMsg: '【原文】の表示をオンにしました。',
+      invOffMsg: '「持ち物」の表示をオフにしました（「持ち物をオン」で再表示）。',
+      invOnMsg: '「持ち物」の表示をオンにしました。',
+      itemsOffMsg: '「目につく物」の表示をオフにしました（「目につく物をオン」で再表示）。',
+      itemsOnMsg: '「目につく物」の表示をオンにしました。',
+      dirsOffMsg: '「移動できそうな方角」の表示をオフにしました（「方角をオン」で再表示）。',
+      dirsOnMsg: '「移動できそうな方角」の表示をオンにしました。',
+      langChangedMsg: (label) => `翻訳・表示言語を「${label}」に設定しました。`,
+      savedMsg: (t) => `セーブしました（${t}）`,
+      saveFailed: 'セーブに失敗しました。',
+      restoredMsg: (t) => `手動セーブ（${t}）から復元しました（チャット履歴・マップ復元。VM状態はROM再読込で同期してください）。`,
+      noSaveMsg: '保存された手動セーブデータが見つかりません。',
+      autoRestoredMsg: (t) => `前回のチャット・マップ履歴を復元しました（${t}）。VM実行を続けるにはROMを再選択してください。`,
+      creatingReply: 'コマンド変換・VM実行中...',
+      commError: (msg) => `通信エラー: ${msg}`,
+      errNoKey: 'Gemini APIキーが設定されていません。',
+      errNoJszm: 'jszm.js が読み込まれていません。同じフォルダに jszm.js を配置してください。',
+      helpText: [
+        '【表示・操作コマンド】',
+        '・ヘルプ（help / ? / ？）：この案内を表示',
+        `・言語 [言語名/自動]：翻訳言語を変更（現在: ${customLangOverride ? `${targetLangName} (${activeLang})` : `自動 (${BROWSER_LANG})`}）`,
+        ' 例：「言語 日本語」「言語 英語」「言語 韓国語」「言語 自動」「lang en」「lang auto」',
+        '・地図を見る / 地図を隠す：探索マップの表示・非表示',
+        '・原文をオフ / 原文をオン：【原文】の表示切替',
+        '・持ち物をオン / 持ち物をオフ：状況メモ「持ち物」の表示切替（初期オフ）',
+        '・目につく物をオン / 目につく物をオフ：状況メモ「目につく物」の表示切替（初期オフ）',
+        '・方角をオン / 方角をオフ：状況メモ「移動できそうな方角」の表示切替（初期オン）',
+        '・絵を見る：現在の場面の挿絵を生成',
+        '・絵をオフ / 絵をオン：移動時の自動挿絵の切替',
+        '・セーブ / ロード：手動保存・復元',
+        '・最初から：進行データを消去して初期設定へ戻る',
+        '',
+        '【基本的な英語コマンド（そのまま入力OK）】',
+        '・n / s / e / w ：北 / 南 / 東 / 西へ移動',
+        '・ne / nw / se / sw ：斜め移動',
+        '・u / d ：上へ / 下へ（climb tree なども可）',
+        '・look（l）：現在の場所を詳しく見る',
+        '・inventory（i）：持ち物を確認する',
+        '・open [物]：開ける（例: open mailbox）',
+        '・close [物]：閉める',
+        '・read [物]：読む（例: read leaflet）',
+        '・examine [物]（x [物]）：調べる',
+        '・take [物] / drop [物]：拾う / 置く',
+        '・turn on [物] / turn off [物]：スイッチを入れる / 切る',
+        '・wait（z）：1ターン待つ'
+      ].join('\n')
+    };
+  }
+
+  return {
+    placeholder: `Enter action in ${targetLangName} (help / lang ja / map / save)`,
+    mapUnstarted: 'Location: Not started',
+    mapCurrent: (name, count) => `Location: ${name} (${count} visited)`,
+    mapShownMsg: 'Map shown (type "hide map" to hide).',
+    mapHiddenMsg: 'Map hidden (type "map" to show again).',
+    floorUp: (z) => `Upper (+${z})`,
+    floorDown: (z) => `Underground (${z})`,
+    setupTitle: 'Z-translator Setup / Load ROM',
+    apiKeyLabel: 'Gemini API Key',
+    romFileLabel: 'ROM File (e.g. ZORK1.DAT)',
+    hintNeedKey: 'Enter your API key and select a ROM file to start.',
+    hintNeedRom: 'Select a ROM file to start the game.',
+    hintKeySaved: 'API key saved. Please select a ROM file.',
+    hintNeedKeyFirst: 'Please enter your Gemini API key first.',
+    hintLoadingRom: 'Booting Z-machine ROM...',
+    preparingScene: 'Translating opening scene...',
+    generatingIllust: 'Drawing illustration...',
+    illustNoData: 'Could not retrieve illustration data.',
+    illustSkip: (msg) => `Illustration skipped: ${msg}`,
+    illustOffMsg: 'Auto-illustration turned OFF (type "art" to generate manually).',
+    illustOnMsg: 'Auto-illustration turned ON.',
+    rawOffMsg: '[Original] display turned OFF (type "raw on" to show again).',
+    rawOnMsg: '[Original] display turned ON.',
+    invOffMsg: 'Inventory line hidden (type "inventory on" to show).',
+    invOnMsg: 'Inventory line shown.',
+    itemsOffMsg: 'Visible items line hidden (type "items on" to show).',
+    itemsOnMsg: 'Visible items line shown.',
+    dirsOffMsg: 'Available directions line hidden (type "directions on" to show).',
+    dirsOnMsg: 'Available directions line shown.',
+    langChangedMsg: (label) => `Language set to "${label}".`,
+    savedMsg: (t) => `Saved (${t})`,
+    saveFailed: 'Failed to save.',
+    restoredMsg: (t) => `Restored chat/map from manual save (${t}).`,
+    noSaveMsg: 'No manual save data found.',
+    autoRestoredMsg: (t) => `Restored previous chat/map (${t}). Select ROM to resume live VM execution.`,
+    creatingReply: 'Translating command & running VM...',
+    commError: (msg) => `Error: ${msg}`,
+    errNoKey: 'Gemini API key is not set.',
+    errNoJszm: 'jszm.js is not loaded. Place jszm.js in the same folder.',
+    helpText: [
+      '[UI Commands]',
+      '- help / ? : Show this guide',
+      `- lang [language/auto] : Change target language (current: ${customLangOverride ? `${targetLangName} (${activeLang})` : `auto (${BROWSER_LANG})`})`,
+      '  Examples: "lang ja", "lang en", "lang auto", "言語 日本語", "言語 自動"',
+      '- map / hide map : Show or hide the auto-map',
+      '- raw off / raw on : Toggle [Original] text section',
+      '- inventory on / off : Toggle Inventory line (default: off)',
+      '- items on / off : Toggle Visible items line (default: off)',
+      '- directions on / off : Toggle Available directions line (default: on)',
+      '- art / image : Generate an illustration for the current scene',
+      '- art off / art on : Toggle automatic illustrations when moving',
+      '- save / load : Manual save & restore',
+      '- reset : Clear progress and return to setup',
+      '',
+      '[Basic Zork Commands]',
+      '- n / s / e / w / ne / nw / se / sw / u / d : Move',
+      '- look (l) : Look around',
+      '- inventory (i) : Check inventory',
+      '- open / close [obj] : Open or close something',
+      '- read [obj] : Read text (e.g. read leaflet)',
+      '- examine [obj] (x [obj]) : Inspect closely',
+      '- take [obj] / drop [obj] : Pick up or drop an item',
+      '- turn on / turn off [obj] : Switch lamp, etc.',
+      '- wait (z) : Wait one turn'
+    ].join('\n'),
+    isEn
+  };
+}
+
+let UI = buildUI();
 userInput.placeholder = UI.placeholder;
-mapStatus.textContent = UI.mapUnstarted;
 
 let apiKey = (localStorage.getItem('gemini_zork_api_key') || '').trim();
 let romLoaded = false;
 let romName = '';
 let autoIllust = true;
 let showOriginal = true;
-let showInventory = false;   // 初期値オフ
+let showInventory = false;    // 初期値オフ
 let showVisibleItems = false; // 初期値オフ
 let showDirections = true;    // 初期値オン
 let lastEnglishScene = '';
@@ -458,6 +533,12 @@ let mapState = {
   edges: [],
   currentKey: null
 };
+
+function applyLanguageState() {
+  UI = buildUI();
+  userInput.placeholder = UI.placeholder;
+  renderMap(false);
+}
 
 // VM 出力の末尾/行頭に出る「>」プロンプトを取り除く
 function cleanVmPromptText(rawText) {
@@ -498,8 +579,9 @@ function applyDisplayFilters(text) {
 
 function createSnapshot() {
   return {
-    savedAt: new Date().toLocaleString(USER_LANG),
+    savedAt: new Date().toLocaleString(getActiveLang()),
     romName,
+    customLangOverride,
     autoIllust,
     showOriginal,
     showInventory,
@@ -537,6 +619,7 @@ function restoreFromStorage(storageKey) {
 
     romName = data.romName || 'ZORK1.DAT';
     romLoaded = false;
+    customLangOverride = data.customLangOverride || null;
     autoIllust = data.autoIllust !== undefined ? data.autoIllust : true;
     showOriginal = data.showOriginal !== undefined ? data.showOriginal : true;
     showInventory = data.showInventory !== undefined ? data.showInventory : false;
@@ -546,6 +629,8 @@ function restoreFromStorage(storageKey) {
     historyLog = Array.isArray(data.historyLog) ? data.historyLog : [];
     chatMessages = data.chatMessages;
     mapState = data.mapState || { nodes: {}, edges: [], currentKey: null };
+
+    applyLanguageState();
 
     chatBox.innerHTML = '';
     setupCardEl = null;
@@ -945,9 +1030,13 @@ Output ONLY the English command string, with no explanation, no quotes, and no p
 
 async function formatVmOutputWithGemini(rawVmText, usedCommand, isOpening) {
   const cleaned = cleanVmPromptText(rawVmText) || '(No output)';
+  const activeLang = getActiveLang();
+  const isJa = isJapaneseActive();
+  const isEn = isEnglishActive();
+  const targetLangName = getTargetLanguageName();
 
   if (isOpening) {
-    if (IS_JA) {
+    if (isJa) {
       return callGemini(
         `あなたはクラシックテキストアドベンチャー『Zork I』の案内役です。
 Z-machine 実機が出力したオープニングテキストをもとに、分かりやすい日本語案内を作成してください。
@@ -971,7 +1060,7 @@ ${cleaned}
       );
     }
 
-    if (IS_EN) {
+    if (isEn) {
       return [
         '[Original]',
         cleaned,
@@ -985,27 +1074,27 @@ ${cleaned}
     }
 
     return callGemini(
-      `You are a game translator for Zork I. Target language: ${TARGET_LANG_NAME} (${USER_LANG}).
+      `You are a game translator for Zork I. Target language: ${targetLangName} (${activeLang}).
 Format the opening output strictly with these exact headers (keep "- Location:" in English):
 
 [Original]
 ${cleaned}
 
-[${TARGET_LANG_NAME} Translation]
-(Natural translation in ${TARGET_LANG_NAME})
+[${targetLangName} Translation]
+(Natural translation in ${targetLangName})
 
 [Status]
 - Location: West of House
-- Inventory: (in ${TARGET_LANG_NAME})
-- Visible items: (in ${TARGET_LANG_NAME})
-- Available directions: (in ${TARGET_LANG_NAME})`,
+- Inventory: (in ${targetLangName})
+- Visible items: (in ${targetLangName})
+- Available directions: (in ${targetLangName})`,
       cleaned,
       1024,
       0.25
     );
   }
 
-  if (IS_JA) {
+  if (isJa) {
     return callGemini(
       `あなたはクラシックテキストアドベンチャー『Zork I』の案内役です。
 実行した英語コマンドと、本物の Z-machine が出力したテキストをもとに、以下の形式で出力してください。
@@ -1030,7 +1119,7 @@ ${cleaned}
     );
   }
 
-  if (IS_EN) {
+  if (isEn) {
     return [
       `▶ Command: ${usedCommand}`,
       '',
@@ -1046,7 +1135,7 @@ ${cleaned}
   }
 
   return callGemini(
-    `You are a game translator for Zork I. Target language: ${TARGET_LANG_NAME} (${USER_LANG}).
+    `You are a game translator for Zork I. Target language: ${targetLangName} (${activeLang}).
 Format the turn output strictly with these exact headers (keep "- Location:" in English):
 
 ▶ Command: ${usedCommand}
@@ -1054,14 +1143,14 @@ Format the turn output strictly with these exact headers (keep "- Location:" in 
 [Original]
 ${cleaned}
 
-[${TARGET_LANG_NAME} Translation]
-(Natural translation in ${TARGET_LANG_NAME})
+[${targetLangName} Translation]
+(Natural translation in ${targetLangName})
 
 [Status]
 - Location: (Official English Zork room name, e.g. West of House, North of House)
-- Inventory: (in ${TARGET_LANG_NAME})
-- Visible items: (in ${TARGET_LANG_NAME})
-- Available directions: (in ${TARGET_LANG_NAME})`,
+- Inventory: (in ${targetLangName})
+- Visible items: (in ${targetLangName})
+- Available directions: (in ${targetLangName})`,
     `Command: ${usedCommand}\nVM Output:\n${cleaned}`,
     1024,
     0.25
@@ -1175,6 +1264,16 @@ inputForm.addEventListener('submit', async (e) => {
 
   userInput.value = '';
   const lower = text.toLowerCase();
+
+  const langCmd = parseLanguageCommand(text);
+  if (langCmd) {
+    appendMessage('user', text, false);
+    customLangOverride = langCmd.mode === 'auto' ? null : langCmd.code;
+    applyLanguageState();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.langChangedMsg(langCmd.label), false);
+    return;
+  }
 
   if (/^(ヘルプ|help|\?|？|도움말|帮助|幫助|ayuda|aide)$/.test(lower)) {
     appendMessage('user', text, false);
