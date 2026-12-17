@@ -319,4 +319,892 @@ const UI = IS_JA ? {
   illustOffMsg: '画像の自動生成をオフにしました（「絵を見る」で手動表示できます）。',
   illustOnMsg: '画像の自動生成をオンにしました。',
   savedMsg: (t) => `セーブしました（${t}）`,
-  saveFailed: 'セ
+  saveFailed: 'セーブに失敗しました。',
+  restoredMsg: (t) => `手動セーブ（${t}）から復元しました（チャット履歴・マップ復元。VM状態はROM再読込で同期してください）。`,
+  noSaveMsg: '保存された手動セーブデータが見つかりません。',
+  autoRestoredMsg: (t) => `前回のチャット・マップ履歴を復元しました（${t}）。VM実行を続けるにはROMを再選択してください。`,
+  creatingReply: 'コマンド変換・VM実行中...',
+  commError: (msg) => `通信エラー: ${msg}`,
+  errNoKey: 'Gemini APIキーが設定されていません。',
+  errNoJszm: 'jszm.js が読み込まれていません。同じフォルダに jszm.js を配置してください。',
+  helpText: [
+    '【コマンド一覧】',
+    '・ヘルプ（help / ? / ？）：この案内を表示',
+    '・地図を見る / 地図を隠す：探索マップの表示・非表示',
+    '・絵を見る：現在の場面の挿絵を生成',
+    '・絵をオフ / 絵をオン：移動時の自動挿絵の切替',
+    '・セーブ / ロード：手動保存・復元',
+    '・最初から：進行データを消去して初期設定へ戻る',
+    '',
+    '【遊び方のコツ】',
+    '・本物の Z-machine ROM を実行し、入力を英語コマンドに変換して進行します。',
+    '・例：「郵便受けを開ける」「チラシを読む」「北へ行く」「持ち物」'
+  ].join('\n')
+} : {
+  title: `Zork × Gemini VM (${TARGET_LANG_NAME})`,
+  placeholder: `Enter action in ${TARGET_LANG_NAME} (help / map / save / load)`,
+  mapUnstarted: 'Location: Not started',
+  mapCurrent: (name, count) => `Location: ${name} (${count} visited)`,
+  mapShownMsg: 'Map shown (type "hide map" to hide).',
+  mapHiddenMsg: 'Map hidden (type "map" to show again).',
+  floorUp: (z) => `Upper (+${z})`,
+  floorDown: (z) => `Underground (${z})`,
+  setupTitle: 'Setup / Load ROM',
+  apiKeyLabel: 'Gemini API Key',
+  romFileLabel: 'ROM File (e.g. ZORK1.DAT)',
+  hintNeedKey: 'Enter your API key and select a ROM file to start.',
+  hintNeedRom: 'Select a ROM file to start the game.',
+  hintKeySaved: 'API key saved. Please select a ROM file.',
+  hintNeedKeyFirst: 'Please enter your Gemini API key first.',
+  hintLoadingRom: 'Booting Z-machine ROM...',
+  preparingScene: 'Translating opening scene...',
+  generatingIllust: 'Drawing illustration...',
+  illustNoData: 'Could not retrieve illustration data.',
+  illustSkip: (msg) => `Illustration skipped: ${msg}`,
+  illustOffMsg: 'Auto-illustration turned OFF (type "art" to generate manually).',
+  illustOnMsg: 'Auto-illustration turned ON.',
+  savedMsg: (t) => `Saved (${t})`,
+  saveFailed: 'Failed to save.',
+  restoredMsg: (t) => `Restored chat/map from manual save (${t}).`,
+  noSaveMsg: 'No manual save data found.',
+  autoRestoredMsg: (t) => `Restored previous chat/map (${t}). Select ROM to resume live VM execution.`,
+  creatingReply: 'Translating command & running VM...',
+  commError: (msg) => `Error: ${msg}`,
+  errNoKey: 'Gemini API key is not set.',
+  errNoJszm: 'jszm.js is not loaded. Place jszm.js in the same folder.',
+  helpText: [
+    '[Commands]',
+    '- help / ? : Show this guide',
+    '- map / hide map : Show or hide the auto-map',
+    '- art / image : Generate an illustration for the current scene',
+    '- art off / art on : Toggle automatic illustrations when moving',
+    '- save / load : Manual save & restore',
+    '- reset : Clear progress and return to setup',
+    '',
+    '[How to Play]',
+    `- Runs a real Z-machine ROM and converts your ${TARGET_LANG_NAME} input into Zork commands.`
+  ].join('\n')
+};
+
+document.title = UI.title;
+userInput.placeholder = UI.placeholder;
+mapStatus.textContent = UI.mapUnstarted;
+
+let apiKey = (localStorage.getItem('gemini_zork_api_key') || '').trim();
+let romLoaded = false;
+let romName = '';
+let autoIllust = true;
+let lastEnglishScene = '';
+let historyLog = [];
+let chatMessages = [];
+let setupCardEl = null;
+
+// Z-machine VM 状態
+let vm = null;
+let vmGenerator = null;
+let vmEnded = false;
+let vmWaitingForInput = false;
+let vmOutputBuffer = '';
+
+let mapState = {
+  nodes: {},
+  edges: [],
+  currentKey: null
+};
+
+function createSnapshot() {
+  return {
+    savedAt: new Date().toLocaleString(USER_LANG),
+    romName,
+    autoIllust,
+    lastEnglishScene,
+    historyLog,
+    chatMessages,
+    mapState
+  };
+}
+
+function saveToStorage(storageKey) {
+  try {
+    const data = createSnapshot();
+    const slimData = {
+      ...data,
+      chatMessages: data.chatMessages.filter(m => m.role !== 'image')
+    };
+    localStorage.setItem(storageKey, JSON.stringify(slimData));
+    return slimData.savedAt;
+  } catch {
+    return null;
+  }
+}
+
+function restoreFromStorage(storageKey) {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.chatMessages) || data.chatMessages.length === 0) {
+      return null;
+    }
+
+    romName = data.romName || 'ZORK1.DAT';
+    romLoaded = false;
+    autoIllust = data.autoIllust !== undefined ? data.autoIllust : true;
+    lastEnglishScene = data.lastEnglishScene || '';
+    historyLog = Array.isArray(data.historyLog) ? data.historyLog : [];
+    chatMessages = data.chatMessages;
+    mapState = data.mapState || { nodes: {}, edges: [], currentKey: null };
+
+    chatBox.innerHTML = '';
+    setupCardEl = null;
+    for (const m of chatMessages) {
+      renderMessageBubble(m.role, m.text);
+    }
+    renderMap(true);
+
+    userInput.disabled = true;
+    return data.savedAt || '';
+  } catch {
+    return null;
+  }
+}
+
+function getDirectionDelta(cmd) {
+  const c = (cmd || '').toLowerCase().trim();
+  if (/^(n|north|go north)$/.test(c)) return { dx: 0, dy: -1, dz: 0 };
+  if (/^(s|south|go south)$/.test(c)) return { dx: 0, dy: 1, dz: 0 };
+  if (/^(e|east|go east)$/.test(c)) return { dx: 1, dy: 0, dz: 0 };
+  if (/^(w|west|go west)$/.test(c)) return { dx: -1, dy: 0, dz: 0 };
+  if (/^(ne|northeast)$/.test(c)) return { dx: 1, dy: -1, dz: 0 };
+  if (/^(nw|northwest)$/.test(c)) return { dx: -1, dy: -1, dz: 0 };
+  if (/^(se|southeast)$/.test(c)) return { dx: 1, dy: 1, dz: 0 };
+  if (/^(sw|southwest)$/.test(c)) return { dx: -1, dy: 1, dz: 0 };
+  if (/^(u|up|climb up|climb tree)$/.test(c)) return { dx: 0, dy: 0, dz: 1 };
+  if (/^(d|down|climb down)$/.test(c)) return { dx: 0, dy: 0, dz: -1 };
+  if (/^(enter|in|go in|enter window|enter house)$/.test(c)) return { dx: 1, dy: 0, dz: 0 };
+  if (/^(exit|out|go out|leave)$/.test(c)) return { dx: -1, dy: 0, dz: 0 };
+  return null;
+}
+
+function extractLocationName(aiReply) {
+  const m = aiReply.match(/^[・\-\*]\s*(?:現在地|Location|Current Location|현재 위치|当前位置|現在位置)[:：]\s*(.+)/im);
+  if (m && m[1]) {
+    return m[1].trim().replace(/[（(].*?[）)]/g, '').trim() || m[1].trim();
+  }
+  return null;
+}
+
+function extractEnglishScene(aiReply) {
+  const m = aiReply.match(/(?:【英語の(?:情景|反応)】|\[English[^\]]*\])\s*([\s\S]*?)(?=\n(?:【|\[)|$)/i);
+  return m && m[1] ? m[1].trim() : '';
+}
+
+function updateAutoMap(roomName, enCommand) {
+  if (!roomName) return false;
+
+  if (!mapState.currentKey || !mapState.nodes[mapState.currentKey]) {
+    const key = '0,0,0';
+    mapState.nodes[key] = { name: roomName, x: 0, y: 0, z: 0 };
+    mapState.currentKey = key;
+    renderMap(true);
+    return true;
+  }
+
+  const prevNode = mapState.nodes[mapState.currentKey];
+  if (prevNode.name === roomName) {
+    renderMap(false);
+    return false;
+  }
+
+  const existingEntry = Object.entries(mapState.nodes).find(([, n]) => n.name === roomName);
+  const delta = getDirectionDelta(enCommand);
+
+  let nextKey;
+  if (existingEntry) {
+    nextKey = existingEntry[0];
+  } else if (delta) {
+    let nx = prevNode.x + delta.dx;
+    let ny = prevNode.y + delta.dy;
+    let nz = prevNode.z + delta.dz;
+    if (delta.dz !== 0) {
+      nx += 1;
+      ny += (delta.dz > 0 ? -1 : 1);
+    }
+    nextKey = `${nx},${ny},${nz}`;
+    mapState.nodes[nextKey] = { name: roomName, x: nx, y: ny, z: nz };
+  } else {
+    const nx = prevNode.x + 1;
+    const ny = prevNode.y;
+    const nz = prevNode.z;
+    nextKey = `${nx},${ny},${nz}`;
+    mapState.nodes[nextKey] = { name: roomName, x: nx, y: ny, z: nz };
+  }
+
+  const edgeExists = mapState.edges.some(
+    e => (e.from === mapState.currentKey && e.to === nextKey) ||
+         (e.from === nextKey && e.to === mapState.currentKey)
+  );
+  if (!edgeExists && mapState.currentKey !== nextKey) {
+    mapState.edges.push({
+      from: mapState.currentKey,
+      to: nextKey,
+      vertical: Boolean(delta && delta.dz !== 0)
+    });
+  }
+
+  mapState.currentKey = nextKey;
+  renderMap(true);
+  return true;
+}
+
+function centerOnCurrentNode() {
+  if (!mapState.currentKey || !mapState.nodes[mapState.currentKey]) {
+    mapViewport.scrollLeft = ORIGIN - mapViewport.clientWidth / 2;
+    mapViewport.scrollTop = ORIGIN - mapViewport.clientHeight / 2;
+    return;
+  }
+  const cur = mapState.nodes[mapState.currentKey];
+  const px = ORIGIN + cur.x * GRID_X;
+  const py = ORIGIN + cur.y * GRID_Y;
+  mapViewport.scrollLeft = px - mapViewport.clientWidth / 2;
+  mapViewport.scrollTop = py - mapViewport.clientHeight / 2;
+}
+
+function renderMap(shouldCenter = false) {
+  mapCanvas.querySelectorAll('.map-node').forEach(el => el.remove());
+  mapLinesSvg.innerHTML = '';
+
+  const nodeEntries = Object.entries(mapState.nodes);
+  if (nodeEntries.length === 0) {
+    mapStatus.textContent = UI.mapUnstarted;
+    return;
+  }
+
+  for (const edge of mapState.edges) {
+    const a = mapState.nodes[edge.from];
+    const b = mapState.nodes[edge.to];
+    if (!a || !b) continue;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', ORIGIN + a.x * GRID_X);
+    line.setAttribute('y1', ORIGIN + a.y * GRID_Y);
+    line.setAttribute('x2', ORIGIN + b.x * GRID_X);
+    line.setAttribute('y2', ORIGIN + b.y * GRID_Y);
+    line.setAttribute('stroke', edge.vertical ? '#a0a0a0' : '#666666');
+    line.setAttribute('stroke-width', '2');
+    if (edge.vertical) line.setAttribute('stroke-dasharray', '4 3');
+    mapLinesSvg.appendChild(line);
+  }
+
+  for (const [key, node] of nodeEntries) {
+    const el = document.createElement('div');
+    el.className = 'map-node' + (key === mapState.currentKey ? ' current' : '');
+    el.style.left = `${ORIGIN + node.x * GRID_X}px`;
+    el.style.top = `${ORIGIN + node.y * GRID_Y}px`;
+    el.textContent = node.name;
+    if (node.z !== 0) {
+      const f = document.createElement('span');
+      f.className = 'floor-tag';
+      f.textContent = node.z > 0 ? UI.floorUp(node.z) : UI.floorDown(node.z);
+      el.appendChild(f);
+    }
+    mapCanvas.appendChild(el);
+  }
+
+  const curNode = mapState.nodes[mapState.currentKey];
+  if (curNode) {
+    mapStatus.textContent = UI.mapCurrent(curNode.name, nodeEntries.length);
+  }
+  if (shouldCenter) {
+    requestAnimationFrame(centerOnCurrentNode);
+  }
+}
+
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function formatAiMessage(rawText) {
+  const escaped = escapeHtml(rawText.trim());
+  return escaped
+    .replace(/^(▶\s*(?:英語コマンド|Command)[:：].*)$/gm, '<span class="cmd-line">$1</span>')
+    .replace(/^((?:【[^】]+】|\[[^\]]+\]))$/gm, '<span class="sec-title">$1</span>');
+}
+
+function renderMessageBubble(role, text) {
+  if (role === 'image') {
+    const img = document.createElement('img');
+    img.className = 'scene-art';
+    img.src = text;
+    img.alt = '';
+    img.onload = () => {
+      requestAnimationFrame(() => {
+        chatBox.scrollTop = chatBox.scrollHeight;
+      });
+    };
+    chatBox.appendChild(img);
+    return img;
+  }
+
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  if (role === 'ai' || role === 'help') {
+    div.innerHTML = formatAiMessage(text);
+  } else {
+    div.textContent = text;
+  }
+  chatBox.appendChild(div);
+  requestAnimationFrame(() => {
+    chatBox.scrollTop = chatBox.scrollHeight;
+  });
+  return div;
+}
+
+function appendMessage(role, text, persist = true) {
+  const div = renderMessageBubble(role, text);
+  if (persist) {
+    chatMessages.push({ role, text });
+  }
+  return div;
+}
+
+function renderSetupCardIfNeeded() {
+  if (apiKey && romLoaded) {
+    if (setupCardEl) {
+      setupCardEl.remove();
+      setupCardEl = null;
+    }
+    return;
+  }
+
+  if (setupCardEl) return;
+
+  const card = document.createElement('div');
+  card.className = 'setup-card';
+  card.innerHTML = `
+    <div class="setup-card-title">${escapeHtml(UI.setupTitle)}</div>
+    <div class="field">
+      <label for="card-api-key">${escapeHtml(UI.apiKeyLabel)}</label>
+      <input type="password" id="card-api-key" placeholder="AQ... / AIza..." value="${escapeHtml(apiKey)}">
+    </div>
+    <div class="field">
+      <label for="card-rom-file">${escapeHtml(UI.romFileLabel)}</label>
+      <input type="file" id="card-rom-file" accept=".dat,.z1,.z2,.z3,.z4,.z5,.z6,.z8">
+    </div>
+    <div class="setup-hint" id="setup-status-hint">
+      ${escapeHtml(!apiKey ? UI.hintNeedKey : UI.hintNeedRom)}
+    </div>
+  `;
+
+  chatBox.appendChild(card);
+  setupCardEl = card;
+
+  const keyInput = card.querySelector('#card-api-key');
+  const fileInput = card.querySelector('#card-rom-file');
+  const hintEl = card.querySelector('#setup-status-hint');
+
+  keyInput.addEventListener('input', () => {
+    apiKey = keyInput.value.trim();
+    localStorage.setItem('gemini_zork_api_key', apiKey);
+    if (apiKey && !romLoaded) {
+      hintEl.textContent = UI.hintKeySaved;
+    }
+  });
+
+  fileInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    apiKey = keyInput.value.trim();
+    localStorage.setItem('gemini_zork_api_key', apiKey);
+
+    if (!apiKey) {
+      hintEl.textContent = UI.hintNeedKeyFirst;
+      fileInput.value = '';
+      return;
+    }
+
+    await startGameWithRom(file, hintEl);
+    fileInput.value = '';
+  });
+}
+
+async function callGemini(systemInstruction, userPrompt, maxTokens = 1024, temp = 0.3) {
+  if (!apiKey) throw new Error(UI.errNoKey);
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+      generationConfig: {
+        temperature: temp,
+        maxOutputTokens: maxTokens
+      }
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `API Error (${res.status})`);
+  }
+
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+}
+
+async function generateSceneIllustration(sceneText) {
+  if (!apiKey || !sceneText) return;
+  const loadingMsg = appendMessage('system', UI.generatingIllust, false);
+
+  try {
+    const artPrompt = [
+      '1980s classic dark fantasy gamebook illustration, pure black and white pen and ink drawing, heavy cross-hatching, woodcut engraving texture, high contrast monochrome, dramatic shadows, vertical composition, no text, no frame, no border.',
+      'Scene to depict:',
+      sceneText
+    ].join('\n');
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: artPrompt }] }],
+        generationConfig: {
+          responseModalities: ['IMAGE']
+        }
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error?.message || `Image Error (${res.status})`);
+    }
+
+    const data = await res.json();
+    const parts = data.candidates?.[0]?.content?.parts || [];
+    const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+    loadingMsg.remove();
+
+    if (imgPart) {
+      const mime = imgPart.inlineData.mimeType || 'image/png';
+      const dataUrl = `data:${mime};base64,${imgPart.inlineData.data}`;
+      appendMessage('image', dataUrl, false);
+    } else {
+      appendMessage('system', UI.illustNoData, false);
+    }
+  } catch (err) {
+    loadingMsg.remove();
+    appendMessage('system', UI.illustSkip(err.message), false);
+  }
+}
+
+async function translatePlayerInputToCommand(playerText) {
+  const trimmed = playerText.trim();
+  if (/^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(trimmed) && !/[ぁ-んァ-ヶ一-龠]/.test(trimmed)) {
+    return trimmed;
+  }
+
+  const recentLog = historyLog.slice(-2).join('\n---\n');
+  const sys = `You are a command converter for the classic text adventure Zork I.
+Convert the player's natural-language action into a concise, valid Zork I English command (1 to 4 words, lowercase).
+Common examples:
+- "北へ行く" / "北" -> n
+- "南へ行く" / "南" -> s
+- "東へ行く" / "東" -> e
+- "西へ行く" / "西" -> w
+- "上へ" / "登る" -> u
+- "下へ" / "降りる" -> d
+- "周りを見る" / "見る" -> look
+- "持ち物" -> inventory
+- "郵便受けを開ける" -> open mailbox
+- "チラシを読む" -> read leaflet
+- "ランプをつける" -> turn on lamp
+Output ONLY the English command string, with no explanation, no quotes, and no punctuation.`;
+
+  const prompt = recentLog
+    ? `Recent context:\n${recentLog}\n\nPlayer input: ${trimmed}`
+    : `Player input: ${trimmed}`;
+
+  const cmd = await callGemini(sys, prompt, 40, 0.1);
+  return (cmd || trimmed).replace(/^["'`]+|["'`]+$/g, '').trim();
+}
+
+async function formatVmOutputWithGemini(rawVmText, usedCommand, isOpening) {
+  if (isOpening) {
+    if (IS_JA) {
+      return callGemini(
+        `あなたはクラシックテキストアドベンチャー『Zork I』の案内役です。
+Z-machine 実機が出力したオープニングテキストをもとに、分かりやすい日本語案内を作成してください。
+前置き挨拶は省き、必ず以下の3つの見出し形式で簡潔に出力してください。
+※「・現在地：」には英語の正式な場所名を記載してください（例：West of House）。
+
+【英語の情景】
+${rawVmText.trim()}
+
+【日本語訳】
+（自然な日本語訳）
+
+【状況メモ】
+・現在地：West of House
+・目につく物：
+・移動できそうな方角：`,
+        rawVmText.trim(),
+        1024,
+        0.25
+      );
+    }
+
+    if (IS_EN) {
+      return [
+        '[English Scene]',
+        rawVmText.trim(),
+        '',
+        '[Status]',
+        '- Location: West of House',
+        '- Visible items:',
+        '- Available directions:'
+      ].join('\n');
+    }
+
+    return callGemini(
+      `You are a game translator for Zork I. Target language: ${TARGET_LANG_NAME} (${USER_LANG}).
+Format the opening output strictly with these exact headers (keep "- Location:" in English):
+
+[English Scene]
+${rawVmText.trim()}
+
+[${TARGET_LANG_NAME} Translation]
+(Natural translation in ${TARGET_LANG_NAME})
+
+[Status]
+- Location: West of House
+- Visible items: (in ${TARGET_LANG_NAME})
+- Available directions: (in ${TARGET_LANG_NAME})`,
+      rawVmText.trim(),
+      1024,
+      0.25
+    );
+  }
+
+  if (IS_JA) {
+    return callGemini(
+      `あなたはクラシックテキストアドベンチャー『Zork I』の案内役です。
+実行した英語コマンドと、本物の Z-machine が出力した英語テキストをもとに、以下の形式で出力してください。
+※「・現在地：」には必ず英語の場所名を記載してください（例：West of House, North of House, Behind House, Kitchen など）。
+
+▶ 英語コマンド: ${usedCommand}
+
+【英語の反応】
+${rawVmText.trim()}
+
+【日本語訳】
+（自然な日本語訳）
+
+【状況メモ】
+・現在地：（英語の場所名）
+・持ち物：
+・目につく物：
+・移動できそうな方角：`,
+      `Command: ${usedCommand}\nVM Output:\n${rawVmText.trim()}`,
+      1024,
+      0.25
+    );
+  }
+
+  if (IS_EN) {
+    return [
+      `▶ Command: ${usedCommand}`,
+      '',
+      '[English Scene]',
+      rawVmText.trim(),
+      '',
+      '[Status]',
+      '- Location: (Official English Zork room name)',
+      '- Inventory:',
+      '- Visible items:',
+      '- Available directions:'
+    ].join('\n');
+  }
+
+  return callGemini(
+    `You are a game translator for Zork I. Target language: ${TARGET_LANG_NAME} (${USER_LANG}).
+Format the turn output strictly with these exact headers (keep "- Location:" in English):
+
+▶ Command: ${usedCommand}
+
+[English Scene]
+${rawVmText.trim()}
+
+[${TARGET_LANG_NAME} Translation]
+(Natural translation in ${TARGET_LANG_NAME})
+
+[Status]
+- Location: (Official English Zork room name, e.g. West of House, North of House)
+- Inventory: (in ${TARGET_LANG_NAME})
+- Visible items: (in ${TARGET_LANG_NAME})
+- Available directions: (in ${TARGET_LANG_NAME})`,
+    `Command: ${usedCommand}\nVM Output:\n${rawVmText.trim()}`,
+    1024,
+    0.25
+  );
+}
+
+// コマンドを渡し、次の入力待ち（vm.read()）または終了まで確実に同期実行する
+function advanceVmUntilPrompt(commandToSend) {
+  if (!vmGenerator || vmEnded) {
+    return { done: true, output: '' };
+  }
+
+  vmOutputBuffer = '';
+  let step = commandToSend !== undefined
+    ? vmGenerator.next(commandToSend)
+    : vmGenerator.next();
+
+  while (!step.done) {
+    const val = step.value;
+    if (val && val.__jszm_need_input) {
+      vmWaitingForInput = true;
+      const out = vmOutputBuffer;
+      vmOutputBuffer = '';
+      return { done: false, output: out };
+    }
+    step = vmGenerator.next(val);
+  }
+
+  vmEnded = true;
+  vmWaitingForInput = false;
+  const finalOut = vmOutputBuffer;
+  vmOutputBuffer = '';
+  return { done: true, output: finalOut };
+}
+
+async function startGameWithRom(file, hintEl) {
+  try {
+    if (typeof JSZM === 'undefined') {
+      appendMessage('system', UI.errNoJszm, false);
+      return;
+    }
+
+    if (hintEl) hintEl.textContent = UI.hintLoadingRom;
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const zVer = bytes[0];
+
+    romName = file.name;
+    romLoaded = true;
+    vmEnded = false;
+    vmWaitingForInput = false;
+    vmOutputBuffer = '';
+    historyLog = [];
+    chatMessages = [];
+    mapState = { nodes: {}, edges: [], currentKey: null };
+    renderMap(true);
+
+    renderSetupCardIfNeeded();
+    appendMessage('system', `「${file.name}」（Z-machine v${zVer} / ${bytes.length} bytes）`);
+
+    vm = new JSZM(bytes);
+    vm.print = function* (text) {
+      vmOutputBuffer += text;
+    };
+    vm.highlight = function* () {};
+    vm.read = function* () {
+      // 次の入力待ちであることを同期シグナルとして yield する
+      return yield { __jszm_need_input: true };
+    };
+    vm.save = function* () {
+      return false;
+    };
+    vm.restore = function* () {
+      return null;
+    };
+
+    vmGenerator = vm.run();
+    const bootRes = advanceVmUntilPrompt();
+    const rawIntro = bootRes.output.trim() || 'West of House\nYou are standing in an open field west of a white house, with a boarded front door.\nThere is a small mailbox here.';
+
+    const loadingMsg = appendMessage('system', UI.preparingScene, false);
+    const formattedIntro = await formatVmOutputWithGemini(rawIntro, '', true);
+    loadingMsg.remove();
+
+    historyLog.push(`Start:\n${formattedIntro}`);
+
+    const startLoc = extractLocationName(formattedIntro) || 'West of House';
+    lastEnglishScene = extractEnglishScene(formattedIntro) || rawIntro;
+    updateAutoMap(startLoc, '');
+
+    if (autoIllust) {
+      await generateSceneIllustration(lastEnglishScene);
+    }
+
+    appendMessage('ai', formattedIntro);
+    saveToStorage(AUTOSAVE_KEY);
+
+    if (!bootRes.done) {
+      userInput.disabled = false;
+      userInput.focus();
+    }
+  } catch (err) {
+    romLoaded = false;
+    appendMessage('system', UI.commError(err.message), false);
+    renderSetupCardIfNeeded();
+  }
+}
+
+inputForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = userInput.value.trim();
+  if (!text) return;
+
+  userInput.value = '';
+  const lower = text.toLowerCase();
+
+  if (/^(ヘルプ|help|\?|？|도움말|帮助|幫助|ayuda|aide)$/.test(lower)) {
+    appendMessage('user', text, false);
+    appendMessage('help', UI.helpText, false);
+    return;
+  }
+
+  if (/^(地図を見る|マップを見る|地図|マップ|地図をオン|マップをオン|map|map on|show map|view map)$/.test(lower)) {
+    appendMessage('user', text, false);
+    mapPanel.classList.remove('hidden');
+    requestAnimationFrame(centerOnCurrentNode);
+    appendMessage('system', UI.mapShownMsg, false);
+    return;
+  }
+
+  if (/^(地図を隠す|マップを隠す|地図を閉じる|マップを閉じる|地図をオフ|マップをオフ|hide map|close map|map off)$/.test(lower)) {
+    appendMessage('user', text, false);
+    mapPanel.classList.add('hidden');
+    appendMessage('system', UI.mapHiddenMsg, false);
+    return;
+  }
+
+  if (/^(絵を見る|イラスト|挿絵|絵|art|image|illust|illustration|show art|draw)$/.test(lower)) {
+    appendMessage('user', text, false);
+    userInput.disabled = true;
+    try {
+      await generateSceneIllustration(lastEnglishScene || 'Zork dark dungeon stone archway');
+    } finally {
+      if (romLoaded && !vmEnded) {
+        userInput.disabled = false;
+        userInput.focus();
+      }
+    }
+    return;
+  }
+
+  if (/^(絵をオフ|挿絵オフ|イラストオフ|画像オフ|画像をオフ|art off|image off|illust off)$/.test(lower)) {
+    appendMessage('user', text, false);
+    autoIllust = false;
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.illustOffMsg, false);
+    return;
+  }
+
+  if (/^(絵をオン|挿絵オン|イラストオン|画像オン|画像をオン|art on|image on|illust on)$/.test(lower)) {
+    appendMessage('user', text, false);
+    autoIllust = true;
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.illustOnMsg, false);
+    return;
+  }
+
+  if (/^(セーブ|save|保存)$/.test(lower)) {
+    appendMessage('user', text, false);
+    const savedTime = saveToStorage(MANUALSAVE_KEY);
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage(
+      'system',
+      savedTime ? UI.savedMsg(savedTime) : UI.saveFailed,
+      false
+    );
+    return;
+  }
+
+  if (/^(ロード|restore|load|復元)$/.test(lower)) {
+    const restoredTime = restoreFromStorage(MANUALSAVE_KEY);
+    if (restoredTime) {
+      saveToStorage(AUTOSAVE_KEY);
+      appendMessage('system', UI.restoredMsg(restoredTime), false);
+      renderSetupCardIfNeeded();
+    } else {
+      appendMessage('system', UI.noSaveMsg, false);
+    }
+    return;
+  }
+
+  if (/^(最初から|リセット|reset|restart)$/.test(lower)) {
+    localStorage.removeItem(AUTOSAVE_KEY);
+    romLoaded = false;
+    vm = null;
+    vmGenerator = null;
+    vmEnded = false;
+    vmWaitingForInput = false;
+    historyLog = [];
+    chatMessages = [];
+    mapState = { nodes: {}, edges: [], currentKey: null };
+    mapPanel.classList.add('hidden');
+    chatBox.innerHTML = '';
+    setupCardEl = null;
+    renderMap(true);
+    userInput.disabled = true;
+    renderSetupCardIfNeeded();
+    return;
+  }
+
+  if (!romLoaded || !vmWaitingForInput || vmEnded) return;
+
+  userInput.disabled = true;
+  appendMessage('user', text);
+  const loadingMsg = appendMessage('system', UI.creatingReply, false);
+
+  try {
+    const enCommand = await translatePlayerInputToCommand(text);
+
+    // 次の入力待ちまたは終了まで VM を同期的に回し切る
+    vmWaitingForInput = false;
+    const turnRes = advanceVmUntilPrompt(enCommand);
+    const rawVmOutput = turnRes.output.trim() || '(No output)';
+
+    const formattedReply = await formatVmOutputWithGemini(rawVmOutput, enCommand, false);
+    loadingMsg.remove();
+
+    historyLog.push(`Player: ${text} (${enCommand})\n${formattedReply}`);
+
+    const locName = extractLocationName(formattedReply);
+    const engScene = extractEnglishScene(formattedReply);
+    if (engScene) lastEnglishScene = engScene;
+
+    const movedToNewPlace = locName ? updateAutoMap(locName, enCommand) : false;
+
+    if (autoIllust && movedToNewPlace) {
+      await generateSceneIllustration(lastEnglishScene || locName);
+    }
+
+    appendMessage('ai', formattedReply);
+    saveToStorage(AUTOSAVE_KEY);
+  } catch (err) {
+    loadingMsg.remove();
+    appendMessage('system', UI.commError(err.message), false);
+  } finally {
+    if (romLoaded && !vmEnded) {
+      userInput.disabled = false;
+      userInput.focus();
+    }
+  }
+});
+
+const autoRestoredAt = restoreFromStorage(AUTOSAVE_KEY);
+if (autoRestoredAt) {
+  appendMessage('system', UI.autoRestoredMsg(autoRestoredAt), false);
+}
+renderSetupCardIfNeeded();
+</script>
+</body>
+</html>
