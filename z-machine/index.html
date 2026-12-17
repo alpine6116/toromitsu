@@ -297,7 +297,7 @@ const TARGET_LANG_NAME = getTargetLanguageName();
 
 const UI = IS_JA ? {
   title: 'Zork × Gemini (VM) 日本語アドベンチャー',
-  placeholder: '日本語で入力（ヘルプ / 地図を見る / セーブ / ロード）',
+  placeholder: '日本語で入力（ヘルプ / 地図を見る / 原文をオフ / セーブ）',
   mapUnstarted: '現在地: 未開始',
   mapCurrent: (name, count) => `現在地: ${name}（${count}箇所）`,
   mapShownMsg: 'マップを表示しました（「地図を隠す」で非表示）。',
@@ -318,6 +318,8 @@ const UI = IS_JA ? {
   illustSkip: (msg) => `挿絵生成スキップ: ${msg}`,
   illustOffMsg: '画像の自動生成をオフにしました（「絵を見る」で手動表示できます）。',
   illustOnMsg: '画像の自動生成をオンにしました。',
+  rawOffMsg: '【原文】の表示をオフにしました（「原文をオン」で再表示）。',
+  rawOnMsg: '【原文】の表示をオンにしました。',
   savedMsg: (t) => `セーブしました（${t}）`,
   saveFailed: 'セーブに失敗しました。',
   restoredMsg: (t) => `手動セーブ（${t}）から復元しました（チャット履歴・マップ復元。VM状態はROM再読込で同期してください）。`,
@@ -331,6 +333,7 @@ const UI = IS_JA ? {
     '【コマンド一覧】',
     '・ヘルプ（help / ? / ？）：この案内を表示',
     '・地図を見る / 地図を隠す：探索マップの表示・非表示',
+    '・原文をオフ / 原文をオン：【原文】セクションの表示・非表示',
     '・絵を見る：現在の場面の挿絵を生成',
     '・絵をオフ / 絵をオン：移動時の自動挿絵の切替',
     '・セーブ / ロード：手動保存・復元',
@@ -342,7 +345,7 @@ const UI = IS_JA ? {
   ].join('\n')
 } : {
   title: `Zork × Gemini VM (${TARGET_LANG_NAME})`,
-  placeholder: `Enter action in ${TARGET_LANG_NAME} (help / map / save / load)`,
+  placeholder: `Enter action in ${TARGET_LANG_NAME} (help / map / raw off / save)`,
   mapUnstarted: 'Location: Not started',
   mapCurrent: (name, count) => `Location: ${name} (${count} visited)`,
   mapShownMsg: 'Map shown (type "hide map" to hide).',
@@ -363,6 +366,8 @@ const UI = IS_JA ? {
   illustSkip: (msg) => `Illustration skipped: ${msg}`,
   illustOffMsg: 'Auto-illustration turned OFF (type "art" to generate manually).',
   illustOnMsg: 'Auto-illustration turned ON.',
+  rawOffMsg: '[Original] display turned OFF (type "raw on" to show again).',
+  rawOnMsg: '[Original] display turned ON.',
   savedMsg: (t) => `Saved (${t})`,
   saveFailed: 'Failed to save.',
   restoredMsg: (t) => `Restored chat/map from manual save (${t}).`,
@@ -376,6 +381,7 @@ const UI = IS_JA ? {
     '[Commands]',
     '- help / ? : Show this guide',
     '- map / hide map : Show or hide the auto-map',
+    '- raw off / raw on : Toggle [Original] text section',
     '- art / image : Generate an illustration for the current scene',
     '- art off / art on : Toggle automatic illustrations when moving',
     '- save / load : Manual save & restore',
@@ -394,6 +400,7 @@ let apiKey = (localStorage.getItem('gemini_zork_api_key') || '').trim();
 let romLoaded = false;
 let romName = '';
 let autoIllust = true;
+let showOriginal = true;
 let lastEnglishScene = '';
 let historyLog = [];
 let chatMessages = [];
@@ -412,11 +419,33 @@ let mapState = {
   currentKey: null
 };
 
+// VM 出力の末尾/行頭に出る「>」プロンプトを取り除く
+function cleanVmPromptText(rawText) {
+  if (!rawText) return '';
+  return rawText
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map(line => line.replace(/^\s*>\s*$/, '').replace(/^\s*>\s+/, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+// showOriginal が false のとき、【原文】 / [Original] セクションを除去する
+function applyOriginalVisibility(text) {
+  if (showOriginal || !text) return text;
+  return text
+    .replace(/(?:^|\n)(?:【原文】|\[Original\])[^\n]*\n[\s\S]*?(?=\n(?:【[^】]+】|\[[^\]]+\])|$)/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function createSnapshot() {
   return {
     savedAt: new Date().toLocaleString(USER_LANG),
     romName,
     autoIllust,
+    showOriginal,
     lastEnglishScene,
     historyLog,
     chatMessages,
@@ -450,6 +479,7 @@ function restoreFromStorage(storageKey) {
     romName = data.romName || 'ZORK1.DAT';
     romLoaded = false;
     autoIllust = data.autoIllust !== undefined ? data.autoIllust : true;
+    showOriginal = data.showOriginal !== undefined ? data.showOriginal : true;
     lastEnglishScene = data.lastEnglishScene || '';
     historyLog = Array.isArray(data.historyLog) ? data.historyLog : [];
     chatMessages = data.chatMessages;
@@ -494,8 +524,8 @@ function extractLocationName(aiReply) {
   return null;
 }
 
-function extractEnglishScene(aiReply) {
-  const m = aiReply.match(/(?:【英語の(?:情景|反応)】|\[English[^\]]*\])\s*([\s\S]*?)(?=\n(?:【|\[)|$)/i);
+function extractOriginalScene(aiReply) {
+  const m = aiReply.match(/(?:【原文】|\[Original\])\s*([\s\S]*?)(?=\n(?:【|\[)|$)/i);
   return m && m[1] ? m[1].trim() : '';
 }
 
@@ -627,7 +657,8 @@ function escapeHtml(str) {
 }
 
 function formatAiMessage(rawText) {
-  const escaped = escapeHtml(rawText.trim());
+  const visibleText = applyOriginalVisibility(rawText.trim());
+  const escaped = escapeHtml(visibleText);
   return escaped
     .replace(/^(▶\s*(?:英語コマンド|Command)[:：].*)$/gm, '<span class="cmd-line">$1</span>')
     .replace(/^((?:【[^】]+】|\[[^\]]+\]))$/gm, '<span class="sec-title">$1</span>');
@@ -660,6 +691,19 @@ function renderMessageBubble(role, text) {
     chatBox.scrollTop = chatBox.scrollHeight;
   });
   return div;
+}
+
+function refreshAllAiMessages() {
+  const aiEls = chatBox.querySelectorAll('.msg.ai');
+  let idx = 0;
+  for (const m of chatMessages) {
+    if (m.role === 'ai') {
+      if (aiEls[idx]) {
+        aiEls[idx].innerHTML = formatAiMessage(m.text);
+      }
+      idx++;
+    }
+  }
 }
 
 function appendMessage(role, text, persist = true) {
@@ -835,6 +879,8 @@ Output ONLY the English command string, with no explanation, no quotes, and no p
 }
 
 async function formatVmOutputWithGemini(rawVmText, usedCommand, isOpening) {
+  const cleaned = cleanVmPromptText(rawVmText) || '(No output)';
+
   if (isOpening) {
     if (IS_JA) {
       return callGemini(
@@ -843,8 +889,8 @@ Z-machine 実機が出力したオープニングテキストをもとに、分�
 前置き挨拶は省き、必ず以下の3つの見出し形式で簡潔に出力してください。
 ※「・現在地：」には英語の正式な場所名を記載してください（例：West of House）。
 
-【英語の情景】
-${rawVmText.trim()}
+【原文】
+${cleaned}
 
 【日本語訳】
 （自然な日本語訳）
@@ -853,7 +899,7 @@ ${rawVmText.trim()}
 ・現在地：West of House
 ・目につく物：
 ・移動できそうな方角：`,
-        rawVmText.trim(),
+        cleaned,
         1024,
         0.25
       );
@@ -861,8 +907,8 @@ ${rawVmText.trim()}
 
     if (IS_EN) {
       return [
-        '[English Scene]',
-        rawVmText.trim(),
+        '[Original]',
+        cleaned,
         '',
         '[Status]',
         '- Location: West of House',
@@ -875,8 +921,8 @@ ${rawVmText.trim()}
       `You are a game translator for Zork I. Target language: ${TARGET_LANG_NAME} (${USER_LANG}).
 Format the opening output strictly with these exact headers (keep "- Location:" in English):
 
-[English Scene]
-${rawVmText.trim()}
+[Original]
+${cleaned}
 
 [${TARGET_LANG_NAME} Translation]
 (Natural translation in ${TARGET_LANG_NAME})
@@ -885,7 +931,7 @@ ${rawVmText.trim()}
 - Location: West of House
 - Visible items: (in ${TARGET_LANG_NAME})
 - Available directions: (in ${TARGET_LANG_NAME})`,
-      rawVmText.trim(),
+      cleaned,
       1024,
       0.25
     );
@@ -894,13 +940,13 @@ ${rawVmText.trim()}
   if (IS_JA) {
     return callGemini(
       `あなたはクラシックテキストアドベンチャー『Zork I』の案内役です。
-実行した英語コマンドと、本物の Z-machine が出力した英語テキストをもとに、以下の形式で出力してください。
+実行した英語コマンドと、本物の Z-machine が出力したテキストをもとに、以下の形式で出力してください。
 ※「・現在地：」には必ず英語の場所名を記載してください（例：West of House, North of House, Behind House, Kitchen など）。
 
 ▶ 英語コマンド: ${usedCommand}
 
-【英語の反応】
-${rawVmText.trim()}
+【原文】
+${cleaned}
 
 【日本語訳】
 （自然な日本語訳）
@@ -910,7 +956,7 @@ ${rawVmText.trim()}
 ・持ち物：
 ・目につく物：
 ・移動できそうな方角：`,
-      `Command: ${usedCommand}\nVM Output:\n${rawVmText.trim()}`,
+      `Command: ${usedCommand}\nVM Output:\n${cleaned}`,
       1024,
       0.25
     );
@@ -920,8 +966,8 @@ ${rawVmText.trim()}
     return [
       `▶ Command: ${usedCommand}`,
       '',
-      '[English Scene]',
-      rawVmText.trim(),
+      '[Original]',
+      cleaned,
       '',
       '[Status]',
       '- Location: (Official English Zork room name)',
@@ -937,8 +983,8 @@ Format the turn output strictly with these exact headers (keep "- Location:" in 
 
 ▶ Command: ${usedCommand}
 
-[English Scene]
-${rawVmText.trim()}
+[Original]
+${cleaned}
 
 [${TARGET_LANG_NAME} Translation]
 (Natural translation in ${TARGET_LANG_NAME})
@@ -948,13 +994,12 @@ ${rawVmText.trim()}
 - Inventory: (in ${TARGET_LANG_NAME})
 - Visible items: (in ${TARGET_LANG_NAME})
 - Available directions: (in ${TARGET_LANG_NAME})`,
-    `Command: ${usedCommand}\nVM Output:\n${rawVmText.trim()}`,
+    `Command: ${usedCommand}\nVM Output:\n${cleaned}`,
     1024,
     0.25
   );
 }
 
-// コマンドを渡し、次の入力待ち（vm.read()）または終了まで確実に同期実行する
 function advanceVmUntilPrompt(commandToSend) {
   if (!vmGenerator || vmEnded) {
     return { done: true, output: '' };
@@ -1014,7 +1059,6 @@ async function startGameWithRom(file, hintEl) {
     };
     vm.highlight = function* () {};
     vm.read = function* () {
-      // 次の入力待ちであることを同期シグナルとして yield する
       return yield { __jszm_need_input: true };
     };
     vm.save = function* () {
@@ -1026,7 +1070,7 @@ async function startGameWithRom(file, hintEl) {
 
     vmGenerator = vm.run();
     const bootRes = advanceVmUntilPrompt();
-    const rawIntro = bootRes.output.trim() || 'West of House\nYou are standing in an open field west of a white house, with a boarded front door.\nThere is a small mailbox here.';
+    const rawIntro = cleanVmPromptText(bootRes.output) || 'West of House\nYou are standing in an open field west of a white house, with a boarded front door.\nThere is a small mailbox here.';
 
     const loadingMsg = appendMessage('system', UI.preparingScene, false);
     const formattedIntro = await formatVmOutputWithGemini(rawIntro, '', true);
@@ -1035,7 +1079,7 @@ async function startGameWithRom(file, hintEl) {
     historyLog.push(`Start:\n${formattedIntro}`);
 
     const startLoc = extractLocationName(formattedIntro) || 'West of House';
-    lastEnglishScene = extractEnglishScene(formattedIntro) || rawIntro;
+    lastEnglishScene = extractOriginalScene(formattedIntro) || rawIntro;
     updateAutoMap(startLoc, '');
 
     if (autoIllust) {
@@ -1082,6 +1126,24 @@ inputForm.addEventListener('submit', async (e) => {
     appendMessage('user', text, false);
     mapPanel.classList.add('hidden');
     appendMessage('system', UI.mapHiddenMsg, false);
+    return;
+  }
+
+  if (/^(原文をオフ|原文オフ|英語をオフ|raw off|original off)$/.test(lower)) {
+    appendMessage('user', text, false);
+    showOriginal = false;
+    refreshAllAiMessages();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.rawOffMsg, false);
+    return;
+  }
+
+  if (/^(原文をオン|原文オン|英語をオン|raw on|original on)$/.test(lower)) {
+    appendMessage('user', text, false);
+    showOriginal = true;
+    refreshAllAiMessages();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.rawOnMsg, false);
     return;
   }
 
@@ -1167,10 +1229,9 @@ inputForm.addEventListener('submit', async (e) => {
   try {
     const enCommand = await translatePlayerInputToCommand(text);
 
-    // 次の入力待ちまたは終了まで VM を同期的に回し切る
     vmWaitingForInput = false;
     const turnRes = advanceVmUntilPrompt(enCommand);
-    const rawVmOutput = turnRes.output.trim() || '(No output)';
+    const rawVmOutput = cleanVmPromptText(turnRes.output) || '(No output)';
 
     const formattedReply = await formatVmOutputWithGemini(rawVmOutput, enCommand, false);
     loadingMsg.remove();
@@ -1178,8 +1239,8 @@ inputForm.addEventListener('submit', async (e) => {
     historyLog.push(`Player: ${text} (${enCommand})\n${formattedReply}`);
 
     const locName = extractLocationName(formattedReply);
-    const engScene = extractEnglishScene(formattedReply);
-    if (engScene) lastEnglishScene = engScene;
+    const origScene = extractOriginalScene(formattedReply);
+    if (origScene) lastEnglishScene = origScene;
 
     const movedToNewPlace = locName ? updateAutoMap(locName, enCommand) : false;
 
