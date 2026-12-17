@@ -1,27 +1,3 @@
-genPrint: function*(text) {
-  var x=this.get(16);
-  if(x!=this.savedFlags){
-    this.savedFlags=x;
-    yield*this.highlight(!!(x&2));
-  }
-  yield*this.print(text,!!(x&1));
-},
-```[cite: 11]
-
-### 起きていること
-`genPrint` はジェネレータ関数（`function*`）で、最後に **`yield* this.print(text, !!(x&1));`** を呼んでいます[cite: 11]。
-つまりこの `jszm.js` では、**`this.print` 自体もジェネレータ関数（`function*`）である前提**で作られています[cite: 11]。
-ところが、テスト側で `vm.print = function (text) { appendText(text); }` と**通常の関数**を代入していたため、`yield*` がエラーになっていました[cite: 10, 11]。
-
-（同様に `this.highlight` も `yield*` で呼ばれているので、もし `x!=this.savedFlags` の分岐に入った場合は `vm.highlight` も必要になる可能性があります[cite: 11]。）
-
----
-
-### 修正したテスト用 HTML（`zvm_test.html`）
-
-`vm.print` をジェネレータ関数 `function* (text, bold)` に変更（＋念のため `vm.highlight` も追加）した全文です。これで動かしてみてください！
-
-```html
 <!DOCTYPE html>
 <html lang="ja">
 <head>
