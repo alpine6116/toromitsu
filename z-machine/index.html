@@ -105,8 +105,6 @@ async function pumpVM() {
     let step = generator.next();
     while (!step.done) {
       const val = step.value;
-      // 通常の実装では vm.print / vm.read などのコールバック経由で入出力が行われるため
-      // ここでは Promise が返った場合のみ待機する
       if (val && typeof val.then === 'function') {
         const res = await val;
         step = generator.next(res);
@@ -117,6 +115,7 @@ async function pumpVM() {
     statusEl.textContent = '状態: ゲーム終了';
     cmdInput.disabled = true;
   } catch (err) {
+    console.error('VM Error Stack:', err);
     statusEl.textContent = `VMエラー: ${err.message}`;
     appendText(`\n[ERROR] ${err.message}\n`);
   }
@@ -150,17 +149,14 @@ romInput.addEventListener('change', async (e) => {
 
     vm = new JSZM(bytes);
 
-    // テキスト出力フック
     vm.print = function (text) {
       appendText(text);
     };
 
-    // コマンド入力フック
     vm.read = function () {
       return waitForUserCommand();
     };
 
-    // セーブ／ロード用フック（まずは未実装の最小構成）
     vm.save = function () {
       appendText('\n[Save is not implemented in this minimal test]\n');
       return false;
@@ -174,6 +170,7 @@ romInput.addEventListener('change', async (e) => {
     generator = vm.run();
     pumpVM();
   } catch (err) {
+    console.error('ROM Startup Error Stack:', err);
     statusEl.textContent = `起動エラー: ${err.message}`;
     appendText(`[ERROR] ${err.message}\n`);
   }
