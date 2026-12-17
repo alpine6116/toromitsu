@@ -276,7 +276,8 @@ const inputForm = document.getElementById('input-bar');
 const userInput = document.getElementById('user-input');
 
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
-const IMAGE_MODEL = 'gemini-2.5-flash-image';
+const ART_DB_NAME = 'zork_art_cache_db';
+const ART_STORE_NAME = 'room_art';
 const AUTOSAVE_KEY = 'zork_vm_autosave_slot_i18n';
 const MANUALSAVE_KEY = 'zork_vm_manualsave_slot_i18n';
 const GRID_X = 150;
@@ -393,11 +394,12 @@ function buildUI() {
       hintNeedKeyFirst: '先に Gemini API キーを入力してください。',
       hintLoadingRom: 'ROMを起動中...',
       preparingScene: '開始場面を翻訳・整理中...',
-      generatingIllust: '挿絵を描画中...',
+      generatingIllust: '無料画像エンドポイントから挿絵を取得中...',
+      illustCached: (room) => `キャッシュから挿絵を表示（${room}）`,
       illustNoData: '挿絵データを取得できませんでした。',
       illustSkip: (msg) => `挿絵生成スキップ: ${msg}`,
       illustOffMsg: '画像の自動生成をオフにしました（「絵を見る」で手動表示できます）。',
-      illustOnMsg: '画像の自動生成をオンにしました。',
+      illustOnMsg: '画像の自動生成をオンにしました（訪問済み部屋はキャッシュ利用）。',
       rawOffMsg: '【原文】の表示をオフにしました（「原文をオン」で再表示）。',
       rawOnMsg: '【原文】の表示をオンにしました。',
       invOffMsg: '「持ち物」の表示をオフにしました（「持ち物をオン」で再表示）。',
@@ -426,7 +428,8 @@ function buildUI() {
         '・持ち物をオン / 持ち物をオフ：状況メモ「持ち物」の表示切替（初期オフ）',
         '・目につく物をオン / 目につく物をオフ：状況メモ「目につく物」の表示切替（初期オフ）',
         '・方角をオン / 方角をオフ：状況メモ「移動できそうな方角」の表示切替（初期オン）',
-        '・絵を見る：現在の場面の挿絵を生成',
+        '・絵を見る：現在の場面の挿絵を表示（キャッシュ優先・無料枠利用）',
+        '・絵を再生成：現在の部屋のキャッシュを破棄して再取得',
         '・絵をオフ / 絵をオン：移動時の自動挿絵の切替（初期オフ）',
         '・セーブ / ロード：手動保存・復元',
         '・最初から：進行データを消去して初期設定へ戻る',
@@ -465,11 +468,12 @@ function buildUI() {
     hintNeedKeyFirst: 'Please enter your Gemini API key first.',
     hintLoadingRom: 'Booting Z-machine ROM...',
     preparingScene: 'Translating opening scene...',
-    generatingIllust: 'Drawing illustration...',
+    generatingIllust: 'Fetching illustration from free endpoint...',
+    illustCached: (room) => `Loaded cached illustration (${room})`,
     illustNoData: 'Could not retrieve illustration data.',
     illustSkip: (msg) => `Illustration skipped: ${msg}`,
-    illustOffMsg: 'Auto-illustration turned OFF (type "art" to generate manually).',
-    illustOnMsg: 'Auto-illustration turned ON.',
+    illustOffMsg: 'Auto-illustration turned OFF (type "art" to show manually).',
+    illustOnMsg: 'Auto-illustration turned ON (cached per room).',
     rawOffMsg: '[Original] display turned OFF (always shown in English mode).',
     rawOnMsg: '[Original] display turned ON.',
     invOffMsg: 'Inventory line hidden (type "inventory on" to show).',
@@ -498,7 +502,8 @@ function buildUI() {
       '- inventory on / off : Toggle Inventory line (default: off)',
       '- items on / off : Toggle Visible items line (default: off)',
       '- directions on / off : Toggle Available directions line (default: on)',
-      '- art / image : Generate an illustration for the current scene',
+      '- art / image : Show illustration for current scene (cache first, free endpoint)',
+      '- regen art : Re-fetch illustration for current room and update cache',
       '- art off / art on : Toggle automatic illustrations when moving (default: off)',
       '- save / load : Manual save & restore',
       '- reset : Clear progress and return to setup',
@@ -529,6 +534,7 @@ let showOriginal = true;
 let showInventory = false;    // 初期値オフ
 let showVisibleItems = false; // 初期値オフ
 let showDirections = true;    // 初期値オン
+let currentRoomName = 'West of House';
 let lastEnglishScene = '';
 let historyLog = [];
 let chatMessages = [];
@@ -546,6 +552,81 @@ let mapState = {
   edges: [],
   currentKey: null
 };
+
+// IndexedDB ヘルパー（部屋ごとの挿絵キャッシュ）
+function openArtDb() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('IndexedDB not supported'));
+      return;
+    }
+    const req = indexedDB.open(ART_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(ART_STORE_NAME)) {
+        db.createObjectStore(ART_STORE_NAME, { keyPath: 'room' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB open error'));
+  });
+}
+
+async function getCachedRoomArt(roomKey) {
+  if (!roomKey) return null;
+  try {
+    const db = await openArtDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(ART_STORE_NAME, 'readonly');
+      const store = tx.objectStore(ART_STORE_NAME);
+      const req = store.get(roomKey);
+      req.onsuccess = () => resolve(req.result ? req.result.dataUrl : null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function setCachedRoomArt(roomKey, dataUrl) {
+  if (!roomKey || !dataUrl) return;
+  try {
+    const db = await openArtDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(ART_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(ART_STORE_NAME);
+      const req = store.put({ room: roomKey, dataUrl, updatedAt: Date.now() });
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    // キャッシュ保存失敗は無視
+  }
+}
+
+async function clearAllRoomArtCache() {
+  try {
+    const db = await openArtDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(ART_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(ART_STORE_NAME);
+      const req = store.clear();
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    // 無視
+  }
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
+    reader.readAsDataURL(blob);
+  });
+}
 
 function applyLanguageState() {
   UI = buildUI();
@@ -603,6 +684,7 @@ function createSnapshot() {
     showInventory,
     showVisibleItems,
     showDirections,
+    currentRoomName,
     lastEnglishScene,
     historyLog,
     chatMessages,
@@ -641,6 +723,7 @@ function restoreFromStorage(storageKey) {
     showInventory = data.showInventory !== undefined ? data.showInventory : false;
     showVisibleItems = data.showVisibleItems !== undefined ? data.showVisibleItems : false;
     showDirections = data.showDirections !== undefined ? data.showDirections : true;
+    currentRoomName = data.currentRoomName || 'West of House';
     lastEnglishScene = data.lastEnglishScene || '';
     historyLog = Array.isArray(data.historyLog) ? data.historyLog : [];
     chatMessages = data.chatMessages;
@@ -968,46 +1051,54 @@ async function callGemini(systemInstruction, userPrompt, maxTokens = 1024, temp 
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }
 
-async function generateSceneIllustration(sceneText) {
-  if (!apiKey || !sceneText) return;
+// 部屋キャッシュ優先 ＋ Pollinations.ai 無料画像エンドポイントで挿絵取得
+async function generateSceneIllustration(sceneText, roomName = currentRoomName, forceRegen = false) {
+  const roomKey = (roomName || '').trim() || 'Unknown Room';
+
+  if (!forceRegen) {
+    const cachedDataUrl = await getCachedRoomArt(roomKey);
+    if (cachedDataUrl) {
+      appendMessage('system', UI.illustCached(roomKey), false);
+      appendMessage('image', cachedDataUrl, false);
+      return;
+    }
+  }
+
   const loadingMsg = appendMessage('system', UI.generatingIllust, false);
 
   try {
-    const artPrompt = [
-      '1980s classic dark fantasy gamebook illustration, pure black and white pen and ink drawing, heavy cross-hatching, woodcut engraving texture, high contrast monochrome, dramatic shadows, vertical composition, no text, no frame, no border.',
-      'Scene to depict:',
-      sceneText
-    ].join('\n');
+    const summaryScene = (sceneText || roomKey)
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 260);
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: artPrompt }] }],
-        generationConfig: {
-          responseModalities: ['IMAGE']
-        }
-      })
-    });
+    const artPrompt = [
+      '1980s classic dark fantasy gamebook illustration, pure black and white pen and ink drawing, heavy cross-hatching, woodcut engraving texture, high contrast monochrome, dramatic shadows, no text, no border,',
+      `Location: ${roomKey}.`,
+      summaryScene
+    ].join(' ');
+
+    const seed = Math.abs(
+      Array.from(roomKey).reduce((acc, ch) => ((acc << 5) - acc + ch.charCodeAt(0)) | 0, 0)
+    ) + (forceRegen ? Math.floor(Math.random() * 9000) + 1 : 0);
+
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(artPrompt)}?width=512&height=384&seed=${seed}&nologo=true`;
+    const res = await fetch(url, { cache: 'no-store' });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error?.message || `Image Error (${res.status})`);
+      throw new Error(`Pollinations HTTP ${res.status}`);
     }
 
-    const data = await res.json();
-    const parts = data.candidates?.[0]?.content?.parts || [];
-    const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+    const blob = await res.blob();
+    if (!blob || !blob.type.startsWith('image/')) {
+      throw new Error('Invalid image response');
+    }
+
+    const dataUrl = await blobToDataUrl(blob);
+    await setCachedRoomArt(roomKey, dataUrl);
+
     loadingMsg.remove();
-
-    if (imgPart) {
-      const mime = imgPart.inlineData.mimeType || 'image/png';
-      const dataUrl = `data:${mime};base64,${imgPart.inlineData.data}`;
-      appendMessage('image', dataUrl, false);
-    } else {
-      appendMessage('system', UI.illustNoData, false);
-    }
+    appendMessage('image', dataUrl, false);
   } catch (err) {
     loadingMsg.remove();
     appendMessage('system', UI.illustSkip(err.message), false);
@@ -1229,6 +1320,7 @@ async function startGameWithRom(file, hintEl) {
     vmEnded = false;
     vmWaitingForInput = false;
     vmOutputBuffer = '';
+    currentRoomName = 'West of House';
     historyLog = [];
     chatMessages = [];
     mapState = { nodes: {}, edges: [], currentKey: null };
@@ -1263,11 +1355,12 @@ async function startGameWithRom(file, hintEl) {
     historyLog.push(`Start:\n${formattedIntro}`);
 
     const startLoc = extractLocationName(formattedIntro) || 'West of House';
+    currentRoomName = startLoc;
     lastEnglishScene = extractOriginalScene(formattedIntro) || rawIntro;
     updateAutoMap(startLoc, '');
 
     if (autoIllust) {
-      await generateSceneIllustration(lastEnglishScene);
+      await generateSceneIllustration(lastEnglishScene, currentRoomName, false);
     }
 
     appendMessage('ai', formattedIntro);
@@ -1395,11 +1488,33 @@ inputForm.addEventListener('submit', async (e) => {
     return;
   }
 
+  if (/^(絵を再生成|挿絵を再生成|再描画|regen art|regenerate art|redraw)$/.test(lower)) {
+    appendMessage('user', text, false);
+    userInput.disabled = true;
+    try {
+      await generateSceneIllustration(
+        lastEnglishScene || currentRoomName || 'Zork dark dungeon stone archway',
+        currentRoomName,
+        true
+      );
+    } finally {
+      if (romLoaded && !vmEnded) {
+        userInput.disabled = false;
+        userInput.focus();
+      }
+    }
+    return;
+  }
+
   if (/^(絵を見る|イラスト|挿絵|絵|art|image|illust|illustration|show art|draw)$/.test(lower)) {
     appendMessage('user', text, false);
     userInput.disabled = true;
     try {
-      await generateSceneIllustration(lastEnglishScene || 'Zork dark dungeon stone archway');
+      await generateSceneIllustration(
+        lastEnglishScene || currentRoomName || 'Zork dark dungeon stone archway',
+        currentRoomName,
+        false
+      );
     } finally {
       if (romLoaded && !vmEnded) {
         userInput.disabled = false;
@@ -1451,11 +1566,13 @@ inputForm.addEventListener('submit', async (e) => {
 
   if (/^(最初から|リセット|reset|restart)$/.test(lower)) {
     localStorage.removeItem(AUTOSAVE_KEY);
+    await clearAllRoomArtCache();
     romLoaded = false;
     vm = null;
     vmGenerator = null;
     vmEnded = false;
     vmWaitingForInput = false;
+    currentRoomName = 'West of House';
     historyLog = [];
     chatMessages = [];
     mapState = { nodes: {}, edges: [], currentKey: null };
@@ -1487,13 +1604,15 @@ inputForm.addEventListener('submit', async (e) => {
     historyLog.push(`Player: ${text} (${enCommand})\n${formattedReply}`);
 
     const locName = extractLocationName(formattedReply);
+    if (locName) currentRoomName = locName;
+
     const origScene = extractOriginalScene(formattedReply);
     if (origScene) lastEnglishScene = origScene;
 
     const movedToNewPlace = locName ? updateAutoMap(locName, enCommand) : false;
 
     if (autoIllust && movedToNewPlace) {
-      await generateSceneIllustration(lastEnglishScene || locName);
+      await generateSceneIllustration(lastEnglishScene || currentRoomName, currentRoomName, false);
     }
 
     appendMessage('ai', formattedReply);
