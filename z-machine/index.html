@@ -1099,4 +1099,294 @@ async function startGameWithRom(file, hintEl) {
   try {
     if (typeof JSZM === 'undefined') {
       appendMessage('system', UI.errNoJszm, false);
-      return
+      return;
+    }
+
+    if (hintEl) hintEl.textContent = UI.hintLoadingRom;
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const zVer = bytes[0];
+
+    romName = file.name;
+    romLoaded = true;
+    vmEnded = false;
+    vmWaitingForInput = false;
+    vmOutputBuffer = '';
+    historyLog = [];
+    chatMessages = [];
+    mapState = { nodes: {}, edges: [], currentKey: null };
+    renderMap(true);
+
+    renderSetupCardIfNeeded();
+    appendMessage('system', `「${file.name}」（Z-machine v${zVer} / ${bytes.length} bytes）`);
+
+    vm = new JSZM(bytes);
+    vm.print = function* (text) {
+      vmOutputBuffer += text;
+    };
+    vm.highlight = function* () {};
+    vm.read = function* () {
+      return yield { __jszm_need_input: true };
+    };
+    vm.save = function* () {
+      return false;
+    };
+    vm.restore = function* () {
+      return null;
+    };
+
+    vmGenerator = vm.run();
+    const bootRes = advanceVmUntilPrompt();
+    const rawIntro = cleanVmPromptText(bootRes.output) || 'West of House\nYou are standing in an open field west of a white house, with a boarded front door.\nThere is a small mailbox here.';
+
+    const loadingMsg = appendMessage('system', UI.preparingScene, false);
+    const formattedIntro = await formatVmOutputWithGemini(rawIntro, '', true);
+    loadingMsg.remove();
+
+    historyLog.push(`Start:\n${formattedIntro}`);
+
+    const startLoc = extractLocationName(formattedIntro) || 'West of House';
+    lastEnglishScene = extractOriginalScene(formattedIntro) || rawIntro;
+    updateAutoMap(startLoc, '');
+
+    if (autoIllust) {
+      await generateSceneIllustration(lastEnglishScene);
+    }
+
+    appendMessage('ai', formattedIntro);
+    saveToStorage(AUTOSAVE_KEY);
+
+    if (!bootRes.done) {
+      userInput.disabled = false;
+      userInput.focus();
+    }
+  } catch (err) {
+    romLoaded = false;
+    appendMessage('system', UI.commError(err.message), false);
+    renderSetupCardIfNeeded();
+  }
+}
+
+inputForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = userInput.value.trim();
+  if (!text) return;
+
+  userInput.value = '';
+  const lower = text.toLowerCase();
+
+  if (/^(ヘルプ|help|\?|？|도움말|帮助|幫助|ayuda|aide)$/.test(lower)) {
+    appendMessage('user', text, false);
+    appendMessage('help', UI.helpText, false);
+    return;
+  }
+
+  if (/^(地図を見る|マップを見る|地図|マップ|地図をオン|マップをオン|map|map on|show map|view map)$/.test(lower)) {
+    appendMessage('user', text, false);
+    mapPanel.classList.remove('hidden');
+    requestAnimationFrame(centerOnCurrentNode);
+    appendMessage('system', UI.mapShownMsg, false);
+    return;
+  }
+
+  if (/^(地図を隠す|マップを隠す|地図を閉じる|マップを閉じる|地図をオフ|マップをオフ|hide map|close map|map off)$/.test(lower)) {
+    appendMessage('user', text, false);
+    mapPanel.classList.add('hidden');
+    appendMessage('system', UI.mapHiddenMsg, false);
+    return;
+  }
+
+  if (/^(原文をオフ|原文オフ|英語をオフ|raw off|original off)$/.test(lower)) {
+    appendMessage('user', text, false);
+    showOriginal = false;
+    refreshAllAiMessages();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.rawOffMsg, false);
+    return;
+  }
+
+  if (/^(原文をオン|原文オン|英語をオン|raw on|original on)$/.test(lower)) {
+    appendMessage('user', text, false);
+    showOriginal = true;
+    refreshAllAiMessages();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.rawOnMsg, false);
+    return;
+  }
+
+  if (/^(持ち物をオフ|持ち物オフ|inventory off|inv off)$/.test(lower)) {
+    appendMessage('user', text, false);
+    showInventory = false;
+    refreshAllAiMessages();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.invOffMsg, false);
+    return;
+  }
+
+  if (/^(持ち物をオン|持ち物オン|inventory on|inv on)$/.test(lower)) {
+    appendMessage('user', text, false);
+    showInventory = true;
+    refreshAllAiMessages();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.invOnMsg, false);
+    return;
+  }
+
+  if (/^(目につく物をオフ|目につく物オフ|items off|visible off)$/.test(lower)) {
+    appendMessage('user', text, false);
+    showVisibleItems = false;
+    refreshAllAiMessages();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.itemsOffMsg, false);
+    return;
+  }
+
+  if (/^(目につく物をオン|目につく物オン|items on|visible on)$/.test(lower)) {
+    appendMessage('user', text, false);
+    showVisibleItems = true;
+    refreshAllAiMessages();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.itemsOnMsg, false);
+    return;
+  }
+
+  if (/^(方角をオフ|方角オフ|移動できそうな方角をオフ|directions off|exits off)$/.test(lower)) {
+    appendMessage('user', text, false);
+    showDirections = false;
+    refreshAllAiMessages();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.dirsOffMsg, false);
+    return;
+  }
+
+  if (/^(方角をオン|方角オン|移動できそうな方角をオン|directions on|exits on)$/.test(lower)) {
+    appendMessage('user', text, false);
+    showDirections = true;
+    refreshAllAiMessages();
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.dirsOnMsg, false);
+    return;
+  }
+
+  if (/^(絵を見る|イラスト|挿絵|絵|art|image|illust|illustration|show art|draw)$/.test(lower)) {
+    appendMessage('user', text, false);
+    userInput.disabled = true;
+    try {
+      await generateSceneIllustration(lastEnglishScene || 'Zork dark dungeon stone archway');
+    } finally {
+      if (romLoaded && !vmEnded) {
+        userInput.disabled = false;
+        userInput.focus();
+      }
+    }
+    return;
+  }
+
+  if (/^(絵をオフ|挿絵オフ|イラストオフ|画像オフ|画像をオフ|art off|image off|illust off)$/.test(lower)) {
+    appendMessage('user', text, false);
+    autoIllust = false;
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.illustOffMsg, false);
+    return;
+  }
+
+  if (/^(絵をオン|挿絵オン|イラストオン|画像オン|画像をオン|art on|image on|illust on)$/.test(lower)) {
+    appendMessage('user', text, false);
+    autoIllust = true;
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage('system', UI.illustOnMsg, false);
+    return;
+  }
+
+  if (/^(セーブ|save|保存)$/.test(lower)) {
+    appendMessage('user', text, false);
+    const savedTime = saveToStorage(MANUALSAVE_KEY);
+    saveToStorage(AUTOSAVE_KEY);
+    appendMessage(
+      'system',
+      savedTime ? UI.savedMsg(savedTime) : UI.saveFailed,
+      false
+    );
+    return;
+  }
+
+  if (/^(ロード|restore|load|復元)$/.test(lower)) {
+    const restoredTime = restoreFromStorage(MANUALSAVE_KEY);
+    if (restoredTime) {
+      saveToStorage(AUTOSAVE_KEY);
+      appendMessage('system', UI.restoredMsg(restoredTime), false);
+      renderSetupCardIfNeeded();
+    } else {
+      appendMessage('system', UI.noSaveMsg, false);
+    }
+    return;
+  }
+
+  if (/^(最初から|リセット|reset|restart)$/.test(lower)) {
+    localStorage.removeItem(AUTOSAVE_KEY);
+    romLoaded = false;
+    vm = null;
+    vmGenerator = null;
+    vmEnded = false;
+    vmWaitingForInput = false;
+    historyLog = [];
+    chatMessages = [];
+    mapState = { nodes: {}, edges: [], currentKey: null };
+    mapPanel.classList.add('hidden');
+    chatBox.innerHTML = '';
+    setupCardEl = null;
+    renderMap(true);
+    userInput.disabled = true;
+    renderSetupCardIfNeeded();
+    return;
+  }
+
+  if (!romLoaded || !vmWaitingForInput || vmEnded) return;
+
+  userInput.disabled = true;
+  appendMessage('user', text);
+  const loadingMsg = appendMessage('system', UI.creatingReply, false);
+
+  try {
+    const enCommand = await translatePlayerInputToCommand(text);
+
+    vmWaitingForInput = false;
+    const turnRes = advanceVmUntilPrompt(enCommand);
+    const rawVmOutput = cleanVmPromptText(turnRes.output) || '(No output)';
+
+    const formattedReply = await formatVmOutputWithGemini(rawVmOutput, enCommand, false);
+    loadingMsg.remove();
+
+    historyLog.push(`Player: ${text} (${enCommand})\n${formattedReply}`);
+
+    const locName = extractLocationName(formattedReply);
+    const origScene = extractOriginalScene(formattedReply);
+    if (origScene) lastEnglishScene = origScene;
+
+    const movedToNewPlace = locName ? updateAutoMap(locName, enCommand) : false;
+
+    if (autoIllust && movedToNewPlace) {
+      await generateSceneIllustration(lastEnglishScene || locName);
+    }
+
+    appendMessage('ai', formattedReply);
+    saveToStorage(AUTOSAVE_KEY);
+  } catch (err) {
+    loadingMsg.remove();
+    appendMessage('system', UI.commError(err.message), false);
+  } finally {
+    if (romLoaded && !vmEnded) {
+      userInput.disabled = false;
+      userInput.focus();
+    }
+  }
+});
+
+const autoRestoredAt = restoreFromStorage(AUTOSAVE_KEY);
+if (autoRestoredAt) {
+  appendMessage('system', UI.autoRestoredMsg(autoRestoredAt), false);
+}
+renderSetupCardIfNeeded();
+</script>
+</body>
+</html>
