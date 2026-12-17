@@ -320,6 +320,12 @@ const UI = IS_JA ? {
   illustOnMsg: '画像の自動生成をオンにしました。',
   rawOffMsg: '【原文】の表示をオフにしました（「原文をオン」で再表示）。',
   rawOnMsg: '【原文】の表示をオンにしました。',
+  invOffMsg: '「持ち物」の表示をオフにしました（「持ち物をオン」で再表示）。',
+  invOnMsg: '「持ち物」の表示をオンにしました。',
+  itemsOffMsg: '「目につく物」の表示をオフにしました（「目につく物をオン」で再表示）。',
+  itemsOnMsg: '「目につく物」の表示をオンにしました。',
+  dirsOffMsg: '「移動できそうな方角」の表示をオフにしました（「方角をオン」で再表示）。',
+  dirsOnMsg: '「移動できそうな方角」の表示をオンにしました。',
   savedMsg: (t) => `セーブしました（${t}）`,
   saveFailed: 'セーブに失敗しました。',
   restoredMsg: (t) => `手動セーブ（${t}）から復元しました（チャット履歴・マップ復元。VM状態はROM再読込で同期してください）。`,
@@ -330,18 +336,31 @@ const UI = IS_JA ? {
   errNoKey: 'Gemini APIキーが設定されていません。',
   errNoJszm: 'jszm.js が読み込まれていません。同じフォルダに jszm.js を配置してください。',
   helpText: [
-    '【コマンド一覧】',
+    '【表示・操作コマンド】',
     '・ヘルプ（help / ? / ？）：この案内を表示',
     '・地図を見る / 地図を隠す：探索マップの表示・非表示',
-    '・原文をオフ / 原文をオン：【原文】セクションの表示・非表示',
+    '・原文をオフ / 原文をオン：【原文】の表示切替',
+    '・持ち物をオン / 持ち物をオフ：状況メモ「持ち物」の表示切替（初期オフ）',
+    '・目につく物をオン / 目につく物をオフ：状況メモ「目につく物」の表示切替（初期オフ）',
+    '・方角をオン / 方角をオフ：状況メモ「移動できそうな方角」の表示切替（初期オン）',
     '・絵を見る：現在の場面の挿絵を生成',
     '・絵をオフ / 絵をオン：移動時の自動挿絵の切替',
     '・セーブ / ロード：手動保存・復元',
     '・最初から：進行データを消去して初期設定へ戻る',
     '',
-    '【遊び方のコツ】',
-    '・本物の Z-machine ROM を実行し、入力を英語コマンドに変換して進行します。',
-    '・例：「郵便受けを開ける」「チラシを読む」「北へ行く」「持ち物」'
+    '【基本的な英語コマンド（そのまま入力OK）】',
+    '・n / s / e / w ：北 / 南 / 東 / 西へ移動',
+    '・ne / nw / se / sw ：斜め移動',
+    '・u / d ：上へ / 下へ（climb tree なども可）',
+    '・look（l）：現在の場所を詳しく見る',
+    '・inventory（i）：持ち物を確認する',
+    '・open [物]：開ける（例: open mailbox）',
+    '・close [物]：閉める',
+    '・read [物]：読む（例: read leaflet）',
+    '・examine [物]（x [物]）：調べる',
+    '・take [物] / drop [物]：拾う / 置く',
+    '・turn on [物] / turn off [物]：スイッチを入れる / 切る',
+    '・wait（z）：1ターン待つ'
   ].join('\n')
 } : {
   title: `Zork × Gemini VM (${TARGET_LANG_NAME})`,
@@ -368,6 +387,12 @@ const UI = IS_JA ? {
   illustOnMsg: 'Auto-illustration turned ON.',
   rawOffMsg: '[Original] display turned OFF (type "raw on" to show again).',
   rawOnMsg: '[Original] display turned ON.',
+  invOffMsg: 'Inventory line hidden (type "inventory on" to show).',
+  invOnMsg: 'Inventory line shown.',
+  itemsOffMsg: 'Visible items line hidden (type "items on" to show).',
+  itemsOnMsg: 'Visible items line shown.',
+  dirsOffMsg: 'Available directions line hidden (type "directions on" to show).',
+  dirsOnMsg: 'Available directions line shown.',
   savedMsg: (t) => `Saved (${t})`,
   saveFailed: 'Failed to save.',
   restoredMsg: (t) => `Restored chat/map from manual save (${t}).`,
@@ -378,17 +403,28 @@ const UI = IS_JA ? {
   errNoKey: 'Gemini API key is not set.',
   errNoJszm: 'jszm.js is not loaded. Place jszm.js in the same folder.',
   helpText: [
-    '[Commands]',
+    '[UI Commands]',
     '- help / ? : Show this guide',
     '- map / hide map : Show or hide the auto-map',
     '- raw off / raw on : Toggle [Original] text section',
+    '- inventory on / off : Toggle Inventory line (default: off)',
+    '- items on / off : Toggle Visible items line (default: off)',
+    '- directions on / off : Toggle Available directions line (default: on)',
     '- art / image : Generate an illustration for the current scene',
     '- art off / art on : Toggle automatic illustrations when moving',
     '- save / load : Manual save & restore',
     '- reset : Clear progress and return to setup',
     '',
-    '[How to Play]',
-    `- Runs a real Z-machine ROM and converts your ${TARGET_LANG_NAME} input into Zork commands.`
+    '[Basic Zork Commands]',
+    '- n / s / e / w / ne / nw / se / sw / u / d : Move',
+    '- look (l) : Look around',
+    '- inventory (i) : Check inventory',
+    '- open / close [obj] : Open or close something',
+    '- read [obj] : Read text (e.g. read leaflet)',
+    '- examine [obj] (x [obj]) : Inspect closely',
+    '- take [obj] / drop [obj] : Pick up or drop an item',
+    '- turn on / turn off [obj] : Switch lamp, etc.',
+    '- wait (z) : Wait one turn'
   ].join('\n')
 };
 
@@ -401,6 +437,9 @@ let romLoaded = false;
 let romName = '';
 let autoIllust = true;
 let showOriginal = true;
+let showInventory = false;   // 初期値オフ
+let showVisibleItems = false; // 初期値オフ
+let showDirections = true;    // 初期値オン
 let lastEnglishScene = '';
 let historyLog = [];
 let chatMessages = [];
@@ -431,13 +470,29 @@ function cleanVmPromptText(rawText) {
     .trim();
 }
 
-// showOriginal が false のとき、【原文】 / [Original] セクションを除去する
-function applyOriginalVisibility(text) {
-  if (showOriginal || !text) return text;
-  return text
-    .replace(/(?:^|\n)(?:【原文】|\[Original\])[^\n]*\n[\s\S]*?(?=\n(?:【[^】]+】|\[[^\]]+\])|$)/gi, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+// 各表示フラグ（原文・持ち物・目につく物・移動できそうな方角）を適用する
+function applyDisplayFilters(text) {
+  if (!text) return '';
+  let out = text;
+
+  if (!showOriginal) {
+    out = out.replace(/(?:^|\n)(?:【原文】|\[Original\])[^\n]*\n[\s\S]*?(?=\n(?:【[^】]+】|\[[^\]]+\])|$)/gi, '');
+  }
+
+  const lines = out.split('\n').filter(line => {
+    if (!showInventory && /^[・\-\*]\s*(?:持ち物|Inventory)[:：]/i.test(line)) {
+      return false;
+    }
+    if (!showVisibleItems && /^[・\-\*]\s*(?:目につく物|Visible items)[:：]/i.test(line)) {
+      return false;
+    }
+    if (!showDirections && /^[・\-\*]\s*(?:移動できそうな方角|Available directions)[:：]/i.test(line)) {
+      return false;
+    }
+    return true;
+  });
+
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function createSnapshot() {
@@ -446,6 +501,9 @@ function createSnapshot() {
     romName,
     autoIllust,
     showOriginal,
+    showInventory,
+    showVisibleItems,
+    showDirections,
     lastEnglishScene,
     historyLog,
     chatMessages,
@@ -480,6 +538,9 @@ function restoreFromStorage(storageKey) {
     romLoaded = false;
     autoIllust = data.autoIllust !== undefined ? data.autoIllust : true;
     showOriginal = data.showOriginal !== undefined ? data.showOriginal : true;
+    showInventory = data.showInventory !== undefined ? data.showInventory : false;
+    showVisibleItems = data.showVisibleItems !== undefined ? data.showVisibleItems : false;
+    showDirections = data.showDirections !== undefined ? data.showDirections : true;
     lastEnglishScene = data.lastEnglishScene || '';
     historyLog = Array.isArray(data.historyLog) ? data.historyLog : [];
     chatMessages = data.chatMessages;
@@ -657,7 +718,7 @@ function escapeHtml(str) {
 }
 
 function formatAiMessage(rawText) {
-  const visibleText = applyOriginalVisibility(rawText.trim());
+  const visibleText = applyDisplayFilters(rawText.trim());
   const escaped = escapeHtml(visibleText);
   return escaped
     .replace(/^(▶\s*(?:英語コマンド|Command)[:：].*)$/gm, '<span class="cmd-line">$1</span>')
@@ -681,8 +742,11 @@ function renderMessageBubble(role, text) {
 
   const div = document.createElement('div');
   div.className = `msg ${role}`;
-  if (role === 'ai' || role === 'help') {
+  if (role === 'ai') {
     div.innerHTML = formatAiMessage(text);
+  } else if (role === 'help') {
+    div.innerHTML = escapeHtml(text.trim())
+      .replace(/^((?:【[^】]+】|\[[^\]]+\]))$/gm, '<span class="sec-title">$1</span>');
   } else {
     div.textContent = text;
   }
@@ -897,6 +961,7 @@ ${cleaned}
 
 【状況メモ】
 ・現在地：West of House
+・持ち物：なし
 ・目につく物：
 ・移動できそうな方角：`,
         cleaned,
@@ -912,6 +977,7 @@ ${cleaned}
         '',
         '[Status]',
         '- Location: West of House',
+        '- Inventory: none',
         '- Visible items:',
         '- Available directions:'
       ].join('\n');
@@ -929,6 +995,7 @@ ${cleaned}
 
 [Status]
 - Location: West of House
+- Inventory: (in ${TARGET_LANG_NAME})
 - Visible items: (in ${TARGET_LANG_NAME})
 - Available directions: (in ${TARGET_LANG_NAME})`,
       cleaned,
@@ -1032,240 +1099,4 @@ async function startGameWithRom(file, hintEl) {
   try {
     if (typeof JSZM === 'undefined') {
       appendMessage('system', UI.errNoJszm, false);
-      return;
-    }
-
-    if (hintEl) hintEl.textContent = UI.hintLoadingRom;
-    const buf = await file.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    const zVer = bytes[0];
-
-    romName = file.name;
-    romLoaded = true;
-    vmEnded = false;
-    vmWaitingForInput = false;
-    vmOutputBuffer = '';
-    historyLog = [];
-    chatMessages = [];
-    mapState = { nodes: {}, edges: [], currentKey: null };
-    renderMap(true);
-
-    renderSetupCardIfNeeded();
-    appendMessage('system', `「${file.name}」（Z-machine v${zVer} / ${bytes.length} bytes）`);
-
-    vm = new JSZM(bytes);
-    vm.print = function* (text) {
-      vmOutputBuffer += text;
-    };
-    vm.highlight = function* () {};
-    vm.read = function* () {
-      return yield { __jszm_need_input: true };
-    };
-    vm.save = function* () {
-      return false;
-    };
-    vm.restore = function* () {
-      return null;
-    };
-
-    vmGenerator = vm.run();
-    const bootRes = advanceVmUntilPrompt();
-    const rawIntro = cleanVmPromptText(bootRes.output) || 'West of House\nYou are standing in an open field west of a white house, with a boarded front door.\nThere is a small mailbox here.';
-
-    const loadingMsg = appendMessage('system', UI.preparingScene, false);
-    const formattedIntro = await formatVmOutputWithGemini(rawIntro, '', true);
-    loadingMsg.remove();
-
-    historyLog.push(`Start:\n${formattedIntro}`);
-
-    const startLoc = extractLocationName(formattedIntro) || 'West of House';
-    lastEnglishScene = extractOriginalScene(formattedIntro) || rawIntro;
-    updateAutoMap(startLoc, '');
-
-    if (autoIllust) {
-      await generateSceneIllustration(lastEnglishScene);
-    }
-
-    appendMessage('ai', formattedIntro);
-    saveToStorage(AUTOSAVE_KEY);
-
-    if (!bootRes.done) {
-      userInput.disabled = false;
-      userInput.focus();
-    }
-  } catch (err) {
-    romLoaded = false;
-    appendMessage('system', UI.commError(err.message), false);
-    renderSetupCardIfNeeded();
-  }
-}
-
-inputForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const text = userInput.value.trim();
-  if (!text) return;
-
-  userInput.value = '';
-  const lower = text.toLowerCase();
-
-  if (/^(ヘルプ|help|\?|？|도움말|帮助|幫助|ayuda|aide)$/.test(lower)) {
-    appendMessage('user', text, false);
-    appendMessage('help', UI.helpText, false);
-    return;
-  }
-
-  if (/^(地図を見る|マップを見る|地図|マップ|地図をオン|マップをオン|map|map on|show map|view map)$/.test(lower)) {
-    appendMessage('user', text, false);
-    mapPanel.classList.remove('hidden');
-    requestAnimationFrame(centerOnCurrentNode);
-    appendMessage('system', UI.mapShownMsg, false);
-    return;
-  }
-
-  if (/^(地図を隠す|マップを隠す|地図を閉じる|マップを閉じる|地図をオフ|マップをオフ|hide map|close map|map off)$/.test(lower)) {
-    appendMessage('user', text, false);
-    mapPanel.classList.add('hidden');
-    appendMessage('system', UI.mapHiddenMsg, false);
-    return;
-  }
-
-  if (/^(原文をオフ|原文オフ|英語をオフ|raw off|original off)$/.test(lower)) {
-    appendMessage('user', text, false);
-    showOriginal = false;
-    refreshAllAiMessages();
-    saveToStorage(AUTOSAVE_KEY);
-    appendMessage('system', UI.rawOffMsg, false);
-    return;
-  }
-
-  if (/^(原文をオン|原文オン|英語をオン|raw on|original on)$/.test(lower)) {
-    appendMessage('user', text, false);
-    showOriginal = true;
-    refreshAllAiMessages();
-    saveToStorage(AUTOSAVE_KEY);
-    appendMessage('system', UI.rawOnMsg, false);
-    return;
-  }
-
-  if (/^(絵を見る|イラスト|挿絵|絵|art|image|illust|illustration|show art|draw)$/.test(lower)) {
-    appendMessage('user', text, false);
-    userInput.disabled = true;
-    try {
-      await generateSceneIllustration(lastEnglishScene || 'Zork dark dungeon stone archway');
-    } finally {
-      if (romLoaded && !vmEnded) {
-        userInput.disabled = false;
-        userInput.focus();
-      }
-    }
-    return;
-  }
-
-  if (/^(絵をオフ|挿絵オフ|イラストオフ|画像オフ|画像をオフ|art off|image off|illust off)$/.test(lower)) {
-    appendMessage('user', text, false);
-    autoIllust = false;
-    saveToStorage(AUTOSAVE_KEY);
-    appendMessage('system', UI.illustOffMsg, false);
-    return;
-  }
-
-  if (/^(絵をオン|挿絵オン|イラストオン|画像オン|画像をオン|art on|image on|illust on)$/.test(lower)) {
-    appendMessage('user', text, false);
-    autoIllust = true;
-    saveToStorage(AUTOSAVE_KEY);
-    appendMessage('system', UI.illustOnMsg, false);
-    return;
-  }
-
-  if (/^(セーブ|save|保存)$/.test(lower)) {
-    appendMessage('user', text, false);
-    const savedTime = saveToStorage(MANUALSAVE_KEY);
-    saveToStorage(AUTOSAVE_KEY);
-    appendMessage(
-      'system',
-      savedTime ? UI.savedMsg(savedTime) : UI.saveFailed,
-      false
-    );
-    return;
-  }
-
-  if (/^(ロード|restore|load|復元)$/.test(lower)) {
-    const restoredTime = restoreFromStorage(MANUALSAVE_KEY);
-    if (restoredTime) {
-      saveToStorage(AUTOSAVE_KEY);
-      appendMessage('system', UI.restoredMsg(restoredTime), false);
-      renderSetupCardIfNeeded();
-    } else {
-      appendMessage('system', UI.noSaveMsg, false);
-    }
-    return;
-  }
-
-  if (/^(最初から|リセット|reset|restart)$/.test(lower)) {
-    localStorage.removeItem(AUTOSAVE_KEY);
-    romLoaded = false;
-    vm = null;
-    vmGenerator = null;
-    vmEnded = false;
-    vmWaitingForInput = false;
-    historyLog = [];
-    chatMessages = [];
-    mapState = { nodes: {}, edges: [], currentKey: null };
-    mapPanel.classList.add('hidden');
-    chatBox.innerHTML = '';
-    setupCardEl = null;
-    renderMap(true);
-    userInput.disabled = true;
-    renderSetupCardIfNeeded();
-    return;
-  }
-
-  if (!romLoaded || !vmWaitingForInput || vmEnded) return;
-
-  userInput.disabled = true;
-  appendMessage('user', text);
-  const loadingMsg = appendMessage('system', UI.creatingReply, false);
-
-  try {
-    const enCommand = await translatePlayerInputToCommand(text);
-
-    vmWaitingForInput = false;
-    const turnRes = advanceVmUntilPrompt(enCommand);
-    const rawVmOutput = cleanVmPromptText(turnRes.output) || '(No output)';
-
-    const formattedReply = await formatVmOutputWithGemini(rawVmOutput, enCommand, false);
-    loadingMsg.remove();
-
-    historyLog.push(`Player: ${text} (${enCommand})\n${formattedReply}`);
-
-    const locName = extractLocationName(formattedReply);
-    const origScene = extractOriginalScene(formattedReply);
-    if (origScene) lastEnglishScene = origScene;
-
-    const movedToNewPlace = locName ? updateAutoMap(locName, enCommand) : false;
-
-    if (autoIllust && movedToNewPlace) {
-      await generateSceneIllustration(lastEnglishScene || locName);
-    }
-
-    appendMessage('ai', formattedReply);
-    saveToStorage(AUTOSAVE_KEY);
-  } catch (err) {
-    loadingMsg.remove();
-    appendMessage('system', UI.commError(err.message), false);
-  } finally {
-    if (romLoaded && !vmEnded) {
-      userInput.disabled = false;
-      userInput.focus();
-    }
-  }
-});
-
-const autoRestoredAt = restoreFromStorage(AUTOSAVE_KEY);
-if (autoRestoredAt) {
-  appendMessage('system', UI.autoRestoredMsg(autoRestoredAt), false);
-}
-renderSetupCardIfNeeded();
-</script>
-</body>
-</html>
+      return
