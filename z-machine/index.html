@@ -422,7 +422,7 @@ function buildUI() {
         `・言語 [言語名/自動]：翻訳言語を変更（現在: ${customLangOverride ? `${targetLangName} (${activeLang})` : `自動 (${BROWSER_LANG})`}）`,
         ' 例：「言語 日本語」「言語 英語」「言語 韓国語」「言語 自動」「lang en」「lang auto」',
         '・地図を見る / 地図を隠す：探索マップの表示・非表示',
-        '・原文をオフ / 原文をオン：【原文】の表示切替',
+        '・原文をオフ / 原文をオン：【原文】の表示切替（※英語モード時は常時表示）',
         '・持ち物をオン / 持ち物をオフ：状況メモ「持ち物」の表示切替（初期オフ）',
         '・目につく物をオン / 目につく物をオフ：状況メモ「目につく物」の表示切替（初期オフ）',
         '・方角をオン / 方角をオフ：状況メモ「移動できそうな方角」の表示切替（初期オン）',
@@ -470,7 +470,7 @@ function buildUI() {
     illustSkip: (msg) => `Illustration skipped: ${msg}`,
     illustOffMsg: 'Auto-illustration turned OFF (type "art" to generate manually).',
     illustOnMsg: 'Auto-illustration turned ON.',
-    rawOffMsg: '[Original] display turned OFF (type "raw on" to show again).',
+    rawOffMsg: '[Original] display turned OFF (always shown in English mode).',
     rawOnMsg: '[Original] display turned ON.',
     invOffMsg: 'Inventory line hidden (type "inventory on" to show).',
     invOnMsg: 'Inventory line shown.',
@@ -494,7 +494,7 @@ function buildUI() {
       `- lang [language/auto] : Change target language (current: ${customLangOverride ? `${targetLangName} (${activeLang})` : `auto (${BROWSER_LANG})`})`,
       '  Examples: "lang ja", "lang en", "lang auto", "言語 日本語", "言語 自動"',
       '- map / hide map : Show or hide the auto-map',
-      '- raw off / raw on : Toggle [Original] text section',
+      '- raw off / raw on : Toggle [Original] text section (forced ON in English mode)',
       '- inventory on / off : Toggle Inventory line (default: off)',
       '- items on / off : Toggle Visible items line (default: off)',
       '- directions on / off : Toggle Available directions line (default: on)',
@@ -550,6 +550,7 @@ let mapState = {
 function applyLanguageState() {
   UI = buildUI();
   userInput.placeholder = UI.placeholder;
+  refreshAllAiMessages();
   renderMap(false);
 }
 
@@ -566,11 +567,13 @@ function cleanVmPromptText(rawText) {
 }
 
 // 各表示フラグ（原文・持ち物・目につく物・移動できそうな方角）を適用する
+// 英語モード時は [Original] を強制表示する
 function applyDisplayFilters(text) {
   if (!text) return '';
   let out = text;
 
-  if (!showOriginal) {
+  const forceOriginal = isEnglishActive();
+  if (!forceOriginal && !showOriginal) {
     out = out.replace(/(?:^|\n)(?:【原文】|\[Original\])[^\n]*\n[\s\S]*?(?=\n(?:【[^】]+】|\[[^\]]+\])|$)/gi, '');
   }
 
