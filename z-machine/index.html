@@ -427,7 +427,7 @@ function buildUI() {
         '・目につく物をオン / 目につく物をオフ：状況メモ「目につく物」の表示切替（初期オフ）',
         '・方角をオン / 方角をオフ：状況メモ「移動できそうな方角」の表示切替（初期オン）',
         '・絵を見る：現在の場面の挿絵を生成',
-        '・絵をオフ / 絵をオン：移動時の自動挿絵の切替',
+        '・絵をオフ / 絵をオン：移動時の自動挿絵の切替（初期オフ）',
         '・セーブ / ロード：手動保存・復元',
         '・最初から：進行データを消去して初期設定へ戻る',
         '',
@@ -499,7 +499,7 @@ function buildUI() {
       '- items on / off : Toggle Visible items line (default: off)',
       '- directions on / off : Toggle Available directions line (default: on)',
       '- art / image : Generate an illustration for the current scene',
-      '- art off / art on : Toggle automatic illustrations when moving',
+      '- art off / art on : Toggle automatic illustrations when moving (default: off)',
       '- save / load : Manual save & restore',
       '- reset : Clear progress and return to setup',
       '',
@@ -524,7 +524,7 @@ userInput.placeholder = UI.placeholder;
 let apiKey = (localStorage.getItem('gemini_zork_api_key') || '').trim();
 let romLoaded = false;
 let romName = '';
-let autoIllust = true;
+let autoIllust = false;       // 初期値オフ（ART OFF）
 let showOriginal = true;
 let showInventory = false;    // 初期値オフ
 let showVisibleItems = false; // 初期値オフ
@@ -636,7 +636,7 @@ function restoreFromStorage(storageKey) {
     romName = data.romName || 'ZORK1.DAT';
     romLoaded = false;
     customLangOverride = data.customLangOverride || null;
-    autoIllust = data.autoIllust !== undefined ? data.autoIllust : true;
+    autoIllust = data.autoIllust !== undefined ? data.autoIllust : false;
     showOriginal = data.showOriginal !== undefined ? data.showOriginal : true;
     showInventory = data.showInventory !== undefined ? data.showInventory : false;
     showVisibleItems = data.showVisibleItems !== undefined ? data.showVisibleItems : false;
@@ -820,7 +820,8 @@ function escapeHtml(str) {
 }
 
 function formatAiMessage(rawText) {
-  const visibleText = applyDisplayFilters(rawText.trim());
+  const visibleText = applyDisplayFilters(rawText.trim())
+    .replace(/\n{2,}((?:【[^】]+】|\[[^\]]+\]))/g, '\n$1');
   const escaped = escapeHtml(visibleText);
   return escaped
     .replace(/^(▶\s*(?:英語コマンド|Command)[:：].*)\n+/gm, '<span class="cmd-line">$1</span>')
@@ -1064,7 +1065,6 @@ ${cleaned}
 
 【日本語訳】
 （自然な日本語訳）
-
 【状況メモ】
 ・現在地：West of House
 ・持ち物：なし
@@ -1105,7 +1105,6 @@ ${cleaned}
 
 [${targetLangName} Translation]
 (Natural translation in ${targetLangName})
-
 [Status]
 - Location: West of House
 - Inventory: (in ${targetLangName})
@@ -1130,7 +1129,6 @@ ${cleaned}
 
 【日本語訳】
 （自然な日本語訳）
-
 【状況メモ】
 ・現在地：（英語の場所名）
 ・持ち物：
@@ -1175,7 +1173,6 @@ ${cleaned}
 
 [${targetLangName} Translation]
 (Natural translation in ${targetLangName})
-
 [Status]
 - Location: (Official English Zork room name, e.g. West of House, North of House)
 - Inventory: (in ${targetLangName})
