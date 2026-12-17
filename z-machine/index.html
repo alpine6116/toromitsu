@@ -157,15 +157,16 @@ romInput.addEventListener('change', async (e) => {
       // モノクロ表示のため特別な装飾なし
     };
 
-    vm.read = function () {
-      return waitForUserCommand();
+    // read も yield* で呼ばれるためジェネレータ関数にし、Promise を yield する
+    vm.read = function* () {
+      return yield waitForUserCommand();
     };
 
-    vm.save = function () {
+    vm.save = function* () {
       appendText('\n[Save is not implemented in this minimal test]\n');
       return false;
     };
-    vm.restore = function () {
+    vm.restore = function* () {
       appendText('\n[Restore is not implemented in this minimal test]\n');
       return null;
     };
