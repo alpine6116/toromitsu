@@ -430,7 +430,7 @@ function buildUI() {
         '・方角をオン / 方角をオフ：状況メモ「移動できそうな方角」の表示切替（初期オン）',
         '・絵を見る：現在の場面の挿絵を表示（キャッシュ優先・無料枠利用）',
         '・絵を再生成：現在の部屋のキャッシュを破棄して再取得',
-        '・絵をオフ / 絵をオン：移動時の自動挿絵の切替（初期オフ）',
+        '・絵をオフ / 絵をオン：移動時の自動挿絵の切替（初期オン）',
         '・セーブ / ロード：手動保存・復元',
         '・最初から：進行データを消去して初期設定へ戻る',
         '',
@@ -504,7 +504,7 @@ function buildUI() {
       '- directions on / off : Toggle Available directions line (default: on)',
       '- art / image : Show illustration for current scene (cache first, free endpoint)',
       '- regen art : Re-fetch illustration for current room and update cache',
-      '- art off / art on : Toggle automatic illustrations when moving (default: off)',
+      '- art off / art on : Toggle automatic illustrations when moving (default: on)',
       '- save / load : Manual save & restore',
       '- reset : Clear progress and return to setup',
       '',
@@ -529,7 +529,7 @@ userInput.placeholder = UI.placeholder;
 let apiKey = (localStorage.getItem('gemini_zork_api_key') || '').trim();
 let romLoaded = false;
 let romName = '';
-let autoIllust = false;       // 初期値オフ（ART OFF）
+let autoIllust = true;        // 初期値オン（ART ON）
 let showOriginal = true;
 let showInventory = false;    // 初期値オフ
 let showVisibleItems = false; // 初期値オフ
@@ -718,7 +718,7 @@ function restoreFromStorage(storageKey) {
     romName = data.romName || 'ZORK1.DAT';
     romLoaded = false;
     customLangOverride = data.customLangOverride || null;
-    autoIllust = data.autoIllust !== undefined ? data.autoIllust : false;
+    autoIllust = data.autoIllust !== undefined ? data.autoIllust : true;
     showOriginal = data.showOriginal !== undefined ? data.showOriginal : true;
     showInventory = data.showInventory !== undefined ? data.showInventory : false;
     showVisibleItems = data.showVisibleItems !== undefined ? data.showVisibleItems : false;
