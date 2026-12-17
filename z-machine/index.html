@@ -305,12 +305,8 @@ function getTargetLanguageName() {
   }
 }
 
-function parseLanguageCommand(rawInput) {
-  const trimmed = rawInput.trim();
-  const m = trimmed.match(/^(?:言語|lang|language)(?:\s+|[:：]\s*)(.+)$/i);
-  if (!m) return null;
-
-  const arg = m[1].trim();
+function resolveLangCode(rawArg) {
+  const arg = (rawArg || '').trim();
   if (/^(auto|自動|デフォルト|default)$/i.test(arg)) {
     return { mode: 'auto', code: null, label: `自動 (${BROWSER_LANG})` };
   }
@@ -351,6 +347,20 @@ function parseLanguageCommand(rawInput) {
   }
 
   return { mode: 'custom', code: arg, label: arg };
+}
+
+function parseLanguageCommand(rawInput) {
+  const trimmed = rawInput.trim();
+  const m = trimmed.match(/^(?:言語|lang|language)(?:\s+|[:：]\s*)(.+)$/i);
+  if (m) {
+    return resolveLangCode(m[1]);
+  }
+  if (/^(?:日本語に戻す|日本語にする|英語に戻す|英語にする|自動言語に戻す)$/i.test(trimmed)) {
+    if (/日本語/.test(trimmed)) return resolveLangCode('日本語');
+    if (/英語/.test(trimmed)) return resolveLangCode('英語');
+    return resolveLangCode('自動');
+  }
+  return null;
 }
 
 function buildUI() {
@@ -1040,7 +1050,7 @@ async function formatVmOutputWithGemini(rawVmText, usedCommand, isOpening) {
       return callGemini(
         `あなたはクラシックテキストアドベンチャー『Zork I』の案内役です。
 Z-machine 実機が出力したオープニングテキストをもとに、分かりやすい日本語案内を作成してください。
-前置き挨拶は省き、必ず以下の3つの見出し形式で簡潔に出力してください。
+前置き挨拶は省き、必ず以下の見出し形式で簡潔に出力してください。
 ※「・現在地：」には英語の正式な場所名を記載してください（例：West of House）。
 
 【原文】
@@ -1061,21 +1071,28 @@ ${cleaned}
     }
 
     if (isEn) {
-      return [
-        '[Original]',
+      return callGemini(
+        `You are a concise status assistant for Zork I.
+Keep the [Original] section verbatim, and fill in the [Status] lines accurately from the opening text.
+Keep "- Location:" in official English Zork room name (e.g., West of House).
+
+[Original]
+${cleaned}
+
+[Status]
+- Location: West of House
+- Inventory: none
+- Visible items:
+- Available directions:`,
         cleaned,
-        '',
-        '[Status]',
-        '- Location: West of House',
-        '- Inventory: none',
-        '- Visible items:',
-        '- Available directions:'
-      ].join('\n');
+        1024,
+        0.25
+      );
     }
 
     return callGemini(
       `You are a game translator for Zork I. Target language: ${targetLangName} (${activeLang}).
-Format the opening output strictly with these exact headers (keep "- Location:" in English):
+Keep [Original] verbatim, translate into ${targetLangName}, and fill in [Status] (keep "- Location:" in English):
 
 [Original]
 ${cleaned}
@@ -1120,23 +1137,30 @@ ${cleaned}
   }
 
   if (isEn) {
-    return [
-      `▶ Command: ${usedCommand}`,
-      '',
-      '[Original]',
-      cleaned,
-      '',
-      '[Status]',
-      '- Location: (Official English Zork room name)',
-      '- Inventory:',
-      '- Visible items:',
-      '- Available directions:'
-    ].join('\n');
+    return callGemini(
+      `You are a concise status assistant for Zork I.
+Keep the [Original] section verbatim, and fill in the [Status] lines from the command and VM output.
+Keep "- Location:" in official English Zork room name (e.g., West of House, North of House, Behind House, Kitchen).
+
+▶ Command: ${usedCommand}
+
+[Original]
+${cleaned}
+
+[Status]
+- Location:
+- Inventory:
+- Visible items:
+- Available directions:`,
+      `Command: ${usedCommand}\nVM Output:\n${cleaned}`,
+      1024,
+      0.25
+    );
   }
 
   return callGemini(
     `You are a game translator for Zork I. Target language: ${targetLangName} (${activeLang}).
-Format the turn output strictly with these exact headers (keep "- Location:" in English):
+Keep [Original] verbatim, translate into ${targetLangName}, and fill in [Status] (keep "- Location:" in English):
 
 ▶ Command: ${usedCommand}
 
