@@ -276,8 +276,8 @@ const inputForm = document.getElementById('input-bar');
 const userInput = document.getElementById('user-input');
 
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
-const ART_DB_NAME = 'zork_art_cache_db';
-const ART_STORE_NAME = 'room_art';
+const ZHIPU_IMAGE_ENDPOINT = 'https://api.z.ai/api/paas/v4/images/generations';
+const ZHIPU_IMAGE_MODEL = 'cogview-3-flash';
 const AUTOSAVE_KEY = 'zork_vm_autosave_slot_i18n';
 const MANUALSAVE_KEY = 'zork_vm_manualsave_slot_i18n';
 const GRID_X = 150;
@@ -387,19 +387,21 @@ function buildUI() {
       floorDown: (z) => `地下 (${z})`,
       setupTitle: 'Z-translator 設定 / ROM読み込み',
       apiKeyLabel: 'Gemini API キー',
+      zhipuKeyLabel: 'Zhipu API キー（挿絵用・任意 / CogView-3-Flash）',
       romFileLabel: 'ROMファイル（ZORK1.DAT など）',
-      hintNeedKey: 'APIキーを入力し、ROMファイルを選択すると開始します。',
+      hintNeedKey: 'Gemini APIキーを入力し、ROMファイルを選択すると開始します。',
       hintNeedRom: 'ROMファイルを選択するとゲームが開始します。',
       hintKeySaved: 'APIキーを保存しました。ROMファイルを選択してください。',
+      hintZhipuSaved: 'Zhipu APIキーを保存しました（挿絵生成に CogView-3-Flash を使用します）。',
+      hintZhipuCleared: 'Zhipu APIキーを消去しました（挿絵生成は行いません）。',
       hintNeedKeyFirst: '先に Gemini API キーを入力してください。',
       hintLoadingRom: 'ROMを起動中...',
       preparingScene: '開始場面を翻訳・整理中...',
-      generatingIllust: '無料画像エンドポイントから挿絵を取得中...',
-      illustCached: (room) => `キャッシュから挿絵を表示（${room}）`,
+      generatingIllustZhipu: '智譜 AI (CogView-3-Flash) で挿絵を描画中...',
       illustNoData: '挿絵データを取得できませんでした。',
       illustSkip: (msg) => `挿絵生成スキップ: ${msg}`,
       illustOffMsg: '画像の自動生成をオフにしました（「絵を見る」で手動表示できます）。',
-      illustOnMsg: '画像の自動生成をオンにしました（訪問済み部屋はキャッシュ利用）。',
+      illustOnMsg: '画像の自動生成をオンにしました（毎回新規取得）。',
       rawOffMsg: '【原文】の表示をオフにしました（「原文をオン」で再表示）。',
       rawOnMsg: '【原文】の表示をオンにしました。',
       invOffMsg: '「持ち物」の表示をオフにしました（「持ち物をオン」で再表示）。',
@@ -423,13 +425,13 @@ function buildUI() {
         '・ヘルプ（help / ? / ？）：この案内を表示',
         `・言語 [言語名/自動]：翻訳言語を変更（現在: ${customLangOverride ? `${targetLangName} (${activeLang})` : `自動 (${BROWSER_LANG})`}）`,
         ' 例：「言語 日本語」「言語 英語」「言語 韓国語」「言語 自動」「lang en」「lang auto」',
+        '・zhipu [APIキー]：智譜 AI（CogView-3-Flash）のAPIキーを設定（クリアは zhipu clear）',
         '・地図を見る / 地図を隠す：探索マップの表示・非表示',
         '・原文をオフ / 原文をオン：【原文】の表示切替（※英語モード時は常時表示）',
         '・持ち物をオン / 持ち物をオフ：状況メモ「持ち物」の表示切替（初期オフ）',
         '・目につく物をオン / 目につく物をオフ：状況メモ「目につく物」の表示切替（初期オフ）',
         '・方角をオン / 方角をオフ：状況メモ「移動できそうな方角」の表示切替（初期オン）',
-        '・絵を見る：現在の場面の挿絵を表示（キャッシュ優先・無料枠利用）',
-        '・絵を再生成：現在の部屋のキャッシュを破棄して再取得',
+        '・絵を見る / 絵を再生成：現在の場面の挿絵を新規取得して表示',
         '・絵をオフ / 絵をオン：移動時の自動挿絵の切替（初期オン）',
         '・セーブ / ロード：手動保存・復元',
         '・最初から：進行データを消去して初期設定へ戻る',
@@ -461,19 +463,21 @@ function buildUI() {
     floorDown: (z) => `Underground (${z})`,
     setupTitle: 'Z-translator Setup / Load ROM',
     apiKeyLabel: 'Gemini API Key',
+    zhipuKeyLabel: 'Zhipu API Key (Optional / CogView-3-Flash)',
     romFileLabel: 'ROM File (e.g. ZORK1.DAT)',
-    hintNeedKey: 'Enter your API key and select a ROM file to start.',
+    hintNeedKey: 'Enter your Gemini API key and select a ROM file to start.',
     hintNeedRom: 'Select a ROM file to start the game.',
     hintKeySaved: 'API key saved. Please select a ROM file.',
+    hintZhipuSaved: 'Zhipu API key saved (using CogView-3-Flash for illustrations).',
+    hintZhipuCleared: 'Zhipu API key cleared (illustrations disabled).',
     hintNeedKeyFirst: 'Please enter your Gemini API key first.',
     hintLoadingRom: 'Booting Z-machine ROM...',
     preparingScene: 'Translating opening scene...',
-    generatingIllust: 'Fetching illustration from free endpoint...',
-    illustCached: (room) => `Loaded cached illustration (${room})`,
+    generatingIllustZhipu: 'Drawing illustration via Zhipu CogView-3-Flash...',
     illustNoData: 'Could not retrieve illustration data.',
     illustSkip: (msg) => `Illustration skipped: ${msg}`,
     illustOffMsg: 'Auto-illustration turned OFF (type "art" to show manually).',
-    illustOnMsg: 'Auto-illustration turned ON (cached per room).',
+    illustOnMsg: 'Auto-illustration turned ON (always fresh).',
     rawOffMsg: '[Original] display turned OFF (always shown in English mode).',
     rawOnMsg: '[Original] display turned ON.',
     invOffMsg: 'Inventory line hidden (type "inventory on" to show).',
@@ -497,13 +501,13 @@ function buildUI() {
       '- help / ? : Show this guide',
       `- lang [language/auto] : Change target language (current: ${customLangOverride ? `${targetLangName} (${activeLang})` : `auto (${BROWSER_LANG})`})`,
       '  Examples: "lang ja", "lang en", "lang auto", "言語 日本語", "言語 自動"',
+      '- zhipu [API_KEY] : Set Zhipu AI (CogView-3-Flash) API key (use "zhipu clear" to remove)',
       '- map / hide map : Show or hide the auto-map',
       '- raw off / raw on : Toggle [Original] text section (forced ON in English mode)',
       '- inventory on / off : Toggle Inventory line (default: off)',
       '- items on / off : Toggle Visible items line (default: off)',
       '- directions on / off : Toggle Available directions line (default: on)',
-      '- art / image : Show illustration for current scene (cache first, free endpoint)',
-      '- regen art : Re-fetch illustration for current room and update cache',
+      '- art / image / regen art : Fetch a fresh illustration for current scene',
       '- art off / art on : Toggle automatic illustrations when moving (default: on)',
       '- save / load : Manual save & restore',
       '- reset : Clear progress and return to setup',
@@ -527,6 +531,7 @@ let UI = buildUI();
 userInput.placeholder = UI.placeholder;
 
 let apiKey = (localStorage.getItem('gemini_zork_api_key') || '').trim();
+let zhipuApiKey = (localStorage.getItem('zhipu_zork_api_key') || '').trim();
 let romLoaded = false;
 let romName = '';
 let autoIllust = true;        // 初期値オン（ART ON）
@@ -552,72 +557,6 @@ let mapState = {
   edges: [],
   currentKey: null
 };
-
-// IndexedDB ヘルパー（部屋ごとの挿絵キャッシュ）
-function openArtDb() {
-  return new Promise((resolve, reject) => {
-    if (!('indexedDB' in window)) {
-      reject(new Error('IndexedDB not supported'));
-      return;
-    }
-    const req = indexedDB.open(ART_DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(ART_STORE_NAME)) {
-        db.createObjectStore(ART_STORE_NAME, { keyPath: 'room' });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error || new Error('IndexedDB open error'));
-  });
-}
-
-async function getCachedRoomArt(roomKey) {
-  if (!roomKey) return null;
-  try {
-    const db = await openArtDb();
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(ART_STORE_NAME, 'readonly');
-      const store = tx.objectStore(ART_STORE_NAME);
-      const req = store.get(roomKey);
-      req.onsuccess = () => resolve(req.result ? req.result.dataUrl : null);
-      req.onerror = () => reject(req.error);
-    });
-  } catch {
-    return null;
-  }
-}
-
-async function setCachedRoomArt(roomKey, dataUrl) {
-  if (!roomKey || !dataUrl) return;
-  try {
-    const db = await openArtDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(ART_STORE_NAME, 'readwrite');
-      const store = tx.objectStore(ART_STORE_NAME);
-      const req = store.put({ room: roomKey, dataUrl, updatedAt: Date.now() });
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
-  } catch {
-    // キャッシュ保存失敗は無視
-  }
-}
-
-async function clearAllRoomArtCache() {
-  try {
-    const db = await openArtDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(ART_STORE_NAME, 'readwrite');
-      const store = tx.objectStore(ART_STORE_NAME);
-      const req = store.clear();
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
-  } catch {
-    // 無視
-  }
-}
 
 function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -984,6 +923,10 @@ function renderSetupCardIfNeeded() {
       <input type="password" id="card-api-key" placeholder="AQ... / AIza..." value="${escapeHtml(apiKey)}">
     </div>
     <div class="field">
+      <label for="card-zhipu-key">${escapeHtml(UI.zhipuKeyLabel)}</label>
+      <input type="password" id="card-zhipu-key" placeholder="Zhipu / Z.ai API Key" value="${escapeHtml(zhipuApiKey)}">
+    </div>
+    <div class="field">
       <label for="card-rom-file">${escapeHtml(UI.romFileLabel)}</label>
       <input type="file" id="card-rom-file" accept=".dat,.z1,.z2,.z3,.z4,.z5,.z6,.z8">
     </div>
@@ -996,6 +939,7 @@ function renderSetupCardIfNeeded() {
   setupCardEl = card;
 
   const keyInput = card.querySelector('#card-api-key');
+  const zhipuInput = card.querySelector('#card-zhipu-key');
   const fileInput = card.querySelector('#card-rom-file');
   const hintEl = card.querySelector('#setup-status-hint');
 
@@ -1007,12 +951,19 @@ function renderSetupCardIfNeeded() {
     }
   });
 
+  zhipuInput.addEventListener('input', () => {
+    zhipuApiKey = zhipuInput.value.trim();
+    localStorage.setItem('zhipu_zork_api_key', zhipuApiKey);
+  });
+
   fileInput.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
 
     apiKey = keyInput.value.trim();
     localStorage.setItem('gemini_zork_api_key', apiKey);
+    zhipuApiKey = zhipuInput.value.trim();
+    localStorage.setItem('zhipu_zork_api_key', zhipuApiKey);
 
     if (!apiKey) {
       hintEl.textContent = UI.hintNeedKeyFirst;
@@ -1051,20 +1002,53 @@ async function callGemini(systemInstruction, userPrompt, maxTokens = 1024, temp 
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }
 
-// 部屋キャッシュ優先 ＋ Pollinations.ai 無料画像エンドポイントで挿絵取得
-async function generateSceneIllustration(sceneText, roomName = currentRoomName, forceRegen = false) {
-  const roomKey = (roomName || '').trim() || 'Unknown Room';
+// 智譜 AI (CogView-3-Flash) での画像生成
+async function generateWithZhipu(artPrompt) {
+  const res = await fetch(ZHIPU_IMAGE_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${zhipuApiKey}`
+    },
+    body: JSON.stringify({
+      model: ZHIPU_IMAGE_MODEL,
+      prompt: artPrompt,
+      size: '1024x768'
+    })
+  });
 
-  if (!forceRegen) {
-    const cachedDataUrl = await getCachedRoomArt(roomKey);
-    if (cachedDataUrl) {
-      appendMessage('system', UI.illustCached(roomKey), false);
-      appendMessage('image', cachedDataUrl, false);
-      return;
-    }
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    const msg = errBody?.error?.message || `Zhipu HTTP ${res.status}`;
+    throw new Error(msg);
   }
 
-  const loadingMsg = appendMessage('system', UI.generatingIllust, false);
+  const data = await res.json();
+  const imageUrl = data?.data?.[0]?.url;
+  if (!imageUrl) {
+    throw new Error('Zhipu API returned no image URL');
+  }
+
+  try {
+    const imgRes = await fetch(imageUrl);
+    if (imgRes.ok) {
+      const blob = await imgRes.blob();
+      if (blob && blob.type.startsWith('image/')) {
+        return await blobToDataUrl(blob);
+      }
+    }
+  } catch {
+    // CORS で fetch できない場合は URL をそのまま表示
+  }
+  return imageUrl;
+}
+
+// Zhipu API キーが設定されている場合のみ挿絵を生成（未設定時は何もしない）
+async function generateSceneIllustration(sceneText, roomName = currentRoomName, forceRegen = false) {
+  if (!zhipuApiKey) return;
+
+  const roomKey = (roomName || '').trim() || 'Unknown Room';
+  const loadingMsg = appendMessage('system', UI.generatingIllustZhipu, false);
 
   try {
     const summaryScene = (sceneText || roomKey)
@@ -1078,27 +1062,9 @@ async function generateSceneIllustration(sceneText, roomName = currentRoomName, 
       summaryScene
     ].join(' ');
 
-    const seed = Math.abs(
-      Array.from(roomKey).reduce((acc, ch) => ((acc << 5) - acc + ch.charCodeAt(0)) | 0, 0)
-    ) + (forceRegen ? Math.floor(Math.random() * 9000) + 1 : 0);
-
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(artPrompt)}?width=512&height=384&seed=${seed}&nologo=true`;
-    const res = await fetch(url, { cache: 'no-store' });
-
-    if (!res.ok) {
-      throw new Error(`Pollinations HTTP ${res.status}`);
-    }
-
-    const blob = await res.blob();
-    if (!blob || !blob.type.startsWith('image/')) {
-      throw new Error('Invalid image response');
-    }
-
-    const dataUrl = await blobToDataUrl(blob);
-    await setCachedRoomArt(roomKey, dataUrl);
-
+    const src = await generateWithZhipu(artPrompt);
     loadingMsg.remove();
-    appendMessage('image', dataUrl, false);
+    appendMessage('image', src, false);
   } catch (err) {
     loadingMsg.remove();
     appendMessage('system', UI.illustSkip(err.message), false);
@@ -1385,6 +1351,22 @@ inputForm.addEventListener('submit', async (e) => {
   userInput.value = '';
   const lower = text.toLowerCase();
 
+  // Zhipu API キーのチャットからの設定・クリア
+  const zhipuMatch = text.match(/^(?:zhipu|智譜)(?:\s+|[:：]\s*)(.+)$/i);
+  if (zhipuMatch) {
+    const val = zhipuMatch[1].trim();
+    if (/^(clear|off|削除|消去|なし)$/i.test(val)) {
+      zhipuApiKey = '';
+      localStorage.removeItem('zhipu_zork_api_key');
+      appendMessage('system', UI.hintZhipuCleared, false);
+    } else {
+      zhipuApiKey = val;
+      localStorage.setItem('zhipu_zork_api_key', zhipuApiKey);
+      appendMessage('system', UI.hintZhipuSaved, false);
+    }
+    return;
+  }
+
   const langCmd = parseLanguageCommand(text);
   if (langCmd) {
     appendMessage('user', text, false);
@@ -1566,7 +1548,6 @@ inputForm.addEventListener('submit', async (e) => {
 
   if (/^(最初から|リセット|reset|restart)$/.test(lower)) {
     localStorage.removeItem(AUTOSAVE_KEY);
-    await clearAllRoomArtCache();
     romLoaded = false;
     vm = null;
     vmGenerator = null;
