@@ -277,7 +277,7 @@ const userInput = document.getElementById('user-input');
 
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
 const ZHIPU_IMAGE_ENDPOINT = 'https://api.z.ai/api/paas/v4/images/generations';
-const ZHIPU_IMAGE_MODEL = 'cogview-3-flash';
+const ZHIPU_IMAGE_MODEL = 'glm-image';
 const AUTOSAVE_KEY = 'zork_vm_autosave_slot_i18n';
 const MANUALSAVE_KEY = 'zork_vm_manualsave_slot_i18n';
 const GRID_X = 150;
@@ -387,17 +387,17 @@ function buildUI() {
       floorDown: (z) => `地下 (${z})`,
       setupTitle: 'Z-translator 設定 / ROM読み込み',
       apiKeyLabel: 'Gemini API キー',
-      zhipuKeyLabel: 'Zhipu API キー（挿絵用・任意 / CogView-3-Flash）',
+      zhipuKeyLabel: 'Zhipu API キー（挿絵用・任意 / glm-image）',
       romFileLabel: 'ROMファイル（ZORK1.DAT など）',
       hintNeedKey: 'Gemini APIキーを入力し、ROMファイルを選択すると開始します。',
       hintNeedRom: 'ROMファイルを選択するとゲームが開始します。',
       hintKeySaved: 'APIキーを保存しました。ROMファイルを選択してください。',
-      hintZhipuSaved: 'Zhipu APIキーを保存しました（挿絵生成に CogView-3-Flash を使用します）。',
+      hintZhipuSaved: 'Zhipu APIキーを保存しました（挿絵生成に glm-image を使用します）。',
       hintZhipuCleared: 'Zhipu APIキーを消去しました（挿絵生成は行いません）。',
       hintNeedKeyFirst: '先に Gemini API キーを入力してください。',
       hintLoadingRom: 'ROMを起動中...',
       preparingScene: '開始場面を翻訳・整理中...',
-      generatingIllustZhipu: '智譜 AI (CogView-3-Flash) で挿絵を描画中...',
+      generatingIllustZhipu: 'Z.ai (glm-image) で挿絵を描画中...',
       illustNoData: '挿絵データを取得できませんでした。',
       illustSkip: (msg) => `挿絵生成スキップ: ${msg}`,
       illustOffMsg: '画像の自動生成をオフにしました（「絵を見る」で手動表示できます）。',
@@ -425,7 +425,7 @@ function buildUI() {
         '・ヘルプ（help / ? / ？）：この案内を表示',
         `・言語 [言語名/自動]：翻訳言語を変更（現在: ${customLangOverride ? `${targetLangName} (${activeLang})` : `自動 (${BROWSER_LANG})`}）`,
         ' 例：「言語 日本語」「言語 英語」「言語 韓国語」「言語 自動」「lang en」「lang auto」',
-        '・zhipu [APIキー]：智譜 AI（CogView-3-Flash）のAPIキーを設定（クリアは zhipu clear）',
+        '・zhipu [APIキー]：Z.ai（glm-image）のAPIキーを設定（クリアは zhipu clear）',
         '・地図を見る / 地図を隠す：探索マップの表示・非表示',
         '・原文をオフ / 原文をオン：【原文】の表示切替（※英語モード時は常時表示）',
         '・持ち物をオン / 持ち物をオフ：状況メモ「持ち物」の表示切替（初期オフ）',
@@ -463,17 +463,17 @@ function buildUI() {
     floorDown: (z) => `Underground (${z})`,
     setupTitle: 'Z-translator Setup / Load ROM',
     apiKeyLabel: 'Gemini API Key',
-    zhipuKeyLabel: 'Zhipu API Key (Optional / CogView-3-Flash)',
+    zhipuKeyLabel: 'Zhipu API Key (Optional / glm-image)',
     romFileLabel: 'ROM File (e.g. ZORK1.DAT)',
     hintNeedKey: 'Enter your Gemini API key and select a ROM file to start.',
     hintNeedRom: 'Select a ROM file to start the game.',
     hintKeySaved: 'API key saved. Please select a ROM file.',
-    hintZhipuSaved: 'Zhipu API key saved (using CogView-3-Flash for illustrations).',
+    hintZhipuSaved: 'Zhipu API key saved (using glm-image for illustrations).',
     hintZhipuCleared: 'Zhipu API key cleared (illustrations disabled).',
     hintNeedKeyFirst: 'Please enter your Gemini API key first.',
     hintLoadingRom: 'Booting Z-machine ROM...',
     preparingScene: 'Translating opening scene...',
-    generatingIllustZhipu: 'Drawing illustration via Zhipu CogView-3-Flash...',
+    generatingIllustZhipu: 'Drawing illustration via Z.ai glm-image...',
     illustNoData: 'Could not retrieve illustration data.',
     illustSkip: (msg) => `Illustration skipped: ${msg}`,
     illustOffMsg: 'Auto-illustration turned OFF (type "art" to show manually).',
@@ -501,7 +501,7 @@ function buildUI() {
       '- help / ? : Show this guide',
       `- lang [language/auto] : Change target language (current: ${customLangOverride ? `${targetLangName} (${activeLang})` : `auto (${BROWSER_LANG})`})`,
       '  Examples: "lang ja", "lang en", "lang auto", "言語 日本語", "言語 自動"',
-      '- zhipu [API_KEY] : Set Zhipu AI (CogView-3-Flash) API key (use "zhipu clear" to remove)',
+      '- zhipu [API_KEY] : Set Z.ai (glm-image) API key (use "zhipu clear" to remove)',
       '- map / hide map : Show or hide the auto-map',
       '- raw off / raw on : Toggle [Original] text section (forced ON in English mode)',
       '- inventory on / off : Toggle Inventory line (default: off)',
@@ -924,7 +924,7 @@ function renderSetupCardIfNeeded() {
     </div>
     <div class="field">
       <label for="card-zhipu-key">${escapeHtml(UI.zhipuKeyLabel)}</label>
-      <input type="password" id="card-zhipu-key" placeholder="Zhipu / Z.ai API Key" value="${escapeHtml(zhipuApiKey)}">
+      <input type="password" id="card-zhipu-key" placeholder="Z.ai API Key" value="${escapeHtml(zhipuApiKey)}">
     </div>
     <div class="field">
       <label for="card-rom-file">${escapeHtml(UI.romFileLabel)}</label>
@@ -1002,7 +1002,7 @@ async function callGemini(systemInstruction, userPrompt, maxTokens = 1024, temp 
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }
 
-// 智譜 AI (CogView-3-Flash) での画像生成
+// Z.ai (glm-image) での画像生成
 async function generateWithZhipu(artPrompt) {
   const res = await fetch(ZHIPU_IMAGE_ENDPOINT, {
     method: 'POST',
@@ -1013,20 +1013,20 @@ async function generateWithZhipu(artPrompt) {
     body: JSON.stringify({
       model: ZHIPU_IMAGE_MODEL,
       prompt: artPrompt,
-      size: '1024x768'
+      size: '1472x1088'
     })
   });
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
-    const msg = errBody?.error?.message || `Zhipu HTTP ${res.status}`;
+    const msg = errBody?.error?.message || errBody?.message || `Z.ai HTTP ${res.status}`;
     throw new Error(msg);
   }
 
   const data = await res.json();
   const imageUrl = data?.data?.[0]?.url;
   if (!imageUrl) {
-    throw new Error('Zhipu API returned no image URL');
+    throw new Error('Z.ai API returned no image URL');
   }
 
   try {
