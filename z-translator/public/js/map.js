@@ -239,3 +239,51 @@ export class MapEngine {
       const p2 = toPx(toNode.coords);
       const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
       line.setAttribute("x1", String(p1.x));
+      line.setAttribute("y1", String(p1.y));
+      line.setAttribute("x2", String(p2.x));
+      line.setAttribute("y2", String(p2.y));
+      line.setAttribute("stroke", edge.mismatch ? "#e06c75" : "#6b7280");
+      line.setAttribute("stroke-width", edge.verified ? "2.5" : "1.5");
+      if (!edge.verified) line.setAttribute("stroke-dasharray", "5,4");
+      this.svgEl.appendChild(line);
+    }
+
+    // ノード描画
+    for (const node of Object.values(this.visited)) {
+      const p = toPx(node.coords);
+      const isCurrent = node.id === this.currentRoomId;
+      const el = document.createElement("div");
+      el.className = "map-node" + (isCurrent ? " current" : "");
+      el.style.position = "absolute";
+      el.style.left = `${p.x}px`;
+      el.style.top = `${p.y}px`;
+      el.style.zIndex = isCurrent ? "3" : "2";
+      el.style.transform = "translate(-50%, -50%)";
+      el.style.padding = "4px 8px";
+      el.style.borderRadius = "6px";
+      el.style.fontSize = "0.75rem";
+      el.style.whiteSpace = "nowrap";
+      el.style.border = isCurrent ? "1px solid #fff" : "1px solid #444";
+      el.style.background = isCurrent ? "#2f3542" : "#1f1f1f";
+      el.style.color = "#ededed";
+      el.textContent = node.name;
+      this.canvasEl.appendChild(el);
+    }
+
+    // 現在地ノードがビューポート中央に来るようにスクロール
+    const viewport = this.canvasEl.parentElement;
+    if (viewport && this.currentRoomId && this.visited[this.currentRoomId]) {
+      const p = toPx(this.visited[this.currentRoomId].coords);
+      viewport.scrollLeft = Math.max(0, p.x - viewport.clientWidth / 2);
+      viewport.scrollTop = Math.max(0, p.y - viewport.clientHeight / 2);
+    }
+
+    if (this.statusEl) {
+      const cur = this.currentRoomId
+        ? this.visited[this.currentRoomId]?.name || this.currentRoomId
+        : "未開始";
+      const refLabel = this.ref ? "参照ON" : "実測のみ";
+      this.statusEl.textContent = `現在地: ${cur} / 訪問: ${Object.keys(this.visited).length}部屋 (${refLabel})`;
+    }
+  }
+}
