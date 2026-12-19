@@ -195,13 +195,13 @@ export class MapEngine {
     const visitedCount = Object.keys(this.visited).length;
     const edgeCount = this.edges.length;
     const mismatchCount = this.mismatches.length;
-    const refMode = this.ref ? `参照あり (${this.ref.meta?.game || "zork1"})` : "実測のみ";
+    const refMode = this.ref ? `Ref ON (${this.ref.meta?.game || "zork1"})` : "Observed only";
     return [
-      "【マップ解析】",
-      `・モード: ${refMode}`,
-      `・訪問部屋数: ${visitedCount}`,
-      `・記録エッジ数: ${edgeCount}`,
-      `・参照との不一致: ${mismatchCount}`
+      "[Map Analysis]",
+      `- Mode: ${refMode}`,
+      `- Visited rooms: ${visitedCount}`,
+      `- Recorded edges: ${edgeCount}`,
+      `- Ref mismatches: ${mismatchCount}`
     ].join("\n");
   }
 
@@ -212,7 +212,7 @@ export class MapEngine {
     this.svgEl.innerHTML = "";
     this.svgEl.style.zIndex = "1";
 
-    const step = Number(this.ref?.meta?.defaultGridStep) || 160;
+    const step = Math.min(Number(this.ref?.meta?.defaultGridStep) || 100, 100);
     const originX = 800;
     const originY = 800;
     const toPx = (coords) => ({
@@ -233,8 +233,8 @@ export class MapEngine {
       line.setAttribute("x2", String(p2.x));
       line.setAttribute("y2", String(p2.y));
       line.setAttribute("stroke", edge.mismatch ? "#e06c75" : "#6b7280");
-      line.setAttribute("stroke-width", edge.verified ? "2.5" : "1.5");
-      if (!edge.verified) line.setAttribute("stroke-dasharray", "5,4");
+      line.setAttribute("stroke-width", edge.verified ? "2" : "1.2");
+      if (!edge.verified) line.setAttribute("stroke-dasharray", "4,3");
       this.svgEl.appendChild(line);
     }
 
@@ -248,9 +248,9 @@ export class MapEngine {
       el.style.top = `${p.y}px`;
       el.style.zIndex = isCurrent ? "3" : "2";
       el.style.transform = "translate(-50%, -50%)";
-      el.style.padding = "4px 8px";
-      el.style.borderRadius = "6px";
-      el.style.fontSize = "0.75rem";
+      el.style.padding = "3px 6px";
+      el.style.borderRadius = "5px";
+      el.style.fontSize = "0.7rem";
       el.style.whiteSpace = "nowrap";
       el.style.border = isCurrent ? "1px solid #fff" : "1px solid #444";
       el.style.background = isCurrent ? "#2f3542" : "#1f1f1f";
@@ -269,9 +269,9 @@ export class MapEngine {
     if (this.statusEl) {
       const cur = this.currentRoomId
         ? this.visited[this.currentRoomId]?.name || this.currentRoomId
-        : "未開始";
-      const refLabel = this.ref ? "参照ON" : "実測のみ";
-      this.statusEl.textContent = `現在地: ${cur} / 訪問: ${Object.keys(this.visited).length}部屋 (${refLabel})`;
+        : "Not started";
+      const refLabel = this.ref ? "Ref ON" : "Observed only";
+      this.statusEl.textContent = `Location: ${cur} / Visited: ${Object.keys(this.visited).length} (${refLabel})`;
     }
   }
 }
