@@ -943,7 +943,18 @@ form.addEventListener("submit", async (e) => {
   try {
     const cmd = /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) && !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t)
       ? t
-      : (await gem("Output ONLY concise Zork I English command (1-4 words, lowercase).", t)).replace(/["'`]/g, "").trim();
+      : (await gem(
+          [
+            "Convert the user's input into ONE valid Zork I (Infocom) parser command in lowercase English.",
+            "Output ONLY the command text (no quotes, no explanations, no punctuation).",
+            "Follow Zork I parser rules strictly:",
+            "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
+            "- To look inside an object, use 'look in <object>'.",
+            "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
+            "- For movement, use short directions: n, s, e, w, ne, nw, se, sw, u, d."
+          ].join("\n"),
+          t
+        )).replace(/["'`]/g, "").trim();
 
     add("cmd", `> ${cmd}`);
 
