@@ -150,6 +150,14 @@ body {
   align-self: flex-start;
 }
 
+.msg.cmd {
+  align-self: flex-start;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 .msg.help {
   color: var(--text);
   font-size: 0.86rem;
