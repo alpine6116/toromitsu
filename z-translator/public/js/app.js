@@ -45,11 +45,17 @@ const mapEngine = new MapEngine({
 
 const prefs = loadGlobalPrefs();
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
-let langOverride = prefs.langOverride || null;
+let langOverride = null;
 let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
 let showInv = Boolean(prefs.showInv);
 let showItems = Boolean(prefs.showItems);
+
+saveGlobalPrefs({
+  ...prefs,
+  geminiApiKey: apiKey,
+  langOverride: null
+});
 
 let romId = null;
 let romName = "";
@@ -93,6 +99,8 @@ const I18N = {
     settingsSaved: "設定を一括保存しました。",
     apiKeyLabel: "Gemini API キー",
     romFileLabel: "ROMファイル",
+    chooseFile: "ファイルを選択",
+    noFileSelected: "選択されていません",
     setupNotice: "APIキーとROMを選択してください。",
     enterApiKeyFirst: "先にAPIキーを入力してください。",
     jszmLoadFailed: "jszm.js読込失敗",
@@ -101,15 +109,10 @@ const I18N = {
     askingGemini: "Geminiに相談中...",
     running: "実行中...",
     drawingArt: "Workers AIで描画中...",
-    artSkipped: (msg) => `挿絵スキップ: ${msg}`,
-    noRom: "ROMが未読込です。",
-    saveOk: (stamp) => `このROM枠にSAVEしました（${stamp}）`,
+    artSkipped: (msg) => `挿絵スキップ: ${msg}`, noRom: "ROMが未読込です。", saveOk: (stamp) => `このROM枠にSAVEしました（${stamp}）`,
     saveFail: "SAVEに失敗しました。",
     noSaveData: "このROM枠のSAVEデータはありません。",
-    loadOk: (savedAt) => `LOADしました（${savedAt}）。`,
-    resetDone: "このROMの進行データをRESETしました。ROMを再選択してください。",
-    changeRomNotice: "新しいROMを選択してください（他ROMのデータは保持されます）。",
-    langChanged: (label) => `翻訳言語を変更しました（現在: ${label}）`,
+    loadOk: (savedAt) => `LOADしました（${savedAt}）。`, resetDone: "このROMの進行データをRESETしました。ROMを再選択してください。", changeRomNotice: "新しいROMを選択してください（他ROMのデータは保持されます）。", langChanged: (label) => `翻訳言語を変更しました（現在: ${label}）`,
     origHeader: "【原文】",
     transHeader: "【訳文】",
     memoHeader: "【状況メモ】",
@@ -133,60 +136,24 @@ const I18N = {
     settingsSaved: "설정을 저장했습니다.",
     apiKeyLabel: "Gemini API 키",
     romFileLabel: "ROM 파일",
+    chooseFile: "파일 선택",
+    noFileSelected: "선택된 파일 없음",
     setupNotice: "API 키와 ROM 파일을 선택하세요.",
     enterApiKeyFirst: "먼저 API 키를 입력하세요.",
     jszmLoadFailed: "jszm.js 로드 실패",
     apiKeyMissing: "Gemini API 키가 설정되지 않았습니다.",
-    startingRom: (name) => `${name} 실행 중...`,
-    askingGemini: "Gemini에 문의 중...",
-    running: "실행 중...",
-    drawingArt: "삽화 생성 중...",
-    artSkipped: (msg) => `삽화 건너뜀: ${msg}`,
+    startingRom: (name) => `${name} 실행 중...`, askingGemini: "Gemini에 문의 중...", running: "실행 중...", drawingArt: "삽화 생성 중...", artSkipped: (msg) => `삽화 건너뜀: ${msg}`,
     noRom: "ROM이 로드되지 않았습니다.",
-    saveOk: (stamp) => `이 ROM 슬롯에 저장했습니다 (${stamp})`,
-    saveFail: "저장에 실패했습니다.",
-    noSaveData: "이 ROM 슬롯의 저장 데이터가 없습니다.",
-    loadOk: (savedAt) => `불러왔습니다 (${savedAt}).`,
+    saveOk: (stamp) => `이 ROM 슬롯에 저장했습니다 (${stamp})`, saveFail: "저장에 실패했습니다.", noSaveData: "이 ROM 슬롯의 저장 데이터가 없습니다.", loadOk: (savedAt) => `불러왔습니다 (${savedAt}).`,
     resetDone: "이 ROM의 진행 데이터를 초기화했습니다. ROM을 다시 선택하세요.",
     changeRomNotice: "새 ROM을 선택하세요 (다른 ROM 데이터는 유지됩니다).",
-    langChanged: (label) => `번역 언어가 변경되었습니다 (현재: ${label})`,
-    origHeader: "[원문]",
-    transHeader: "[번역]",
-    memoHeader: "[상태 메모]",
-    invLabel: "소지품",
-    itemsLabel: "보이는 물건"
-  },
-  en: {
-    placeholder: "e.g. help / gemini~ / setting",
-    settingsTitle: "Settings",
-    close: "Close",
-    displaySection: "Display Settings (Batch)",
-    romSection: "ROM & Save",
-    optRaw: "Show Original Text",
-    optInv: "Memo: Show Inventory",
-    optItems: "Memo: Show Visible Items",
-    optArt: "Auto illustration on move / look",
-    optMap: "Show Map",
-    saveSettings: "Save Settings",
-    changeRom: "Change ROM",
-    resetConfirm: "Delete all progress for this ROM?",
-    settingsSaved: "Settings saved.",
-    apiKeyLabel: "Gemini API Key",
-    romFileLabel: "ROM File",
-    setupNotice: "Enter your API key and select a ROM file.",
-    enterApiKeyFirst: "Please enter your API key first.",
-    jszmLoadFailed: "Failed to load jszm.js",
-    apiKeyMissing: "Gemini API key is not set.",
-    startingRom: (name) => `Starting ${name}...`,
+    langChanged: (label) => `번역 언어가 변경되었습니다 (현재: ${label})`, origHeader: "[원문]", transHeader: "[번역]", memoHeader: "[상태 메모]", invLabel: "소지품", itemsLabel: "보이는 물건" }, en: { placeholder: "e.g. help / gemini~ / setting", settingsTitle: "Settings", close: "Close", displaySection: "Display Settings (Batch)", romSection: "ROM & Save", optRaw: "Show Original Text", optInv: "Memo: Show Inventory", optItems: "Memo: Show Visible Items", optArt: "Auto illustration on move / look", optMap: "Show Map", saveSettings: "Save Settings", changeRom: "Change ROM", resetConfirm: "Delete all progress for this ROM?", settingsSaved: "Settings saved.", apiKeyLabel: "Gemini API Key", romFileLabel: "ROM File", chooseFile: "Choose File", noFileSelected: "No file selected", setupNotice: "Enter your API key and select a ROM file.", enterApiKeyFirst: "Please enter your API key first.", jszmLoadFailed: "Failed to load jszm.js", apiKeyMissing: "Gemini API key is not set.", startingRom: (name) => `Starting ${name}...`,
     askingGemini: "Asking Gemini...",
     running: "Running...",
     drawingArt: "Generating illustration...",
     artSkipped: (msg) => `Art skipped: ${msg}`,
     noRom: "No ROM loaded.",
-    saveOk: (stamp) => `Saved to this ROM slot (${stamp}).`,
-    saveFail: "Save failed.",
-    noSaveData: "No save data for this ROM slot.",
-    loadOk: (savedAt) => `Loaded (${savedAt}).`,
+    saveOk: (stamp) => `Saved to this ROM slot (${stamp}).`, saveFail: "Save failed.", noSaveData: "No save data for this ROM slot.", loadOk: (savedAt) => `Loaded (${savedAt}).`,
     resetDone: "Progress for this ROM has been reset. Please select a ROM again.",
     changeRomNotice: "Select a new ROM file (other ROM data is preserved).",
     langChanged: (label) => `Language changed (current: ${label})`,
@@ -216,6 +183,9 @@ function getLangLabel() {
 
 function syncLanguageUi() {
   const ui = tUi();
+  const fam = getLangFamily();
+  document.documentElement.lang = fam === "other" ? "en" : fam;
+
   if (inp) inp.placeholder = ui.placeholder;
 
   const headerStrong = settingsPanel?.querySelector(".settings-header strong");
@@ -231,9 +201,7 @@ function syncLanguageUi() {
     if (!label) return;
     const textNode = [...label.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
     if (textNode) {
-      textNode.textContent = ` ${text}`;
-    } else {
-      label.appendChild(document.createTextNode(` ${text}`));
+      textNode.textContent = ` ${text}`; } else { label.appendChild(document.createTextNode(` ${text}`));
     }
   };
 
@@ -254,13 +222,17 @@ function syncLanguageUi() {
     const labels = sc.querySelectorAll(".field label");
     if (labels[0]) labels[0].textContent = ui.apiKeyLabel;
     if (labels[1]) labels[1].textContent = ui.romFileLabel;
+    const fileBtn = sc.querySelector("#f-btn");
+    const fileName = sc.querySelector("#f-name");
+    if (fileBtn) fileBtn.textContent = ui.chooseFile;
+    if (fileName && !romName) fileName.textContent = ui.noFileSelected;
   }
 }
 
 function persistPrefs() {
   saveGlobalPrefs({
     geminiApiKey: apiKey,
-    langOverride,
+    langOverride: null,
     autoArt,
     showRaw,
     showInv,
@@ -354,176 +326,20 @@ function add(role, text) {
     return img;
   }
   const d = document.createElement("div");
-  d.className = `msg ${role}`;
-  d.textContent = text;
-  box.appendChild(d);
-  box.scrollTop = box.scrollHeight;
-  return d;
-}
-
-function isEmptyMemoValue(val) {
-  const v = (val || "").replace(/^>\s*/, "").trim();
-  return !v || /^(?:なし|無し|none|nil|不明|未確認|없음|없어요|[-—])$/i.test(v);
-}
-
-function isMovementCmd(cmd) {
-  return /^(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|northeast|northwest|southeast|southwest|up|down|enter|exit|go\s+(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|up|down)|climb\s+.+)$/i.test(
-    (cmd || "").trim()
-  );
-}
-
-function isLookCmd(cmd) {
-  return /^(?:look|l|look\s+around)$/i.test((cmd || "").trim());
-}
-
-function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
-  if (!isMovementCmd(cmd) && !isLookCmd(cmd)) return fallbackRoom;
-  const firstLine = (raw || "")
-    .replace(/^>\s*/gm, "")
-    .split(/\r?\n/)
-    .map((s) => s.trim())
-    .find(Boolean);
-  if (!firstLine) return fallbackRoom;
-
-  if (
-    firstLine.length > 40 ||
-    /[.!?]$/.test(firstLine) ||
-    /^(?:you are|taken|dropped|opened|closed|i don't|there is|it is|what do you|that's not|the door|locked|nothing|score|time)/i.test(firstLine)
-  ) {
-    return fallbackRoom;
-  }
-  return firstLine;
-}
-
-function filterReply(rep) {
-  const ui = tUi();
-  const fam = getLangFamily();
-  let o = (rep || "")
-    .replace(/^>\s*/gm, "")
-    .replace(/^(?:CMD|現在の現在地)[:：][^\n]*\n?/gim, "");
-
-  if (!isEnglishMode() && !showRaw) {
-    o = o.replace(/(?:^|\n)(?:【原文】|\[Original\]|\[원문\])[^\n]*\n[\s\S]*?(?=\n(?:【[^】]+】|\[[^\]]+\])|$)/gi, "");
-  }
-
-  const lines = o.split("\n");
-  const out = [];
-  let inMemo = false;
-  let memoItems = [];
-
-  const flushMemo = () => {
-    if (memoItems.length > 0) {
-      out.push(ui.memoHeader, ...memoItems);
-    }
-    memoItems = [];
-    inMemo = false;
-  };
-
-  for (const rawLine of lines) {
-    const ln = rawLine.replace(/^>\s*/, "").trim();
-
-    if (/^(?:【状況メモ】|\[Status Memo\]|\[상태 메모\])$/i.test(ln)) {
-      flushMemo();
-      inMemo = true;
-      continue;
-    }
-
-    if (/^【原文】$|^\[Original\]$|^\[원문\]$/i.test(ln)) {
-      flushMemo();
-      out.push(ui.origHeader);
-      continue;
-    }
-
-    if (/^【訳文】$|^\[Translation\]$|^\[번역\]$/i.test(ln)) {
-      flushMemo();
-      out.push(ui.transHeader);
-      continue;
-    }
-
-    if (/^【[^】]+】$|^\[[^\]]+\]$/.test(ln)) {
-      flushMemo();
-      out.push(ln);
-      continue;
-    }
-
-    const invMatch = ln.match(/^[・\-*]\s*(?:持ち物|Inventory|소지품)[:：]\s*(.*)$/i);
-    if (invMatch) {
-      if (showInv && !isEmptyMemoValue(invMatch[1])) {
-        const prefix = fam === "ja" ? "・" : "- ";
-        const sep = fam === "ja" ? "：" : ": ";
-        memoItems.push(`${prefix}${ui.invLabel}${sep}${invMatch[1].trim()}`);
-      }
-      continue;
-    }
-
-    const itemsMatch = ln.match(/^[・\-*]\s*(?:目につく物|Visible items?|보이는 물건)[:：]\s*(.*)$/i);
-    if (itemsMatch) {
-      if (showItems && !isEmptyMemoValue(itemsMatch[1])) {
-        const prefix = fam === "ja" ? "・" : "- ";
-        const sep = fam === "ja" ? "：" : ": ";
-        memoItems.push(`${prefix}${ui.itemsLabel}${sep}${itemsMatch[1].trim()}`);
-      }
-      continue;
-    }
-
-    if (/^[・\-*]\s*(?:現在地|移動できそうな方角)[:：]/.test(ln)) {
-      continue;
-    }
-
-    if (inMemo && ln === "") {
-      flushMemo();
-      continue;
-    }
-
-    if (inMemo) {
-      if (!isEmptyMemoValue(ln) && /^[・\-*]/.test(ln)) {
-        memoItems.push(ln);
-      }
-    } else {
-      out.push(rawLine.replace(/^>\s*/, ""));
-    }
-  }
-
-  flushMemo();
-  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-}
-
-async function gem(sys, prompt) {
-  const ui = tUi();
-  if (!apiKey) throw new Error(ui.apiKeyMissing);
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: sys }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.25, maxOutputTokens: 1024 }
-    })
-  });
-  const j = await res.json();
-  if (!res.ok) throw new Error((j.error && j.error.message) || `API ${res.status}`);
+  d.className = `msg ${role}`; d.textContent = text; box.appendChild(d); box.scrollTop = box.scrollHeight; return d; }  function isEmptyMemoValue(val) { const v = (val \vert{}\vert{} "").replace(/^>\s*/, "").trim(); return !v \vert{}\vert{} /^(?:なし\vert{}無し\vert{}none\vert{}nil\vert{}不明\vert{}未確認\vert{}없음\vert{}없어요\vert{}[-—])$/i.test(v); }  function isMovementCmd(cmd) { return /^(?:n\vert{}s\vert{}e\vert{}w\vert{}ne\vert{}nw\vert{}se\vert{}sw\vert{}u\vert{}d\vert{}in\vert{}out\vert{}north\vert{}south\vert{}east\vert{}west\vert{}northeast\vert{}northwest\vert{}southeast\vert{}southwest\vert{}up\vert{}down\vert{}enter\vert{}exit\vert{}go\s+(?:n\vert{}s\vert{}e\vert{}w\vert{}ne\vert{}nw\vert{}se\vert{}sw\vert{}u\vert{}d\vert{}in\vert{}out\vert{}north\vert{}south\vert{}east\vert{}west\vert{}up\vert{}down)\vert{}climb\s+.+)$/i.test( (cmd \vert{}\vert{} "").trim() ); }  function isLookCmd(cmd) { return /^(?:look\vert{}l\vert{}look\s+around)$/i.test((cmd \vert{}\vert{} "").trim()); }  function extractRoomFromVmOutput(raw, cmd, fallbackRoom) { if (!isMovementCmd(cmd) && !isLookCmd(cmd)) return fallbackRoom; const firstLine = (raw \vert{}\vert{} "") .replace(/^>\s*/gm, "") .split(/\r?\n/) .map((s) => s.trim()) .find(Boolean); if (!firstLine) return fallbackRoom;  if ( firstLine.length > 40 \vert{}\vert{} /[.!?]$/.test(firstLine) \vert{}\vert{} /^(?:you are\vert{}taken\vert{}dropped\vert{}opened\vert{}closed\vert{}i don't\vert{}there is\vert{}it is\vert{}what do you\vert{}that's not\vert{}the door\vert{}locked\vert{}nothing\vert{}score\vert{}time)/i.test(firstLine) ) { return fallbackRoom; } return firstLine; }  function filterReply(rep) { const ui = tUi(); const fam = getLangFamily(); let o = (rep \vert{}\vert{} "") .replace(/^>\s*/gm, "") .replace(/^(?:CMD\vert{}現在の現在地)[:：][^\n]*\n?/gim, "");  if (!isEnglishMode() && !showRaw) { o = o.replace(/(?:^\vert{}\n)(?:【原文】\vert{}\[Original\]\vert{}\[원문\])[^\n]*\n[\s\S]*?(?=\n(?:【[^】]+】\vert{}\[[^\]]+\])\vert{}$)/gi, ""); }  const lines = o.split("\n"); const out = []; let inMemo = false; let memoItems = [];  const flushMemo = () => { if (memoItems.length > 0) { out.push(ui.memoHeader, ...memoItems); } memoItems = []; inMemo = false; };  for (const rawLine of lines) { const ln = rawLine.replace(/^>\s*/, "").trim();  if (/^(?:【状況メモ】\vert{}\[Status Memo\]\vert{}\[상태 메모\])$/i.test(ln)) { flushMemo(); inMemo = true; continue; }  if (/^【原文】$\vert{}^\[Original\]$\vert{}^\[원문\]$/i.test(ln)) { flushMemo(); out.push(ui.origHeader); continue; }  if (/^【訳文】$\vert{}^\[Translation\]$\vert{}^\[번역\]$/i.test(ln)) { flushMemo(); out.push(ui.transHeader); continue; }  if (/^【[^】]+】$\vert{}^\[[^\]]+\]$/.test(ln)) { flushMemo(); out.push(ln); continue; }  const invMatch = ln.match(/^[・\-*]\s*(?:持ち物\vert{}Inventory\vert{}소지품)[:：]\s*(.*)$/i); if (invMatch) { if (showInv && !isEmptyMemoValue(invMatch[1])) { const prefix = fam === "ja" ? "・" : "- "; const sep = fam === "ja" ? "：" : ": "; memoItems.push(`${prefix}${ui.invLabel}${sep}${invMatch[1].trim()}`); } continue; }  const itemsMatch = ln.match(/^[・\-*]\s*(?:目につく物\vert{}Visible items?\vert{}보이는 물건)[:：]\s*(.*)$/i); if (itemsMatch) { if (showItems && !isEmptyMemoValue(itemsMatch[1])) { const prefix = fam === "ja" ? "・" : "- "; const sep = fam === "ja" ? "：" : ": "; memoItems.push(`${prefix}${ui.itemsLabel}${sep}${itemsMatch[1].trim()}`); } continue; }  if (/^[・\-*]\s*(?:現在地\vert{}移動できそうな方角)[:：]/.test(ln)) { continue; }  if (inMemo && ln === "") { flushMemo(); continue; }  if (inMemo) { if (!isEmptyMemoValue(ln) && /^[・\-*]/.test(ln)) { memoItems.push(ln); } } else { out.push(rawLine.replace(/^>\s*/, "")); } }  flushMemo(); return out.join("\n").replace(/\n{3,}/g, "\n\n").trim(); }  async function gem(sys, prompt) { const ui = tUi(); if (!apiKey) throw new Error(ui.apiKeyMissing); const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`; const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.25, maxOutputTokens: 1024 } }) }); const j = await res.json(); if (!res.ok) throw new Error((j.error && j.error.message) \vert{}\vert{} `API ${res.status}`);
   return (j.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
 }
 
 async function askGeminiFreeChat(question) {
-  const ctx = recentHistory.slice(-4).map((h) => `${h.role}: ${h.text}`).join("\n");
-  const sys = isEnglishMode()
-    ? [
-        "You are a helpful guide for text adventures like Zork.",
-        "This is free chat mode; do not advance the game turn.",
-        `Respond strictly in ${getLangLabel()}.`,
-        `ROM: ${romName || "None"} / Room: ${roomName}`,
-        scene ? `Recent scene: ${scene.slice(0, 240)}` : ""
-      ].filter(Boolean).join("\n")
-    : [
-        "You are a helpful guide for text adventures like Zork.",
-        "This is free chat mode; do not advance the game turn.",
-        `Respond strictly in ${getLangLabel()}.`,
-        `ROM: ${romName || "None"} / Room: ${roomName}`,
-        scene ? `Recent scene: ${scene.slice(0, 240)}` : ""
-      ].filter(Boolean).join("\n");
-  const prompt = ctx ? `Recent history:\n${ctx}\n\nQuestion: ${question}` : question;
+  const ctx = recentHistory.slice(-4).map((h) => `${h.role}:${h.text}`).join("\n");
+  const sys = [
+    "You are a helpful guide for text adventures like Zork.",
+    "This is free chat mode; do not advance the game turn.",
+    `Respond strictly in ${getLangLabel()}.`,
+    `ROM: ${romName \vert{}\vert{} "None"} / Room: ${roomName}`,
+    scene ? `Recent scene: ${scene.slice(0, 240)}` : ""
+  ].filter(Boolean).join("\n");
+  const prompt = ctx ? `Recent history:\n${ctx}\n\nQuestion:${question}` : question;
   return gem(sys, prompt);
 }
 
@@ -544,7 +360,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     const subj = hint?.subject
       || (/west of house/i.test(targetRoomName)
         ? "An eerie colonial white wooden house standing in a dark overgrown grassy field at dusk, front door heavily boarded shut with nailed wooden planks, a weathered small metal mailbox on a wooden post in the left foreground, dense dark forest silhouettes along the horizon, brooding twilight storm clouds, deep charcoal shadows."
-        : `${targetRoomName}. ${desc.slice(0, 220)}, moody dusk lighting, dense dark shadows, atmospheric background.`);
+        : `${targetRoomName}.${desc.slice(0, 220)}, moody dusk lighting, dense dark shadows, atmospheric background.`);
     const prompt = `Moody vintage copperplate engraving and woodcut illustration, dense cross-hatching, heavy dark ink shading, low-key chiaroscuro lighting, full-bleed composition, ${subj} Strictly no border, no frame, no caption, no text, no signature, no watermark, no underground cave.`;
 
     const res = await fetch("/api/art", {
@@ -570,11 +386,10 @@ function buildTranslationPrompt(targetRoomName, showRoomHeader) {
   const ui = tUi();
   const langLabel = getLangLabel();
   const fam = getLangFamily();
-  const invLine = fam === "ja" ? "・持ち物：" : `- ${ui.invLabel}: `;
-  const itemsLine = fam === "ja" ? "・目につく物：" : `- ${ui.itemsLabel}: `;
+  const invLine = fam === "ja" ? "・持ち物：" : `- ${ui.invLabel}: `; const itemsLine = fam === "ja" ? "・目につく物：" : `- ${ui.itemsLabel}: `;
 
   return [
-    `Write ${ui.transHeader} strictly in ${langLabel}. Do not mix other languages in ${ui.transHeader}.`,
+    `Write ${ui.transHeader} strictly in${langLabel}. Do not mix other languages in ${ui.transHeader}.`,
     showRoomHeader
       ? `On the FIRST line inside ${ui.transHeader}, display the translated room name followed by the original English room name in parentheses, e.g. Translated Room (${targetRoomName}).`
       : "Do NOT add a room title line if the VM output is just an action result.",
@@ -634,7 +449,11 @@ function showSetupCard(notice) {
     </div>
     <div class="field">
       <label>${ui.romFileLabel}</label>
-      <input id="f" type="file" accept=".dat,.z1,.z2,.z3,.z4,.z5,.z6,.z8">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="f-btn">${ui.chooseFile}</button>
+        <span id="f-name" style="color:var(--muted);font-size:0.84rem;">${romName || ui.noFileSelected}</span>
+      </div>
+      <input id="f" type="file" accept=".dat,.z1,.z2,.z3,.z4,.z5,.z6,.z8" style="display:none;">
     </div>
     <div class="msg system" id="h">${msg}</div>
   `;
@@ -642,6 +461,8 @@ function showSetupCard(notice) {
 
   const k = c.querySelector("#k");
   const f = c.querySelector("#f");
+  const fBtn = c.querySelector("#f-btn");
+  const fName = c.querySelector("#f-name");
   const h = c.querySelector("#h");
   k.value = apiKey;
   k.addEventListener("input", () => {
@@ -649,17 +470,20 @@ function showSetupCard(notice) {
     persistPrefs();
   });
 
+  fBtn.addEventListener("click", () => f.click());
+
   f.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    fName.textContent = file.name;
     apiKey = k.value.trim();
     persistPrefs();
     if (!apiKey) {
-      h.textContent = ui.enterApiKeyFirst;
+      h.textContent = tUi().enterApiKeyFirst;
       return;
     }
     if (typeof JSZM === "undefined") {
-      h.textContent = ui.jszmLoadFailed;
+      h.textContent = tUi().jszmLoadFailed;
       return;
     }
 
@@ -674,7 +498,7 @@ function showSetupCard(notice) {
     await mapEngine.initForRom(romId, "./data/zork1-map.json", isZork1);
 
     loaded = true;
-    add("system", ui.startingRom(romName));
+    add("system", tUi().startingRom(romName));
 
     vm = new JSZM(bytes);
     vm.print = function* (x) { buf += x; };
@@ -856,126 +680,4 @@ form.addEventListener("submit", async (e) => {
       recentHistory.push({ role: "user", text: q }, { role: "ai", text: ans });
     } catch (err) {
       ld.remove();
-      add("system", `Error: ${err.message}`);
-    }
-    return;
-  }
-
-  const lm = t.match(/^(?:言語|언어|lang|language)(?:\s+|[:：]\s*)(.+)$/i);
-  if (lm) {
-    add("user", t);
-    const v = lm[1].trim();
-    if (/^(auto|自動|default|자동)$/i.test(v)) langOverride = null;
-    else if (/^(日本語|ja|일본어)$/i.test(v)) langOverride = "ja-JP";
-    else if (/^(英語|en|영어)$/i.test(v)) langOverride = "en-US";
-    else if (/^(韓国語|ko|한국어)$/i.test(v)) langOverride = "ko-KR";
-    else langOverride = v;
-    persistPrefs();
-    syncLanguageUi();
-    add("system", tUi().langChanged(getLangLabel()));
-    return;
-  }
-
-  if (t === "ヘルプ" || t === "도움말" || l === "help" || t === "?" || t === "？") {
-    add("user", t);
-    add("help", buildHelpText());
-    return;
-  }
-  if (t === "マップ解析" || t === "맵 분석" || l === "map analysis") {
-    add("user", t);
-    add("help", mapEngine.getAnalysisReport());
-    return;
-  }
-  if (t === "地図" || t === "地図を見る" || t === "지도" || l === "map") {
-    add("user", t);
-    mp?.classList.remove("hidden");
-    mapEngine.render();
-    return;
-  }
-  if (t === "地図を隠す" || t === "지도 숨기기" || l === "hide map") {
-    add("user", t);
-    mp?.classList.add("hidden");
-    return;
-  }
-  if (t === "絵を見る" || t === "그림" || l === "art") {
-    add("user", t);
-    await art(scene, roomId, roomName, { forceRegen: false });
-    return;
-  }
-  if (t === "絵を再生成" || t === "그림 재생성" || l === "regen art") {
-    add("user", t);
-    await art(scene, roomId, roomName, { forceRegen: true });
-    return;
-  }
-  if (t === "セーブ" || t === "저장" || l === "save") { add("user", t); handleSave(); return; }
-  if (t === "ロード" || t === "불러오기" || l === "load") { add("user", t); handleLoad(); return; }
-  if (t === "最初から" || t === "초기화" || l === "reset") {
-    setSettingsOpen(true);
-    resetConfirm?.classList.remove("hidden");
-    return;
-  }
-
-  if (!loaded || !wait || ended) return;
-
-  inp.disabled = true;
-  add("user", t);
-  const ld = add("system", ui.running);
-  try {
-    const cmd = /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) && !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t)
-      ? t
-      : (await gem("Output ONLY concise Zork I English command (1-4 words, lowercase).", t)).replace(/["'`]/g, "").trim();
-
-    wait = false;
-    const tr = advanceVm(cmd);
-    const raw = (tr.output || "(No output)").trim();
-
-    const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
-    const prevRoomId = roomId;
-    const moveRes = await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
-
-    if (moveRes.roomId) {
-      roomId = moveRes.roomId;
-      roomName = moveRes.roomName || roomName;
-    }
-    scene = raw;
-
-    let filtered;
-    if (isEnglishMode()) {
-      ld.remove();
-      filtered = raw.replace(/^>\s*/gm, "").trim();
-    } else {
-      const showRoomHeader = moveRes.moved || isLookCmd(cmd);
-      const sys = buildTranslationPrompt(roomName, showRoomHeader);
-      const prompt = `Context CMD: ${cmd}\nContext current room: ${roomName}\n\nVM Output:\n${raw}`;
-      const rep = await gem(sys, prompt);
-      ld.remove();
-      filtered = filterReply(rep);
-    }
-
-    if (autoArt && (moveRes.moved || isLookCmd(cmd))) {
-      await art(raw, roomId, roomName);
-    }
-
-    add("ai", filtered);
-    recentHistory.push({ role: "user", text: t }, { role: "ai", text: filtered });
-
-    saveRomSlot(romId, "auto_save", {
-      romName,
-      roomId,
-      roomName,
-      scene,
-      recentHistory: recentHistory.slice(-10)
-    });
-  } catch (err) {
-    ld.remove();
-    add("system", `Error: ${err.message}`);
-  } finally {
-    if (loaded && !ended) {
-      inp.disabled = false;
-      inp.focus();
-    }
-  }
-});
-
-syncLanguageUi();
-showSetupCard();
+      add("system", `Error:
