@@ -945,6 +945,8 @@ form.addEventListener("submit", async (e) => {
       ? t
       : (await gem("Output ONLY concise Zork I English command (1-4 words, lowercase).", t)).replace(/["'`]/g, "").trim();
 
+    add("cmd", `> ${cmd}`);
+
     wait = false;
     const tr = advanceVm(cmd);
     const raw = (tr.output || "(No output)").trim();
