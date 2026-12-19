@@ -20,7 +20,6 @@ const form = document.getElementById("input-bar");
 const mp = document.getElementById("map-panel");
 
 const settingsPanel = document.getElementById("settings-panel");
-const openSettingsBtn = document.getElementById("open-settings-btn");
 const closeSettingsBtn = document.getElementById("close-settings-btn");
 const saveSettingsBtn = document.getElementById("save-settings-btn");
 
@@ -94,21 +93,22 @@ function persistPrefs() {
 }
 
 function syncSettingsUi() {
-  optRaw.checked = showRaw;
-  optInv.checked = showInv;
-  optItems.checked = showItems;
-  optDirs.checked = showDirs;
-  optArt.checked = autoArt;
-  optMap.checked = !mp.classList.contains("hidden");
-  resetConfirm.classList.add("hidden");
+  if (optRaw) optRaw.checked = showRaw;
+  if (optInv) optInv.checked = showInv;
+  if (optItems) optItems.checked = showItems;
+  if (optDirs) optDirs.checked = showDirs;
+  if (optArt) optArt.checked = autoArt;
+  if (optMap && mp) optMap.checked = !mp.classList.contains("hidden");
+  if (resetConfirm) resetConfirm.classList.add("hidden");
 }
 
 function setSettingsOpen(open) {
+  if (!settingsPanel) return;
   if (open) {
     syncSettingsUi();
     settingsPanel.classList.remove("hidden");
   } else {
-    resetConfirm.classList.add("hidden");
+    if (resetConfirm) resetConfirm.classList.add("hidden");
     settingsPanel.classList.add("hidden");
   }
 }
@@ -116,13 +116,13 @@ function setSettingsOpen(open) {
 function buildHelpText() {
   return [
     "【表示・操作コマンド】",
+    "・設定（settings / config）：表示切替・SAVE・LOAD・ROMの変更・RESET パネルを開く",
     "・ヘルプ（help / ? / ？）：この案内を表示",
     "・ジェミニ [質問]：VMを進めずにGeminiへ相談・雑談",
     "・言語 [言語名/自動]：翻訳言語を変更（現在: " + getLangLabel() + "）",
     "  例：「言語 日本語」「言語 英語」「言語 韓国語」「言語 自動」「lang en」「lang auto」",
     "・絵を見る / 絵を再生成：現在の場面の挿絵を表示／再取得",
     "・マップ解析：実測グラフと参照マップの差分を表示",
-    "・表示切替／ROMの変更／SAVE／LOAD／RESET は左下の「設定」から操作できます。",
     "",
     "【基本的な英語コマンド（そのまま入力OK）】",
     "・n / s / e / w ：北 / 南 / 東 / 西へ移動",
@@ -425,31 +425,28 @@ async function handleResetConfirmed() {
   showSetupCard("このROMの進行データをRESETしました。ROMを再選択してください。");
 }
 
-openSettingsBtn.addEventListener("click", () => {
-  const willOpen = settingsPanel.classList.contains("hidden");
-  setSettingsOpen(willOpen);
-});
+closeSettingsBtn?.addEventListener("click", () => setSettingsOpen(false));
 
-closeSettingsBtn.addEventListener("click", () => setSettingsOpen(false));
-
-saveSettingsBtn.addEventListener("click", () => {
-  showRaw = optRaw.checked;
-  showInv = optInv.checked;
-  showItems = optItems.checked;
-  showDirs = optDirs.checked;
-  autoArt = optArt.checked;
-  if (optMap.checked) {
-    mp.classList.remove("hidden");
-    mapEngine.render();
-  } else {
-    mp.classList.add("hidden");
+saveSettingsBtn?.addEventListener("click", () => {
+  showRaw = Boolean(optRaw?.checked);
+  showInv = Boolean(optInv?.checked);
+  showItems = Boolean(optItems?.checked);
+  showDirs = Boolean(optDirs?.checked);
+  autoArt = Boolean(optArt?.checked);
+  if (mp) {
+    if (optMap?.checked) {
+      mp.classList.remove("hidden");
+      mapEngine.render();
+    } else {
+      mp.classList.add("hidden");
+    }
   }
   persistPrefs();
   setSettingsOpen(false);
   add("system", "設定を一括保存しました。");
 });
 
-changeRomBtn.addEventListener("click", () => {
+changeRomBtn?.addEventListener("click", () => {
   setSettingsOpen(false);
   resetSessionState({ keepBox: false });
   romId = null;
@@ -457,26 +454,26 @@ changeRomBtn.addEventListener("click", () => {
   showSetupCard("新しいROMを選択してください（他ROMのデータは保持されます）。");
 });
 
-saveBtn.addEventListener("click", () => {
+saveBtn?.addEventListener("click", () => {
   handleSave();
   setSettingsOpen(false);
 });
 
-loadBtn.addEventListener("click", () => {
+loadBtn?.addEventListener("click", () => {
   handleLoad();
   setSettingsOpen(false);
 });
 
-resetBtn.addEventListener("click", () => {
-  resetConfirm.classList.toggle("hidden");
+resetBtn?.addEventListener("click", () => {
+  resetConfirm?.classList.toggle("hidden");
 });
 
-resetYesBtn.addEventListener("click", () => {
+resetYesBtn?.addEventListener("click", () => {
   handleResetConfirmed();
 });
 
-resetNoBtn.addEventListener("click", () => {
-  resetConfirm.classList.add("hidden");
+resetNoBtn?.addEventListener("click", () => {
+  resetConfirm?.classList.add("hidden");
 });
 
 form.addEventListener("submit", async (e) => {
@@ -486,6 +483,12 @@ form.addEventListener("submit", async (e) => {
   inp.value = "";
   setSettingsOpen(false);
   const l = t.toLowerCase();
+
+  if (t === "設定" || l === "settings" || l === "config" || l === "option") {
+    add("user", t);
+    setSettingsOpen(true);
+    return;
+  }
 
   const geminiMatch = t.match(/^(?:ジェミニ|gemini)[、,\s:：～~ー-]*\s*(.+)$/i);
   if (geminiMatch) {
@@ -534,7 +537,7 @@ form.addEventListener("submit", async (e) => {
   if (t === "ロード" || l === "load") { add("user", t); handleLoad(); return; }
   if (t === "最初から" || l === "reset") {
     setSettingsOpen(true);
-    resetConfirm.classList.remove("hidden");
+    resetConfirm?.classList.remove("hidden");
     return;
   }
 
