@@ -164,18 +164,105 @@ function add(role, text) {
   return d;
 }
 
+function isEmptyMemoValue(val) {
+  const v = (val || "").trim();
+  return !v || /^(?:なし|無し|none|nil|不明|未確認|[-—])$/i.test(v);
+}
+
+function applyDirsFromMap(rep, targetRoomId) {
+  if (!showDirs) return rep;
+  const dirsText = mapEngine.getAvailableDirsText(targetRoomId);
+  if (!dirsText || dirsText === "未確認") return rep;
+
+  if (/^[・\-*]\s*移動できそうな方角[:：].*$/m.test(rep)) {
+    return rep.replace(
+      /^[・\-*]\s*移動できそうな方角[:：].*$/m,
+      `・移動できそうな方角：${dirsText}`
+    );
+  }
+  if (/【状況メモ】/m.test(rep)) {
+    return rep.replace(
+      /【状況メモ】[^\n]*/m,
+      (m) => `${m}\n・移動できそうな方角：${dirsText}`
+    );
+  }
+  return `${rep}\n【状況メモ】\n・移動できそうな方角：${dirsText}`;
+}
+
 function filterReply(rep) {
   let o = (rep || "").replace(/^(?:CMD|現在の現在地)[:：][^\n]*\n?/gim, "");
   if (!isEnglishMode() && !showRaw) {
     o = o.replace(/(?:^|\n)【原文】[^\n]*\n[\s\S]*?(?=\n【[^】]+】|$)/g, "");
   }
-  const lines = o.split("\n").filter((ln) => {
-    if (!showInv && /^[・\-*]\s*持ち物[:：]/.test(ln)) return false;
-    if (!showItems && /^[・\-*]\s*目につく物[:：]/.test(ln)) return false;
-    if (!showDirs && /^[・\-*]\s*移動できそうな方角[:：]/.test(ln)) return false;
-    return true;
-  });
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+
+  const lines = o.split("\n");
+  const out = [];
+  let inMemo = false;
+  let memoItems = [];
+
+  const flushMemo = () => {
+    if (memoItems.length > 0) {
+      out.push("【状況メモ】", ...memoItems);
+    }
+    memoItems = [];
+    inMemo = false;
+  };
+
+  for (const ln of lines) {
+    if (/^【状況メモ】\s*$/.test(ln.trim())) {
+      flushMemo();
+      inMemo = true;
+      continue;
+    }
+
+    if (/^【[^】]+】\s*$/.test(ln.trim())) {
+      flushMemo();
+      out.push(ln);
+      continue;
+    }
+
+    const invMatch = ln.match(/^[・\-*]\s*持ち物[:：]\s*(.*)$/);
+    if (invMatch) {
+      if (showInv && !isEmptyMemoValue(invMatch[1])) {
+        memoItems.push(`・持ち物：${invMatch[1].trim()}`);
+      }
+      continue;
+    }
+
+    const itemsMatch = ln.match(/^[・\-*]\s*目につく物[:：]\s*(.*)$/);
+    if (itemsMatch) {
+      if (showItems && !isEmptyMemoValue(itemsMatch[1])) {
+        memoItems.push(`・目につく物：${itemsMatch[1].trim()}`);
+      }
+      continue;
+    }
+
+    const dirsMatch = ln.match(/^[・\-*]\s*移動できそうな方角[:：]\s*(.*)$/);
+    if (dirsMatch) {
+      if (showDirs && !isEmptyMemoValue(dirsMatch[1])) {
+        memoItems.push(`・移動できそうな方角：${dirsMatch[1].trim()}`);
+      }
+      continue;
+    }
+
+    if (/^[・\-*]\s*現在地[:：]/.test(ln)) {
+      continue;
+    }
+
+    if (inMemo && ln.trim() === "") {
+      flushMemo();
+      continue;
+    }
+
+    if (inMemo) {
+      if (!isEmptyMemoValue(ln)) memoItems.push(ln);
+    } else {
+      out.push(ln);
+    }
+  }
+
+  flushMemo();
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 async function gem(sys, prompt) {
@@ -351,22 +438,25 @@ function showSetupCard(notice = "APIキーとROMを選択してください。")
     roomId = initialMove.roomId || "west-of-house";
     roomName = initialMove.roomName || "West of House";
 
+    const knownDirs = mapEngine.getAvailableDirsText(roomId);
     const sys = [
       `Write the 【訳文】 section strictly in ${getLangLabel()}. Do not mix other languages in 【訳文】.`,
       "Do NOT output CMD: or 現在の現在地: lines.",
+      "Do NOT include 現在地 inside 【状況メモ】.",
+      `Known exits from map: ${knownDirs}`,
       "Format:",
       "【原文】",
       "【訳文】",
       "【状況メモ】",
-      `・現在地：${roomName}`,
-      "・持ち物：なし",
+      "・持ち物：",
       "・目につく物：",
-      "・移動できそうな方角："
+      `・移動できそうな方角：${knownDirs}`
     ].join("\n");
 
     const rep = await gem(sys, raw);
     if (autoArt) await art(raw, roomId, roomName);
-    const filtered = filterReply(rep);
+    const merged = applyDirsFromMap(rep, roomId);
+    const filtered = filterReply(merged);
     add("ai", filtered);
     recentHistory.push({ role: "ai", text: filtered });
 
@@ -566,15 +656,16 @@ form.addEventListener("submit", async (e) => {
     const tr = advanceVm(cmd);
     const raw = (tr.output || "(No output)").trim();
     const targetLang = getLangLabel();
+    const knownDirs = mapEngine.getAvailableDirsText(roomId);
 
     const sys = [
       `Write 【訳文】 strictly in ${targetLang}. Do not mix other languages in 【訳文】.`,
       "Do NOT output CMD: or 現在の現在地: lines.",
-      `If the location did not change, keep ・現在地 as ${roomName}.`,
+      "Do NOT include 現在地 inside 【状況メモ】.",
+      `Known exits from map: ${knownDirs}`,
       "【原文】",
       "【訳文】",
       "【状況メモ】",
-      "・現在地：",
       "・持ち物：",
       "・目につく物：",
       "・移動できそうな方角："
@@ -584,10 +675,9 @@ form.addEventListener("submit", async (e) => {
     const rep = await gem(sys, prompt);
     ld.remove();
 
-    const m = rep.match(/・現在地[:：]\s*([^\n]+)/);
-    const rawRoom = m ? m[1].trim() : null;
+    const firstLineRoom = raw.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || roomName;
     const prevRoomId = roomId;
-    const moveRes = await mapEngine.recordMove({ rawRoomName: rawRoom, prevRoomId, cmd });
+    const moveRes = await mapEngine.recordMove({ rawRoomName: firstLineRoom, prevRoomId, cmd });
 
     if (moveRes.roomId) {
       roomId = moveRes.roomId;
@@ -599,7 +689,8 @@ form.addEventListener("submit", async (e) => {
       await art(raw, roomId, roomName);
     }
 
-    const filtered = filterReply(rep);
+    const merged = applyDirsFromMap(rep, roomId);
+    const filtered = filterReply(merged);
     add("ai", filtered);
     recentHistory.push({ role: "user", text: t }, { role: "ai", text: filtered });
 
