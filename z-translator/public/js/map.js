@@ -15,21 +15,6 @@ const DIR_OFFSETS = {
   out: { x: 1, y: 0 }
 };
 
-const DIR_LABELS = {
-  n: "北 (n)",
-  s: "南 (s)",
-  e: "東 (e)",
-  w: "西 (w)",
-  ne: "北東 (ne)",
-  nw: "北西 (nw)",
-  se: "南東 (se)",
-  sw: "南西 (sw)",
-  u: "上 (u)",
-  d: "下 (d)",
-  in: "中へ (in)",
-  out: "外へ (out)"
-};
-
 function normalizeText(str) {
   return (str || "")
     .replace(/[（(].*?[）)]/g, "")
@@ -150,33 +135,6 @@ export class MapEngine {
     return this.ref?.rooms?.[roomId]?.artHint || null;
   }
 
-  /** マップ情報（参照エッジ＋実測エッジ）から現在地の方角候補を返す */
-  getAvailableDirs(roomId = this.currentRoomId) {
-    if (!roomId) return [];
-    const dirs = new Set();
-
-    if (Array.isArray(this.ref?.edges)) {
-      for (const e of this.ref.edges) {
-        if (e.from === roomId && e.dir) dirs.add(e.dir);
-      }
-    }
-
-    for (const e of this.edges) {
-      if (e.from === roomId && e.dir && !e.mismatch) dirs.add(e.dir);
-    }
-
-    return [...dirs].map((d) => ({
-      code: d,
-      label: DIR_LABELS[d] || d
-    }));
-  }
-
-  getAvailableDirsText(roomId = this.currentRoomId) {
-    const list = this.getAvailableDirs(roomId);
-    if (!list.length) return "未確認";
-    return list.map((item) => item.label).join("、");
-  }
-
   async recordMove({ rawRoomName, prevRoomId, cmd }) {
     const resolved = this.resolveRoom(rawRoomName);
     if (!resolved) return { moved: false, roomId: this.currentRoomId };
@@ -238,14 +196,12 @@ export class MapEngine {
     const edgeCount = this.edges.length;
     const mismatchCount = this.mismatches.length;
     const refMode = this.ref ? `参照あり (${this.ref.meta?.game || "zork1"})` : "実測のみ";
-    const dirsText = this.getAvailableDirsText(this.currentRoomId);
     return [
       "【マップ解析】",
       `・モード: ${refMode}`,
       `・訪問部屋数: ${visitedCount}`,
       `・記録エッジ数: ${edgeCount}`,
-      `・参照との不一致: ${mismatchCount}`,
-      `・現在地の候補方角: ${dirsText}`
+      `・参照との不一致: ${mismatchCount}`
     ].join("\n");
   }
 
