@@ -79,6 +79,13 @@ const getLangLabel = () => {
   }
 };
 
+function syncPlaceholder() {
+  if (!inp) return;
+  inp.placeholder = isEnglishMode()
+    ? "e.g. help / gemini~ / setting"
+    : "例：ヘルプ / ジェミニ～ / 設定";
+}
+
 function persistPrefs() {
   saveGlobalPrefs({
     geminiApiKey: apiKey,
@@ -116,7 +123,7 @@ function setSettingsOpen(open) {
 function buildHelpText() {
   return [
     "【表示・操作コマンド】",
-    "・設定（settings / config）：表示切替・SAVE・LOAD・ROMの変更・RESET パネルを開く",
+    "・設定（setting / settings / config / option）：表示切替・SAVE・LOAD・ROMの変更・RESET パネルを開く",
     "・ヘルプ（help / ? / ？）：この案内を表示",
     "・ジェミニ [質問]：VMを進めずにGeminiへ相談・雑談",
     "・言語 [言語名/自動]：翻訳言語を変更（現在: " + getLangLabel() + "）",
@@ -484,7 +491,10 @@ form.addEventListener("submit", async (e) => {
   setSettingsOpen(false);
   const l = t.toLowerCase();
 
-  if (t === "設定" || l === "settings" || l === "config" || l === "option") {
+  if (
+    t === "設定" ||
+    /^(?:settings?|config|options?|preferences?)$/i.test(l)
+  ) {
     add("user", t);
     setSettingsOpen(true);
     return;
@@ -517,6 +527,7 @@ form.addEventListener("submit", async (e) => {
     else if (/^(韓国語|ko)$/i.test(v)) langOverride = "ko-KR";
     else langOverride = v;
     persistPrefs();
+    syncPlaceholder();
     add("system", `翻訳言語を変更しました（現在: ${getLangLabel()}）`);
     return;
   }
@@ -610,4 +621,5 @@ form.addEventListener("submit", async (e) => {
   }
 });
 
+syncPlaceholder();
 showSetupCard();
