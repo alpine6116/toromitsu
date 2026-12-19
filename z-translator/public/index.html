@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Z-translator</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="top-bar">
+  <span class="rom-badge" id="rom-badge">ROM未読込</span>
+  <button type="button" id="change-rom-btn">ROM変更</button>
+</div>
+<div id="map-panel" class="hidden">
+  <div class="map-status-bar" id="map-status"></div>
+  <div id="map-viewport">
+    <div id="map-canvas">
+      <svg id="map-lines" viewBox="0 0 1600 1600"></svg>
+    </div>
+  </div>
+</div>
+<div id="chat-box"></div>
+<form id="input-bar">
+  <input id="user-input" disabled autocomplete="off" placeholder="日本語で入力（ヘルプ / ジェミニ〜 / 絵を見る）">
+</form>
+<script src="./jszm.js"></script>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

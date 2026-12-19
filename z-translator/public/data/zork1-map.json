@@ -1,0 +1,191 @@
+{
+  "$schema": "z-translator-map-ref/v1",
+  "meta": {
+    "game": "zork1",
+    "title": "Zork I: The Great Underground Empire",
+    "version": "1.0.0",
+    "coordinateUnit": "grid",
+    "defaultGridStep": 160,
+    "notes": "地上〜家の中〜地下入口の初期リファレンス。実測VM出力を優先し、正規化・遷移検証・挿絵ヒントに利用する。"
+  },
+  "rooms": {
+    "west-of-house": {
+      "id": "west-of-house",
+      "canonicalName": "West of House",
+      "aliases": ["家の西", "一軒家の西側", "West of the House", "House West"],
+      "region": "surface",
+      "coords": { "x": 0, "y": 0, "z": 0 },
+      "flags": { "requiresLight": false, "isMaze": false, "isHub": true },
+      "artHint": {
+        "subject": "An eerie colonial white wooden house standing in a dark overgrown grassy field at dusk, front door heavily boarded shut with nailed wooden planks, a weathered small metal mailbox on a wooden post in the left foreground, dense dark forest silhouettes along the horizon, brooding twilight storm clouds, deep charcoal shadows.",
+        "lockKey": "west-of-house"
+      }
+    },
+    "north-of-house": {
+      "id": "north-of-house",
+      "canonicalName": "North of House",
+      "aliases": ["家の北", "North of the House"],
+      "region": "surface",
+      "coords": { "x": 1, "y": -1, "z": 0 },
+      "flags": { "requiresLight": false, "isMaze": false, "isHub": false },
+      "artHint": {
+        "subject": "North side of a weathered white colonial wooden house at dusk, all windows heavily boarded up with nailed planks, dark forest path leading north, moody twilight sky, deep ink shadows.",
+        "lockKey": "north-of-house"
+      }
+    },
+    "south-of-house": {
+      "id": "south-of-house",
+      "canonicalName": "South of House",
+      "aliases": ["家の南", "South of the House"],
+      "region": "surface",
+      "coords": { "x": 1, "y": 1, "z": 0 },
+      "flags": { "requiresLight": false, "isMaze": false, "isHub": false },
+      "artHint": {
+        "subject": "South side of an old white wooden house at twilight, boarded windows, dense dark woods to the south, overgrown grass, heavy cross-hatched shadows.",
+        "lockKey": "south-of-house"
+      }
+    },
+    "behind-house": {
+      "id": "behind-house",
+      "canonicalName": "Behind House",
+      "aliases": ["家の裏", "Behind the House", "East of House"],
+      "region": "surface",
+      "coords": { "x": 2, "y": 0, "z": 0 },
+      "flags": { "requiresLight": false, "isMaze": false, "isHub": true },
+      "artHint": {
+        "subject": "Back of a colonial white wooden house at dusk, a small slightly ajar window in one corner, a narrow dirt path winding east into a dark ominous forest, twilight clouds, heavy ink shading.",
+        "lockKey": "behind-house"
+      }
+    },
+    "forest-path": {
+      "id": "forest-path",
+      "canonicalName": "Forest Path",
+      "aliases": ["森の小道", "Path in the Forest"],
+      "region": "surface",
+      "coords": { "x": 1, "y": -2, "z": 0 },
+      "flags": { "requiresLight": false, "isMaze": false, "isHub": false },
+      "artHint": {
+        "subject": "A winding forest path flanked by tall gnarled trees and thick undergrowth at dusk, a large climbable tree towering overhead, moody dark shadows.",
+        "lockKey": "forest-path"
+      }
+    },
+    "up-a-tree": {
+      "id": "up-a-tree",
+      "canonicalName": "Up a Tree",
+      "aliases": ["木の上", "In a Tree"],
+      "region": "surface",
+      "coords": { "x": 1, "y": -2, "z": 1 },
+      "flags": { "requiresLight": false, "isMaze": false, "isHub": false },
+      "artHint": {
+        "subject": "High up on a sturdy dark tree branch overlooking a gloomy forest canopy at twilight, a small bird's nest tucked in the twigs, brooding cloudy sky.",
+        "lockKey": "up-a-tree"
+      }
+    },
+    "clearing-east": {
+      "id": "clearing-east",
+      "canonicalName": "Clearing",
+      "aliases": ["空き地", "Forest Clearing"],
+      "region": "surface",
+      "coords": { "x": 3, "y": 0, "z": 0 },
+      "flags": { "requiresLight": false, "isMaze": false, "isHub": false },
+      "artHint": {
+        "subject": "A small misty clearing surrounded by dense dark forest trees at dusk, scattered fallen leaves on the ground, ominous twilight atmosphere.",
+        "lockKey": "clearing-east"
+      }
+    },
+    "kitchen": {
+      "id": "kitchen",
+      "canonicalName": "Kitchen",
+      "aliases": ["台所", "キッチン"],
+      "region": "house",
+      "coords": { "x": 2, "y": 0, "z": -0.2 },
+      "flags": { "requiresLight": false, "isMaze": false, "isHub": true },
+      "artHint": {
+        "subject": "An old dim colonial kitchen with a wooden table, a slightly open window letting in faint twilight light, a narrow dark staircase leading upward, heavy shadows and vintage woodcut texture.",
+        "lockKey": "kitchen"
+      }
+    },
+    "attic": {
+      "id": "attic",
+      "canonicalName": "Attic",
+      "aliases": ["屋根裏", "屋根裏部屋"],
+      "region": "house",
+      "coords": { "x": 2, "y": 0, "z": 1 },
+      "flags": { "requiresLight": true, "isMaze": false, "isHub": false },
+      "artHint": {
+        "subject": "A cramped pitch-dark dusty wooden attic lit faintly by a dim lantern, a wooden table and coiled rope resting among cobwebs and sloped rafters, heavy chiaroscuro.",
+        "lockKey": "attic"
+      }
+    },
+    "living-room": {
+      "id": "living-room",
+      "canonicalName": "Living Room",
+      "aliases": ["居間", "リビング", "リビングルーム"],
+      "region": "house",
+      "coords": { "x": 1, "y": 0, "z": -0.2 },
+      "flags": { "requiresLight": false, "isMaze": false, "isHub": true },
+      "artHint": {
+        "subject": "A shadowy colonial living room with a wooden trophy case, a heavy rug on the floor hiding a trap door, a boarded front door, and a dim brass lantern, moody engraving style.",
+        "lockKey": "living-room"
+      }
+    },
+    "cellar": {
+      "id": "cellar",
+      "canonicalName": "Cellar",
+      "aliases": ["地下室", "セラー"],
+      "region": "underground",
+      "coords": { "x": 1, "y": 0, "z": -1 },
+      "flags": { "requiresLight": true, "isMaze": false, "isHub": true },
+      "artHint": {
+        "subject": "A damp dark stone cellar with rough-hewn walls, a steep wooden crawlway above, narrow stone passageways leading into blackness, stark chiaroscuro engraving.",
+        "lockKey": "cellar"
+      }
+    },
+    "troll-room": {
+      "id": "troll-room",
+      "canonicalName": "The Troll Room",
+      "aliases": ["トロールの部屋", "Troll Room"],
+      "region": "underground",
+      "coords": { "x": 1, "y": -1, "z": -1 },
+      "flags": { "requiresLight": true, "isMaze": false, "isHub": true },
+      "artHint": {
+        "subject": "A grim underground stone chamber smeared with dark stains, low vaulted ceiling, passages branching in four directions into deep darkness, oppressive vintage woodcut shading.",
+        "lockKey": "troll-room"
+      }
+    }
+  },
+  "edges": [
+    { "id": "woh:n->noh", "from": "west-of-house", "dir": "n", "to": "north-of-house", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "woh:s->soh", "from": "west-of-house", "dir": "s", "to": "south-of-house", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "noh:w->woh", "from": "north-of-house", "dir": "w", "to": "west-of-house", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "noh:e->bh", "from": "north-of-house", "dir": "e", "to": "behind-house", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "noh:n->fp", "from": "north-of-house", "dir": "n", "to": "forest-path", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "soh:w->woh", "from": "south-of-house", "dir": "w", "to": "west-of-house", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "soh:e->bh", "from": "south-of-house", "dir": "e", "to": "behind-house", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "bh:n->noh", "from": "behind-house", "dir": "n", "to": "north-of-house", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "bh:s->soh", "from": "behind-house", "dir": "s", "to": "south-of-house", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "bh:e->ce", "from": "behind-house", "dir": "e", "to": "clearing-east", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "bh:in->k", "from": "behind-house", "dir": "in", "to": "kitchen", "type": "conditional", "oneWay": false, "conditions": ["window_open"] },
+    { "id": "bh:w->k", "from": "behind-house", "dir": "w", "to": "kitchen", "type": "conditional", "oneWay": false, "conditions": ["window_open"] },
+    { "id": "fp:s->noh", "from": "forest-path", "dir": "s", "to": "north-of-house", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "fp:u->uat", "from": "forest-path", "dir": "u", "to": "up-a-tree", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "uat:d->fp", "from": "up-a-tree", "dir": "d", "to": "forest-path", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "ce:w->bh", "from": "clearing-east", "dir": "w", "to": "behind-house", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "k:e->bh", "from": "kitchen", "dir": "e", "to": "behind-house", "type": "conditional", "oneWay": false, "conditions": ["window_open"] },
+    { "id": "k:out->bh", "from": "kitchen", "dir": "out", "to": "behind-house", "type": "conditional", "oneWay": false, "conditions": ["window_open"] },
+    { "id": "k:u->att", "from": "kitchen", "dir": "u", "to": "attic", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "k:w->lr", "from": "kitchen", "dir": "w", "to": "living-room", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "att:d->k", "from": "attic", "dir": "d", "to": "kitchen", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "lr:e->k", "from": "living-room", "dir": "e", "to": "kitchen", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "lr:d->cel", "from": "living-room", "dir": "d", "to": "cellar", "type": "conditional", "oneWay": true, "conditions": ["rug_moved", "trapdoor_open"] },
+    { "id": "cel:n->tr", "from": "cellar", "dir": "n", "to": "troll-room", "type": "normal", "oneWay": false, "conditions": [] },
+    { "id": "tr:s->cel", "from": "troll-room", "dir": "s", "to": "cellar", "type": "normal", "oneWay": false, "conditions": [] }
+  ],
+  "dynamicGroups": {
+    "maze": {
+      "roomIds": [],
+      "layoutMode": "cluster",
+      "disableAutoCoords": true
+    }
+  }
+}
