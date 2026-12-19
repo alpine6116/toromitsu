@@ -26,7 +26,6 @@ const saveSettingsBtn = document.getElementById("save-settings-btn");
 const optRaw = document.getElementById("opt-raw");
 const optInv = document.getElementById("opt-inv");
 const optItems = document.getElementById("opt-items");
-const optDirs = document.getElementById("opt-dirs");
 const optArt = document.getElementById("opt-art");
 const optMap = document.getElementById("opt-map");
 
@@ -51,7 +50,6 @@ let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
 let showInv = Boolean(prefs.showInv);
 let showItems = Boolean(prefs.showItems);
-let showDirs = prefs.showDirs !== undefined ? prefs.showDirs : true;
 
 let romId = null;
 let romName = "";
@@ -93,8 +91,7 @@ function persistPrefs() {
     autoArt,
     showRaw,
     showInv,
-    showItems,
-    showDirs
+    showItems
   });
   if (apiKey) localStorage.setItem("gemini_zork_api_key", apiKey);
 }
@@ -103,7 +100,6 @@ function syncSettingsUi() {
   if (optRaw) optRaw.checked = showRaw;
   if (optInv) optInv.checked = showInv;
   if (optItems) optItems.checked = showItems;
-  if (optDirs) optDirs.checked = showDirs;
   if (optArt) optArt.checked = autoArt;
   if (optMap && mp) optMap.checked = !mp.classList.contains("hidden");
   if (resetConfirm) resetConfirm.classList.add("hidden");
@@ -135,7 +131,7 @@ function buildHelpText() {
     "・n / s / e / w ：北 / 南 / 東 / 西へ移動",
     "・ne / nw / se / sw ：斜め移動",
     "・u / d ：上へ / 下へ（climb tree なども可）",
-    "・look（l）：現在の場所を詳しく見る",
+    "・look（l）：現在の場所を詳しく見る（自動挿絵ON時は画像を表示）",
     "・inventory（i）：持ち物を確認する",
     "・open [物]：開ける（例: open mailbox）",
     "・close [物]：閉める",
@@ -175,6 +171,10 @@ function isMovementCmd(cmd) {
   );
 }
 
+function isLookCmd(cmd) {
+  return /^(?:look|l|look\s+around)$/i.test((cmd || "").trim());
+}
+
 function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
   if (!isMovementCmd(cmd)) return fallbackRoom;
   const firstLine = (raw || "")
@@ -184,7 +184,6 @@ function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
     .find(Boolean);
   if (!firstLine) return fallbackRoom;
 
-  // 行動結果・エラー・持ち物表示などは部屋名ではない
   if (
     firstLine.length > 40 ||
     /[.!?]$/.test(firstLine) ||
@@ -193,26 +192,6 @@ function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
     return fallbackRoom;
   }
   return firstLine;
-}
-
-function applyDirsFromMap(rep, targetRoomId, didMove) {
-  if (!showDirs || !didMove) return rep;
-  const dirsText = mapEngine.getAvailableDirsText(targetRoomId);
-  if (!dirsText || dirsText === "未確認") return rep;
-
-  if (/^>?\s*[・\-*]\s*移動できそうな方角[:：].*$/m.test(rep)) {
-    return rep.replace(
-      /^>?\s*[・\-*]\s*移動できそうな方角[:：].*$/m,
-      `・移動できそうな方角：${dirsText}`
-    );
-  }
-  if (/^>?\s*【状況メモ】/m.test(rep)) {
-    return rep.replace(
-      /^>?\s*【状況メモ】[^\n]*/m,
-      (m) => `${m}\n・移動できそうな方角：${dirsText}`
-    );
-  }
-  return `${rep}\n【状況メモ】\n・移動できそうな方角：${dirsText}`;
 }
 
 function filterReply(rep) {
@@ -268,15 +247,7 @@ function filterReply(rep) {
       continue;
     }
 
-    const dirsMatch = ln.match(/^[・\-*]\s*移動できそうな方角[:：]\s*(.*)$/);
-    if (dirsMatch) {
-      if (showDirs && !isEmptyMemoValue(dirsMatch[1])) {
-        memoItems.push(`・移動できそうな方角：${dirsMatch[1].trim()}`);
-      }
-      continue;
-    }
-
-    if (/^[・\-*]\s*現在地[:：]/.test(ln)) {
+    if (/^[・\-*]\s*(?:現在地|移動できそうな方角)[:：]/.test(ln)) {
       continue;
     }
 
@@ -471,26 +442,22 @@ function showSetupCard(notice = "APIキーとROMを選択してください。")
     roomId = initialMove.roomId || "west-of-house";
     roomName = initialMove.roomName || "West of House";
 
-    const knownDirs = mapEngine.getAvailableDirsText(roomId);
     const sys = [
       `Write the 【訳文】 section strictly in ${getLangLabel()}. Do not mix other languages in 【訳文】.`,
       "Do NOT output CMD:, 現在の現在地:, or > lines.",
-      "Do NOT include 現在地 inside 【状況メモ】.",
+      "Do NOT include 現在地 or 移動できそうな方角 inside 【状況メモ】.",
       "Only include 【状況メモ】 if there are non-empty items.",
-      `Known exits from map: ${knownDirs}`,
       "Format:",
       "【原文】",
       "【訳文】",
       "【状況メモ】",
       "・持ち物：",
-      "・目につく物：",
-      `・移動できそうな方角：${knownDirs}`
+      "・目につく物："
     ].join("\n");
 
     const rep = await gem(sys, raw);
     if (autoArt) await art(raw, roomId, roomName);
-    const merged = applyDirsFromMap(rep, roomId, true);
-    const filtered = filterReply(merged);
+    const filtered = filterReply(rep);
     add("ai", filtered);
     recentHistory.push({ role: "ai", text: filtered });
 
@@ -562,7 +529,6 @@ saveSettingsBtn?.addEventListener("click", () => {
   showRaw = Boolean(optRaw?.checked);
   showInv = Boolean(optInv?.checked);
   showItems = Boolean(optItems?.checked);
-  showDirs = Boolean(optDirs?.checked);
   autoArt = Boolean(optArt?.checked);
   if (mp) {
     if (optMap?.checked) {
@@ -690,20 +656,17 @@ form.addEventListener("submit", async (e) => {
     const tr = advanceVm(cmd);
     const raw = (tr.output || "(No output)").trim();
     const targetLang = getLangLabel();
-    const knownDirs = mapEngine.getAvailableDirsText(roomId);
 
     const sys = [
       `Write 【訳文】 strictly in ${targetLang}. Do not mix other languages in 【訳文】.`,
       "Do NOT output CMD:, 現在の現在地:, or > lines.",
-      "Do NOT include 現在地 inside 【状況メモ】.",
+      "Do NOT include 現在地 or 移動できそうな方角 inside 【状況メモ】.",
       "Only include 【状況メモ】 if there are non-empty items.",
-      `Known exits from map: ${knownDirs}`,
       "【原文】",
       "【訳文】",
       "【状況メモ】",
       "・持ち物：",
-      "・目につく物：",
-      `・移動できそうな方角：${knownDirs}`
+      "・目につく物："
     ].join("\n");
 
     const prompt = `Context CMD: ${cmd}\nContext current room: ${roomName}\n\nVM Output:\n${raw}`;
@@ -720,12 +683,11 @@ form.addEventListener("submit", async (e) => {
     }
     scene = raw;
 
-    if (autoArt && moveRes.moved) {
+    if (autoArt && (moveRes.moved || isLookCmd(cmd))) {
       await art(raw, roomId, roomName);
     }
 
-    const merged = applyDirsFromMap(rep, roomId, moveRes.moved);
-    const filtered = filterReply(merged);
+    const filtered = filterReply(rep);
     add("ai", filtered);
     recentHistory.push({ role: "user", text: t }, { role: "ai", text: filtered });
 
