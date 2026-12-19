@@ -176,7 +176,7 @@ function isLookCmd(cmd) {
 }
 
 function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
-  if (!isMovementCmd(cmd)) return fallbackRoom;
+  if (!isMovementCmd(cmd) && !isLookCmd(cmd)) return fallbackRoom;
   const firstLine = (raw || "")
     .replace(/^>\s*/gm, "")
     .split(/\r?\n/)
@@ -444,6 +444,7 @@ function showSetupCard(notice = "APIキーとROMを選択してください。")
 
     const sys = [
       `Write the 【訳文】 section strictly in ${getLangLabel()}. Do not mix other languages in 【訳文】.`,
+      `On the FIRST line inside 【訳文】, display the translated room name followed by the original English room name in parentheses, e.g. 訳名 (${roomName}).`,
       "Do NOT output CMD:, 現在の現在地:, or > lines.",
       "Do NOT include 現在地 or 移動できそうな方角 inside 【状況メモ】.",
       "Only include 【状況メモ】 if there are non-empty items.",
@@ -657,8 +658,22 @@ form.addEventListener("submit", async (e) => {
     const raw = (tr.output || "(No output)").trim();
     const targetLang = getLangLabel();
 
+    const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
+    const prevRoomId = roomId;
+    const moveRes = await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
+
+    if (moveRes.roomId) {
+      roomId = moveRes.roomId;
+      roomName = moveRes.roomName || roomName;
+    }
+    scene = raw;
+
+    const showRoomHeader = moveRes.moved || isLookCmd(cmd);
     const sys = [
       `Write 【訳文】 strictly in ${targetLang}. Do not mix other languages in 【訳文】.`,
+      showRoomHeader
+        ? `On the FIRST line inside 【訳文】, display the translated room name followed by the original English room name in parentheses, e.g. 訳名 (${roomName}).`
+        : "Do NOT add a room title line if the VM output is just an action result.",
       "Do NOT output CMD:, 現在の現在地:, or > lines.",
       "Do NOT include 現在地 or 移動できそうな方角 inside 【状況メモ】.",
       "Only include 【状況メモ】 if there are non-empty items.",
@@ -672,16 +687,6 @@ form.addEventListener("submit", async (e) => {
     const prompt = `Context CMD: ${cmd}\nContext current room: ${roomName}\n\nVM Output:\n${raw}`;
     const rep = await gem(sys, prompt);
     ld.remove();
-
-    const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
-    const prevRoomId = roomId;
-    const moveRes = await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
-
-    if (moveRes.roomId) {
-      roomId = moveRes.roomId;
-      roomName = moveRes.roomName || roomName;
-    }
-    scene = raw;
 
     if (autoArt && (moveRes.moved || isLookCmd(cmd))) {
       await art(raw, roomId, roomName);
