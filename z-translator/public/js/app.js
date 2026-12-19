@@ -18,8 +18,26 @@ const box = document.getElementById("chat-box");
 const inp = document.getElementById("user-input");
 const form = document.getElementById("input-bar");
 const mp = document.getElementById("map-panel");
-const romBadge = document.getElementById("rom-badge");
+
+const settingsPanel = document.getElementById("settings-panel");
+const openSettingsBtn = document.getElementById("open-settings-btn");
+const closeSettingsBtn = document.getElementById("close-settings-btn");
+const saveSettingsBtn = document.getElementById("save-settings-btn");
+
+const optRaw = document.getElementById("opt-raw");
+const optInv = document.getElementById("opt-inv");
+const optItems = document.getElementById("opt-items");
+const optDirs = document.getElementById("opt-dirs");
+const optArt = document.getElementById("opt-art");
+const optMap = document.getElementById("opt-map");
+
 const changeRomBtn = document.getElementById("change-rom-btn");
+const saveBtn = document.getElementById("save-btn");
+const loadBtn = document.getElementById("load-btn");
+const resetBtn = document.getElementById("reset-btn");
+const resetConfirm = document.getElementById("reset-confirm");
+const resetYesBtn = document.getElementById("reset-yes-btn");
+const resetNoBtn = document.getElementById("reset-no-btn");
 
 const mapEngine = new MapEngine({
   canvasEl: document.getElementById("map-canvas"),
@@ -75,6 +93,26 @@ function persistPrefs() {
   if (apiKey) localStorage.setItem("gemini_zork_api_key", apiKey);
 }
 
+function syncSettingsUi() {
+  optRaw.checked = showRaw;
+  optInv.checked = showInv;
+  optItems.checked = showItems;
+  optDirs.checked = showDirs;
+  optArt.checked = autoArt;
+  optMap.checked = !mp.classList.contains("hidden");
+  resetConfirm.classList.add("hidden");
+}
+
+function setSettingsOpen(open) {
+  if (open) {
+    syncSettingsUi();
+    settingsPanel.classList.remove("hidden");
+  } else {
+    resetConfirm.classList.add("hidden");
+    settingsPanel.classList.add("hidden");
+  }
+}
+
 function buildHelpText() {
   return [
     "【表示・操作コマンド】",
@@ -82,16 +120,9 @@ function buildHelpText() {
     "・ジェミニ [質問]：VMを進めずにGeminiへ相談・雑談",
     "・言語 [言語名/自動]：翻訳言語を変更（現在: " + getLangLabel() + "）",
     "  例：「言語 日本語」「言語 英語」「言語 韓国語」「言語 自動」「lang en」「lang auto」",
-    "・地図を見る / 地図を隠す：探索マップの表示・非表示",
-    "・マップ解析：実測グラフと参照マップの差分を表示",
-    "・原文をオフ / 原文をオン：【原文】の表示切替（※英語モード時は常時表示）",
-    "・持ち物をオン / 持ち物をオフ：状況メモ「持ち物」の表示切替（初期オフ）",
-    "・目につく物をオン / 目につく物をオフ：状況メモ「目につく物」の表示切替（初期オフ）",
-    "・方角をオン / 方角をオフ：状況メモ「移動できそうな方角」の表示切替（初期オン）",
     "・絵を見る / 絵を再生成：現在の場面の挿絵を表示／再取得",
-    "・絵をオフ / 絵をオン：移動時の自動挿絵の切替（初期オン）",
-    "・セーブ / ロード：現在のROM枠へ手動保存・復元",
-    "・最初から：現在のROM枠の進行データを消去して初期設定へ戻る",
+    "・マップ解析：実測グラフと参照マップの差分を表示",
+    "・表示切替／ROMの変更／SAVE／LOAD／RESET は左下の「設定」から操作できます。",
     "",
     "【基本的な英語コマンド（そのまま入力OK）】",
     "・n / s / e / w ：北 / 南 / 東 / 西へ移動",
@@ -286,7 +317,6 @@ function showSetupCard(notice = "APIキーとROMを選択してください。")
     resetSessionState({ keepBox: false });
     romId = nextRomId;
     romName = file.name;
-    romBadge.textContent = `${romName} (${romId.slice(0, 14)})`;
 
     const isZork1 = /zork\s*1|zork1/i.test(romName) || romId.includes("840726");
     await mapEngine.initForRom(romId, "./data/zork1-map.json", isZork1);
@@ -348,12 +378,105 @@ function showSetupCard(notice = "APIキーとROMを選択してください。")
   });
 }
 
+function handleSave() {
+  if (!romId) {
+    add("system", "ROMが未読込です。");
+    return;
+  }
+  const stamp = saveRomSlot(romId, "manual_save", {
+    romName,
+    roomId,
+    roomName,
+    scene,
+    recentHistory: recentHistory.slice(-10)
+  });
+  add("system", stamp ? `このROM枠にSAVEしました（${stamp}）` : "SAVEに失敗しました。");
+}
+
+function handleLoad() {
+  if (!romId) {
+    add("system", "ROMが未読込です。");
+    return;
+  }
+  const data = loadRomSlot(romId, "manual_save");
+  if (!data) {
+    add("system", "このROM枠のSAVEデータはありません。");
+    return;
+  }
+  roomId = data.roomId || roomId;
+  roomName = data.roomName || roomName;
+  scene = data.scene || scene;
+  recentHistory = data.recentHistory || [];
+  add("system", `LOADしました（${data.savedAt}）。`);
+}
+
+async function handleResetConfirmed() {
+  setSettingsOpen(false);
+  if (!romId) {
+    resetSessionState({ keepBox: false });
+    showSetupCard();
+    return;
+  }
+  await clearAllForRom(romId);
+  const currentRomId = romId;
+  resetSessionState({ keepBox: false });
+  await mapEngine.initForRom(currentRomId, "./data/zork1-map.json", true);
+  romId = currentRomId;
+  showSetupCard("このROMの進行データをRESETしました。ROMを再選択してください。");
+}
+
+openSettingsBtn.addEventListener("click", () => {
+  const willOpen = settingsPanel.classList.contains("hidden");
+  setSettingsOpen(willOpen);
+});
+
+closeSettingsBtn.addEventListener("click", () => setSettingsOpen(false));
+
+saveSettingsBtn.addEventListener("click", () => {
+  showRaw = optRaw.checked;
+  showInv = optInv.checked;
+  showItems = optItems.checked;
+  showDirs = optDirs.checked;
+  autoArt = optArt.checked;
+  if (optMap.checked) {
+    mp.classList.remove("hidden");
+    mapEngine.render();
+  } else {
+    mp.classList.add("hidden");
+  }
+  persistPrefs();
+  setSettingsOpen(false);
+  add("system", "設定を一括保存しました。");
+});
+
 changeRomBtn.addEventListener("click", () => {
+  setSettingsOpen(false);
   resetSessionState({ keepBox: false });
   romId = null;
   romName = "";
-  romBadge.textContent = "ROM未読込";
   showSetupCard("新しいROMを選択してください（他ROMのデータは保持されます）。");
+});
+
+saveBtn.addEventListener("click", () => {
+  handleSave();
+  setSettingsOpen(false);
+});
+
+loadBtn.addEventListener("click", () => {
+  handleLoad();
+  setSettingsOpen(false);
+});
+
+resetBtn.addEventListener("click", () => {
+  resetConfirm.classList.toggle("hidden");
+});
+
+resetYesBtn.addEventListener("click", () => {
+  handleResetConfirmed();
+});
+
+resetNoBtn.addEventListener("click", () => {
+  resetConfirm.classList.add("hidden");
 });
 
 form.addEventListener("submit", async (e) => {
@@ -361,9 +484,9 @@ form.addEventListener("submit", async (e) => {
   const t = inp.value.trim();
   if (!t) return;
   inp.value = "";
+  setSettingsOpen(false);
   const l = t.toLowerCase();
 
-  // 文頭「ジェミニ」/「gemini」での通常チャット（区切り文字なし・〜付きも許容、VM非進行）
   const geminiMatch = t.match(/^(?:ジェミニ|gemini)[、,\s:：～~ー-]*\s*(.+)$/i);
   if (geminiMatch) {
     const q = geminiMatch[1].trim();
@@ -405,47 +528,13 @@ form.addEventListener("submit", async (e) => {
     add("help", mapEngine.getAnalysisReport());
     return;
   }
-  if (t === "原文をオフ") { showRaw = false; persistPrefs(); add("system", "【原文】を非表示にしました。"); return; }
-  if (t === "原文をオン") { showRaw = true; persistPrefs(); add("system", "【原文】を表示します。"); return; }
-  if (t === "持ち物をオン") { showInv = true; persistPrefs(); add("system", "状況メモ「持ち物」を表示します。"); return; }
-  if (t === "持ち物をオフ") { showInv = false; persistPrefs(); add("system", "状況メモ「持ち物」を非表示にします。"); return; }
-  if (t === "目につく物をオン") { showItems = true; persistPrefs(); add("system", "状況メモ「目につく物」を表示します。"); return; }
-  if (t === "目につく物をオフ") { showItems = false; persistPrefs(); add("system", "状況メモ「目につく物」を非表示にします。"); return; }
-  if (t === "方角をオン") { showDirs = true; persistPrefs(); add("system", "状況メモ「移動できそうな方角」を表示します。"); return; }
-  if (t === "方角をオフ") { showDirs = false; persistPrefs(); add("system", "状況メモ「移動できそうな方角」を非表示にします。"); return; }
   if (t === "絵を見る" || l === "art") { add("user", t); await art(scene, roomId, roomName, { forceRegen: false }); return; }
   if (t === "絵を再生成" || l === "regen art") { add("user", t); await art(scene, roomId, roomName, { forceRegen: true }); return; }
-  if (t === "絵をオフ") { autoArt = false; persistPrefs(); add("system", "自動挿絵OFF"); return; }
-  if (t === "絵をオン") { autoArt = true; persistPrefs(); add("system", "自動挿絵ON"); return; }
-  if (t === "地図を見る" || l === "map") { mp.classList.remove("hidden"); mapEngine.render(); return; }
-  if (t === "地図を隠す") { mp.classList.add("hidden"); return; }
-  if (t === "セーブ" || l === "save") {
-    add("user", t);
-    if (!romId) { add("system", "ROMが未読込です。"); return; }
-    const stamp = saveRomSlot(romId, "manual_save", { romName, roomId, roomName, scene, recentHistory: recentHistory.slice(-10) });
-    add("system", stamp ? `このROM枠にセーブしました（${stamp}）` : "セーブに失敗しました。");
-    return;
-  }
-  if (t === "ロード" || l === "load") {
-    add("user", t);
-    if (!romId) { add("system", "ROMが未読込です。"); return; }
-    const data = loadRomSlot(romId, "manual_save");
-    if (!data) { add("system", "このROM枠の手動セーブはありません。"); return; }
-    roomId = data.roomId || roomId;
-    roomName = data.roomName || roomName;
-    scene = data.scene || scene;
-    recentHistory = data.recentHistory || [];
-    add("system", `手動セーブ（${data.savedAt}）のメモを復元しました。`);
-    return;
-  }
+  if (t === "セーブ" || l === "save") { add("user", t); handleSave(); return; }
+  if (t === "ロード" || l === "load") { add("user", t); handleLoad(); return; }
   if (t === "最初から" || l === "reset") {
-    if (!romId) { showSetupCard(); return; }
-    await clearAllForRom(romId);
-    const currentRomId = romId;
-    resetSessionState({ keepBox: false });
-    await mapEngine.initForRom(currentRomId, "./data/zork1-map.json", true);
-    romId = currentRomId;
-    showSetupCard("このROMの進行データを消去しました。ROMを再選択してください。");
+    setSettingsOpen(true);
+    resetConfirm.classList.remove("hidden");
     return;
   }
 
