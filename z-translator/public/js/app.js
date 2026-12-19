@@ -117,6 +117,23 @@ function setSettingsOpen(open) {
 }
 
 function buildHelpText() {
+  if (isEnglishMode()) {
+    return [
+      "[Commands]",
+      "- setting (settings / config / option): Open Settings panel",
+      "- help (?): Show this help",
+      "- gemini [question]: Chat with Gemini without advancing the game",
+      "- lang [name/auto]: Change translation language (current: " + getLangLabel() + ")",
+      "- art / regen art: Show or regenerate scene illustration",
+      "- map analysis: Show graph vs reference map report",
+      "",
+      "[Basic Zork Commands]",
+      "- n / s / e / w / ne / nw / se / sw / u / d: Move",
+      "- look (l): Examine the current room",
+      "- inventory (i): Check your items",
+      "- open / close / read / examine (x) / take / drop [item]"
+    ].join("\n");
+  }
   return [
     "【表示・操作コマンド】",
     "・設定（setting / settings / config / option）：表示切替・SAVE・LOAD・ROMの変更・RESET パネルを開く",
@@ -210,7 +227,7 @@ function filterReply(rep) {
 
   const flushMemo = () => {
     if (memoItems.length > 0) {
-      out.push("【状況メモ】", ...memoItems);
+      out.push(isEnglishMode() ? "[Status Memo]" : "【状況メモ】", ...memoItems);
     }
     memoItems = [];
     inMemo = false;
@@ -219,7 +236,7 @@ function filterReply(rep) {
   for (const rawLine of lines) {
     const ln = rawLine.replace(/^>\s*/, "").trim();
 
-    if (/^【状況メモ】$/.test(ln)) {
+    if (/^(?:【状況メモ】|\[Status Memo\])$/i.test(ln)) {
       flushMemo();
       inMemo = true;
       continue;
@@ -231,18 +248,20 @@ function filterReply(rep) {
       continue;
     }
 
-    const invMatch = ln.match(/^[・\-*]\s*持ち物[:：]\s*(.*)$/);
+    const invMatch = ln.match(/^[・\-*]\s*(?:持ち物|Inventory)[:：]\s*(.*)$/i);
     if (invMatch) {
       if (showInv && !isEmptyMemoValue(invMatch[1])) {
-        memoItems.push(`・持ち物：${invMatch[1].trim()}`);
+        const label = isEnglishMode() ? "Inventory" : "持ち物";
+        memoItems.push(`- ${label}: ${invMatch[1].trim()}`);
       }
       continue;
     }
 
-    const itemsMatch = ln.match(/^[・\-*]\s*目につく物[:：]\s*(.*)$/);
+    const itemsMatch = ln.match(/^[・\-*]\s*(?:目につく物|Visible items?)[:：]\s*(.*)$/i);
     if (itemsMatch) {
       if (showItems && !isEmptyMemoValue(itemsMatch[1])) {
-        memoItems.push(`・目につく物：${itemsMatch[1].trim()}`);
+        const label = isEnglishMode() ? "Visible items" : "目につく物";
+        memoItems.push(`- ${label}: ${itemsMatch[1].trim()}`);
       }
       continue;
     }
@@ -288,14 +307,22 @@ async function gem(sys, prompt) {
 
 async function askGeminiFreeChat(question) {
   const ctx = recentHistory.slice(-4).map((h) => `${h.role}: ${h.text}`).join("\n");
-  const sys = [
-    "あなたはZorkなどのテキストアドベンチャーに詳しい案内役です。",
-    "現在はVMのターンを進めない自由チャットモードです。",
-    `回答言語は ${getLangLabel()} にしてください。`,
-    `現在のROM: ${romName || "未選択"} / 現在地: ${roomName}`,
-    scene ? `直近の情景: ${scene.slice(0, 240)}` : ""
-  ].filter(Boolean).join("\n");
-  const prompt = ctx ? `直近の履歴:\n${ctx}\n\n質問: ${question}` : question;
+  const sys = isEnglishMode()
+    ? [
+        "You are a helpful guide for text adventures like Zork.",
+        "This is free chat mode; do not advance the game turn.",
+        `Respond strictly in ${getLangLabel()}.`,
+        `ROM: ${romName || "None"} / Room: ${roomName}`,
+        scene ? `Recent scene: ${scene.slice(0, 240)}` : ""
+      ].filter(Boolean).join("\n")
+    : [
+        "あなたはZorkなどのテキストアドベンチャーに詳しい案内役です。",
+        "現在はVMのターンを進めない自由チャットモードです。",
+        `回答言語は ${getLangLabel()} にしてください。`,
+        `現在のROM: ${romName || "未選択"} / 現在地: ${roomName}`,
+        scene ? `直近の情景: ${scene.slice(0, 240)}` : ""
+      ].filter(Boolean).join("\n");
+  const prompt = ctx ? `Recent history:\n${ctx}\n\nQuestion: ${question}` : question;
   return gem(sys, prompt);
 }
 
@@ -308,7 +335,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     }
   }
 
-  const ld = add("system", "Workers AIで描画中...");
+  const ld = add("system", isEnglishMode() ? "Generating illustration..." : "Workers AIで描画中...");
   try {
     const desc = (s || "").replace(/\s+/g, " ").trim();
     const hint = mapEngine.getArtHint(targetRoomId);
@@ -442,23 +469,29 @@ function showSetupCard(notice = "APIキーとROMを選択してください。")
     roomId = initialMove.roomId || "west-of-house";
     roomName = initialMove.roomName || "West of House";
 
-    const sys = [
-      `Write the 【訳文】 section strictly in ${getLangLabel()}. Do not mix other languages in 【訳文】.`,
-      `On the FIRST line inside 【訳文】, display the translated room name followed by the original English room name in parentheses, e.g. 訳名 (${roomName}).`,
-      "Do NOT output CMD:, 現在の現在地:, or > lines.",
-      "Do NOT include 現在地 or 移動できそうな方角 inside 【状況メモ】.",
-      "Only include 【状況メモ】 if there are non-empty items.",
-      "Format:",
-      "【原文】",
-      "【訳文】",
-      "【状況メモ】",
-      "・持ち物：",
-      "・目につく物："
-    ].join("\n");
-
-    const rep = await gem(sys, raw);
     if (autoArt) await art(raw, roomId, roomName);
-    const filtered = filterReply(rep);
+
+    let filtered;
+    if (isEnglishMode()) {
+      filtered = raw.replace(/^>\s*/gm, "").trim();
+    } else {
+      const sys = [
+        `Write the 【訳文】 section strictly in ${getLangLabel()}. Do not mix other languages in 【訳文】.`,
+        `On the FIRST line inside 【訳文】, display the translated room name followed by the original English room name in parentheses, e.g. 訳名 (${roomName}).`,
+        "Do NOT output CMD:, 現在の現在地:, or > lines.",
+        "Do NOT include 現在地 or 移動できそうな方角 inside 【状況メモ】.",
+        "Only include 【状況メモ】 if there are non-empty items.",
+        "Format:",
+        "【原文】",
+        "【訳文】",
+        "【状況メモ】",
+        "・持ち物：",
+        "・目につく物："
+      ].join("\n");
+      const rep = await gem(sys, raw);
+      filtered = filterReply(rep);
+    }
+
     add("ai", filtered);
     recentHistory.push({ role: "ai", text: filtered });
 
@@ -541,7 +574,7 @@ saveSettingsBtn?.addEventListener("click", () => {
   }
   persistPrefs();
   setSettingsOpen(false);
-  add("system", "設定を一括保存しました。");
+  add("system", isEnglishMode() ? "Settings saved." : "設定を一括保存しました。");
 });
 
 changeRomBtn?.addEventListener("click", () => {
@@ -595,7 +628,7 @@ form.addEventListener("submit", async (e) => {
   if (geminiMatch) {
     const q = geminiMatch[1].trim();
     add("user", t);
-    const ld = add("system", "Geminiに相談中...");
+    const ld = add("system", isEnglishMode() ? "Asking Gemini..." : "Geminiに相談中...");
     try {
       const ans = await askGeminiFreeChat(q);
       ld.remove();
@@ -603,7 +636,7 @@ form.addEventListener("submit", async (e) => {
       recentHistory.push({ role: "user", text: q }, { role: "ai", text: ans });
     } catch (err) {
       ld.remove();
-      add("system", `相談エラー: ${err.message}`);
+      add("system", `Error: ${err.message}`);
     }
     return;
   }
@@ -619,7 +652,12 @@ form.addEventListener("submit", async (e) => {
     else langOverride = v;
     persistPrefs();
     syncPlaceholder();
-    add("system", `翻訳言語を変更しました（現在: ${getLangLabel()}）`);
+    add(
+      "system",
+      isEnglishMode()
+        ? `Language changed (current: ${getLangLabel()})`
+        : `翻訳言語を変更しました（現在: ${getLangLabel()}）`
+    );
     return;
   }
 
@@ -628,7 +666,7 @@ form.addEventListener("submit", async (e) => {
     add("help", buildHelpText());
     return;
   }
-  if (t === "マップ解析") {
+  if (t === "マップ解析" || l === "map analysis") {
     add("user", t);
     add("help", mapEngine.getAnalysisReport());
     return;
@@ -647,7 +685,7 @@ form.addEventListener("submit", async (e) => {
 
   inp.disabled = true;
   add("user", t);
-  const ld = add("system", "実行中...");
+  const ld = add("system", isEnglishMode() ? "Running..." : "実行中...");
   try {
     const cmd = /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) && !/[ぁ-んァ-ヶ一-龠]/.test(t)
       ? t
@@ -656,7 +694,6 @@ form.addEventListener("submit", async (e) => {
     wait = false;
     const tr = advanceVm(cmd);
     const raw = (tr.output || "(No output)").trim();
-    const targetLang = getLangLabel();
 
     const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
     const prevRoomId = roomId;
@@ -668,31 +705,38 @@ form.addEventListener("submit", async (e) => {
     }
     scene = raw;
 
-    const showRoomHeader = moveRes.moved || isLookCmd(cmd);
-    const sys = [
-      `Write 【訳文】 strictly in ${targetLang}. Do not mix other languages in 【訳文】.`,
-      showRoomHeader
-        ? `On the FIRST line inside 【訳文】, display the translated room name followed by the original English room name in parentheses, e.g. 訳名 (${roomName}).`
-        : "Do NOT add a room title line if the VM output is just an action result.",
-      "Do NOT output CMD:, 現在の現在地:, or > lines.",
-      "Do NOT include 現在地 or 移動できそうな方角 inside 【状況メモ】.",
-      "Only include 【状況メモ】 if there are non-empty items.",
-      "【原文】",
-      "【訳文】",
-      "【状況メモ】",
-      "・持ち物：",
-      "・目につく物："
-    ].join("\n");
+    let filtered;
+    if (isEnglishMode()) {
+      ld.remove();
+      filtered = raw.replace(/^>\s*/gm, "").trim();
+    } else {
+      const targetLang = getLangLabel();
+      const showRoomHeader = moveRes.moved || isLookCmd(cmd);
+      const sys = [
+        `Write 【訳文】 strictly in ${targetLang}. Do not mix other languages in 【訳文】.`,
+        showRoomHeader
+          ? `On the FIRST line inside 【訳文】, display the translated room name followed by the original English room name in parentheses, e.g. 訳名 (${roomName}).`
+          : "Do NOT add a room title line if the VM output is just an action result.",
+        "Do NOT output CMD:, 現在の現在地:, or > lines.",
+        "Do NOT include 現在地 or 移動できそうな方角 inside 【状況メモ】.",
+        "Only include 【状況メモ】 if there are non-empty items.",
+        "【原文】",
+        "【訳文】",
+        "【状況メモ】",
+        "・持ち物：",
+        "・目につく物："
+      ].join("\n");
 
-    const prompt = `Context CMD: ${cmd}\nContext current room: ${roomName}\n\nVM Output:\n${raw}`;
-    const rep = await gem(sys, prompt);
-    ld.remove();
+      const prompt = `Context CMD: ${cmd}\nContext current room: ${roomName}\n\nVM Output:\n${raw}`;
+      const rep = await gem(sys, prompt);
+      ld.remove();
+      filtered = filterReply(rep);
+    }
 
     if (autoArt && (moveRes.moved || isLookCmd(cmd))) {
       await art(raw, roomId, roomName);
     }
 
-    const filtered = filterReply(rep);
     add("ai", filtered);
     recentHistory.push({ role: "user", text: t }, { role: "ai", text: filtered });
 
@@ -705,7 +749,7 @@ form.addEventListener("submit", async (e) => {
     });
   } catch (err) {
     ld.remove();
-    add("system", `エラー: ${err.message}`);
+    add("system", `Error: ${err.message}`);
   } finally {
     if (loaded && !ended) {
       inp.disabled = false;
