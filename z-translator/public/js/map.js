@@ -23,9 +23,11 @@ function normalizeText(str) {
 }
 
 function slugify(str) {
-  return normalizeText(str)
-    .replace(/[^a-z0-9ぁ-んァ-ヶ一-龠]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "unknown";
+  return (
+    normalizeText(str)
+      .replace(/[^a-z0-9ぁ-んァ-ヶ一-龠]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "unknown"
+  );
 }
 
 function normalizeDir(cmd) {
@@ -75,10 +77,13 @@ export class MapEngine {
 
     if (useRef && refJsonUrl) {
       try {
-        const res = await fetch(refJsonUrl);
+        const res = await fetch(refJsonUrl, { cache: "no-store" });
         if (res.ok) {
-          this.ref = await res.json();
-          this._buildAliasIndex();
+          const json = await res.json();
+          if (json && typeof json === "object" && json.rooms) {
+            this.ref = json;
+            this._buildAliasIndex();
+          }
         }
       } catch {
         this.ref = null;
@@ -146,7 +151,7 @@ export class MapEngine {
     // ノード登録（未登録なら参照座標 or 前ノードからの相対座標）
     if (!this.visited[id]) {
       let coords = { x: 0, y: 0 };
-      if (refRoom?.coords) {
+      if (refRoom?.coords && typeof refRoom.coords.x === "number" && typeof refRoom.coords.y === "number") {
         coords = { x: refRoom.coords.x, y: refRoom.coords.y };
       } else if (prevId && this.visited[prevId] && dir && DIR_OFFSETS[dir]) {
         const p = this.visited[prevId].coords;
@@ -164,7 +169,9 @@ export class MapEngine {
       const verified = Boolean(expected && expected.to === id);
       const mismatch = Boolean(expected && expected.to !== id);
 
-      const exists = this.edges.some((e) => e.from === prevId && e.dir === dir && e.to === id);
+      const exists = this.edges.some(
+        (e) => e.from === prevId && e.dir === dir && e.to === id
+      );
       if (!exists) {
         this.edges.push({ from: prevId, dir, to: id, verified, mismatch });
       }
@@ -195,9 +202,9 @@ export class MapEngine {
     const visitedCount = Object.keys(this.visited).length;
     const edgeCount = this.edges.length;
     const mismatchCount = this.mismatches.length;
-    const refMode = this.ref ? `参照あり (${this.ref.meta?.game})` : "実測のみ";
+    const refMode = this.ref ? `参照あり (${this.ref.meta?.game || "zork1"})` : "実測のみ";
     return [
-      `【マップ解析】`,
+      "【マップ解析】",
       `・モード: ${refMode}`,
       `・訪問部屋数: ${visitedCount}`,
       `・記録エッジ数: ${edgeCount}`,
@@ -212,13 +219,14 @@ export class MapEngine {
     // 既存ノードを削除（SVG は残す）
     this.canvasEl.querySelectorAll(".map-node").forEach((el) => el.remove());
     this.svgEl.innerHTML = "";
+    this.svgEl.style.zIndex = "1";
 
-    const step = this.ref?.meta?.defaultGridStep || 160;
+    const step = Number(this.ref?.meta?.defaultGridStep) || 160;
     const originX = 800;
     const originY = 800;
     const toPx = (coords) => ({
-      x: originX + coords.x * step,
-      y: originY + coords.y * step
+      x: originX + (coords?.x ?? 0) * step,
+      y: originY + (coords?.y ?? 0) * step
     });
 
     // エッジ描画
@@ -231,38 +239,3 @@ export class MapEngine {
       const p2 = toPx(toNode.coords);
       const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
       line.setAttribute("x1", String(p1.x));
-      line.setAttribute("y1", String(p1.y));
-      line.setAttribute("x2", String(p2.x));
-      line.setAttribute("y2", String(p2.y));
-      line.setAttribute("stroke", edge.mismatch ? "#e06c75" : "#6b7280");
-      line.setAttribute("stroke-width", edge.verified ? "2.5" : "1.5");
-      if (!edge.verified) line.setAttribute("stroke-dasharray", "5,4");
-      this.svgEl.appendChild(line);
-    }
-
-    // ノード描画
-    for (const node of Object.values(this.visited)) {
-      const p = toPx(node.coords);
-      const el = document.createElement("div");
-      el.className = "map-node" + (node.id === this.currentRoomId ? " current" : "");
-      el.style.position = "absolute";
-      el.style.left = `${p.x}px`;
-      el.style.top = `${p.y}px`;
-      el.style.transform = "translate(-50%, -50%)";
-      el.style.padding = "4px 8px";
-      el.style.borderRadius = "6px";
-      el.style.fontSize = "0.75rem";
-      el.style.whiteSpace = "nowrap";
-      el.style.border = node.id === this.currentRoomId ? "1px solid #fff" : "1px solid #444";
-      el.style.background = node.id === this.currentRoomId ? "#2f3542" : "#1f1f1f";
-      el.style.color = "#ededed";
-      el.textContent = node.name;
-      this.canvasEl.appendChild(el);
-    }
-
-    if (this.statusEl) {
-      const cur = this.currentRoomId ? this.visited[this.currentRoomId]?.name || this.currentRoomId : "未開始";
-      this.statusEl.textContent = `現在地: ${cur} / 訪問: ${Object.keys(this.visited).length}部屋`;
-    }
-  }
-}
