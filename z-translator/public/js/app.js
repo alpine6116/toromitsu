@@ -165,24 +165,50 @@ function add(role, text) {
 }
 
 function isEmptyMemoValue(val) {
-  const v = (val || "").trim();
+  const v = (val || "").replace(/^>\s*/, "").trim();
   return !v || /^(?:なし|無し|none|nil|不明|未確認|[-—])$/i.test(v);
 }
 
-function applyDirsFromMap(rep, targetRoomId) {
-  if (!showDirs) return rep;
+function isMovementCmd(cmd) {
+  return /^(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|northeast|northwest|southeast|southwest|up|down|enter|exit|go\s+(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|up|down)|climb\s+.+)$/i.test(
+    (cmd || "").trim()
+  );
+}
+
+function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
+  if (!isMovementCmd(cmd)) return fallbackRoom;
+  const firstLine = (raw || "")
+    .replace(/^>\s*/gm, "")
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .find(Boolean);
+  if (!firstLine) return fallbackRoom;
+
+  // 行動結果・エラー・持ち物表示などは部屋名ではない
+  if (
+    firstLine.length > 40 ||
+    /[.!?]$/.test(firstLine) ||
+    /^(?:you are|taken|dropped|opened|closed|i don't|there is|it is|what do you|that's not|the door|locked|nothing|score|time)/i.test(firstLine)
+  ) {
+    return fallbackRoom;
+  }
+  return firstLine;
+}
+
+function applyDirsFromMap(rep, targetRoomId, didMove) {
+  if (!showDirs || !didMove) return rep;
   const dirsText = mapEngine.getAvailableDirsText(targetRoomId);
   if (!dirsText || dirsText === "未確認") return rep;
 
-  if (/^[・\-*]\s*移動できそうな方角[:：].*$/m.test(rep)) {
+  if (/^>?\s*[・\-*]\s*移動できそうな方角[:：].*$/m.test(rep)) {
     return rep.replace(
-      /^[・\-*]\s*移動できそうな方角[:：].*$/m,
+      /^>?\s*[・\-*]\s*移動できそうな方角[:：].*$/m,
       `・移動できそうな方角：${dirsText}`
     );
   }
-  if (/【状況メモ】/m.test(rep)) {
+  if (/^>?\s*【状況メモ】/m.test(rep)) {
     return rep.replace(
-      /【状況メモ】[^\n]*/m,
+      /^>?\s*【状況メモ】[^\n]*/m,
       (m) => `${m}\n・移動できそうな方角：${dirsText}`
     );
   }
@@ -190,7 +216,10 @@ function applyDirsFromMap(rep, targetRoomId) {
 }
 
 function filterReply(rep) {
-  let o = (rep || "").replace(/^(?:CMD|現在の現在地)[:：][^\n]*\n?/gim, "");
+  let o = (rep || "")
+    .replace(/^>\s*/gm, "")
+    .replace(/^(?:CMD|現在の現在地)[:：][^\n]*\n?/gim, "");
+
   if (!isEnglishMode() && !showRaw) {
     o = o.replace(/(?:^|\n)【原文】[^\n]*\n[\s\S]*?(?=\n【[^】]+】|$)/g, "");
   }
@@ -208,14 +237,16 @@ function filterReply(rep) {
     inMemo = false;
   };
 
-  for (const ln of lines) {
-    if (/^【状況メモ】\s*$/.test(ln.trim())) {
+  for (const rawLine of lines) {
+    const ln = rawLine.replace(/^>\s*/, "").trim();
+
+    if (/^【状況メモ】$/.test(ln)) {
       flushMemo();
       inMemo = true;
       continue;
     }
 
-    if (/^【[^】]+】\s*$/.test(ln.trim())) {
+    if (/^【[^】]+】$/.test(ln)) {
       flushMemo();
       out.push(ln);
       continue;
@@ -249,15 +280,17 @@ function filterReply(rep) {
       continue;
     }
 
-    if (inMemo && ln.trim() === "") {
+    if (inMemo && ln === "") {
       flushMemo();
       continue;
     }
 
     if (inMemo) {
-      if (!isEmptyMemoValue(ln)) memoItems.push(ln);
+      if (!isEmptyMemoValue(ln) && /^[・\-*]/.test(ln)) {
+        memoItems.push(ln);
+      }
     } else {
-      out.push(ln);
+      out.push(rawLine.replace(/^>\s*/, ""));
     }
   }
 
@@ -441,8 +474,9 @@ function showSetupCard(notice = "APIキーとROMを選択してください。")
     const knownDirs = mapEngine.getAvailableDirsText(roomId);
     const sys = [
       `Write the 【訳文】 section strictly in ${getLangLabel()}. Do not mix other languages in 【訳文】.`,
-      "Do NOT output CMD: or 現在の現在地: lines.",
+      "Do NOT output CMD:, 現在の現在地:, or > lines.",
       "Do NOT include 現在地 inside 【状況メモ】.",
+      "Only include 【状況メモ】 if there are non-empty items.",
       `Known exits from map: ${knownDirs}`,
       "Format:",
       "【原文】",
@@ -455,7 +489,7 @@ function showSetupCard(notice = "APIキーとROMを選択してください。")
 
     const rep = await gem(sys, raw);
     if (autoArt) await art(raw, roomId, roomName);
-    const merged = applyDirsFromMap(rep, roomId);
+    const merged = applyDirsFromMap(rep, roomId, true);
     const filtered = filterReply(merged);
     add("ai", filtered);
     recentHistory.push({ role: "ai", text: filtered });
@@ -660,24 +694,25 @@ form.addEventListener("submit", async (e) => {
 
     const sys = [
       `Write 【訳文】 strictly in ${targetLang}. Do not mix other languages in 【訳文】.`,
-      "Do NOT output CMD: or 現在の現在地: lines.",
+      "Do NOT output CMD:, 現在の現在地:, or > lines.",
       "Do NOT include 現在地 inside 【状況メモ】.",
+      "Only include 【状況メモ】 if there are non-empty items.",
       `Known exits from map: ${knownDirs}`,
       "【原文】",
       "【訳文】",
       "【状況メモ】",
       "・持ち物：",
       "・目につく物：",
-      "・移動できそうな方角："
+      `・移動できそうな方角：${knownDirs}`
     ].join("\n");
 
     const prompt = `Context CMD: ${cmd}\nContext current room: ${roomName}\n\nVM Output:\n${raw}`;
     const rep = await gem(sys, prompt);
     ld.remove();
 
-    const firstLineRoom = raw.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || roomName;
+    const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
     const prevRoomId = roomId;
-    const moveRes = await mapEngine.recordMove({ rawRoomName: firstLineRoom, prevRoomId, cmd });
+    const moveRes = await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
 
     if (moveRes.roomId) {
       roomId = moveRes.roomId;
@@ -689,7 +724,7 @@ form.addEventListener("submit", async (e) => {
       await art(raw, roomId, roomName);
     }
 
-    const merged = applyDirsFromMap(rep, roomId);
+    const merged = applyDirsFromMap(rep, roomId, moveRes.moved);
     const filtered = filterReply(merged);
     add("ai", filtered);
     recentHistory.push({ role: "user", text: t }, { role: "ai", text: filtered });
