@@ -43,19 +43,13 @@ const mapEngine = new MapEngine({
   statusEl: document.getElementById("map-status")
 });
 
-const prefs = loadGlobalPrefs();
+const prefs = loadGlobalPrefs() || {};
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
-let langOverride = null;
+let langOverride = prefs.langOverride || null;
 let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
 let showInv = Boolean(prefs.showInv);
 let showItems = Boolean(prefs.showItems);
-
-saveGlobalPrefs({
-  ...prefs,
-  geminiApiKey: apiKey,
-  langOverride: null
-});
 
 let romId = null;
 let romName = "";
@@ -279,7 +273,7 @@ function syncLanguageUi() {
 function persistPrefs() {
   saveGlobalPrefs({
     geminiApiKey: apiKey,
-    langOverride: null,
+    langOverride,
     autoArt,
     showRaw,
     showInv,
@@ -414,21 +408,18 @@ function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
   return firstLine;
 }
 
-function filterReply(rep) {
+function filterReply(rep, originalText = "") {
   const ui = tUi();
   const fam = getLangFamily();
   let o = (rep || "")
     .replace(/^>\s*/gm, "")
     .replace(/^(?:CMD|現在の現在地)[:：][^\n]*\n?/gim, "");
 
-  if (!isEnglishMode() && !showRaw) {
-    o = o.replace(/(?:^|\n)(?:【原文】|\[Original\]|\[원문\])[^\n]*\n[\s\S]*?(?=\n(?:【[^】]+】|\[[^\]]+\])|$)/gi, "");
-  }
-
   const lines = o.split("\n");
   const out = [];
   let inMemo = false;
   let memoItems = [];
+  let hasOrigSection = false;
 
   const flushMemo = () => {
     if (memoItems.length > 0) {
@@ -449,7 +440,10 @@ function filterReply(rep) {
 
     if (/^【原文】$|^\[Original\]$|^\[원문\]$/i.test(ln)) {
       flushMemo();
-      out.push(ui.origHeader);
+      hasOrigSection = true;
+      if (!isEnglishMode() && showRaw) {
+        out.push(ui.origHeader);
+      }
       continue;
     }
 
@@ -504,7 +498,18 @@ function filterReply(rep) {
   }
 
   flushMemo();
-  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  let result = out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+
+  if (!isEnglishMode() && showRaw && !hasOrigSection && originalText) {
+    const cleanOrig = originalText.replace(/^>\s*/gm, "").trim();
+    result = `${ui.origHeader}\n${cleanOrig}\n\n${result}`.trim();
+  }
+
+  if (!isEnglishMode() && !showRaw) {
+    result = result.replace(/(?:^|\n)(?:【原文】|\[Original\]|\[원문\])[^\n]*\n[\s\S]*?(?=\n(?:【[^】]+】|\[[^\]]+\])|$)/gi, "").trim();
+  }
+
+  return result;
 }
 
 async function gem(sys, prompt) {
@@ -586,6 +591,9 @@ function buildTranslationPrompt(targetRoomName, showRoomHeader) {
 
   return [
     `Write ${ui.transHeader} strictly in ${langLabel}. Do not mix other languages in ${ui.transHeader}.`,
+    showRaw
+      ? `ALWAYS include ${ui.origHeader} first with the exact verbatim English VM output.`
+      : `Do NOT include ${ui.origHeader}.`,
     showRoomHeader
       ? `On the FIRST line inside ${ui.transHeader}, display the translated room name followed by the original English room name in parentheses, e.g. Translated Room (${targetRoomName}).`
       : "Do NOT add a room title line if the VM output is just an action result.",
@@ -724,7 +732,7 @@ function showSetupCard(notice) {
     } else {
       const sys = buildTranslationPrompt(roomName, true);
       const rep = await gem(sys, raw);
-      filtered = filterReply(rep);
+      filtered = filterReply(rep, raw);
     }
 
     add("ai", filtered);
@@ -735,7 +743,8 @@ function showSetupCard(notice) {
       roomId,
       roomName,
       scene,
-      recentHistory: recentHistory.slice(-10)
+      recentHistory: recentHistory.slice(-10),
+      savedAt: new Date().toLocaleString()
     });
 
     if (!b.done) {
@@ -745,29 +754,41 @@ function showSetupCard(notice) {
   });
 }
 
+function normalizeSlotData(raw) {
+  if (!raw) return null;
+  if (raw.data && typeof raw.data === "object") return raw.data;
+  return raw;
+}
+
 function handleSave() {
   const ui = tUi();
   if (!romId) {
     add("system", ui.noRom);
     return;
   }
-  const stamp = saveRomSlot(romId, "manual_save", {
+  const savedAt = new Date().toLocaleString();
+  const payload = {
     romName,
     roomId,
     roomName,
     scene,
-    recentHistory: recentHistory.slice(-10)
-  });
-  add("system", stamp ? ui.saveOk(stamp) : ui.saveFail);
+    recentHistory: recentHistory.slice(-20),
+    savedAt
+  };
+  const res = saveRomSlot(romId, "manual_save", payload);
+  saveRomSlot(romId, "auto_save", payload);
+  const stamp = typeof res === "string" && res ? res : savedAt;
+  add("system", res === false ? ui.saveFail : ui.saveOk(stamp));
 }
 
-function handleLoad() {
+async function handleLoad() {
   const ui = tUi();
   if (!romId) {
     add("system", ui.noRom);
     return;
   }
-  const data = loadRomSlot(romId, "manual_save");
+  const rawSlot = await loadRomSlot(romId, "manual_save");
+  const data = normalizeSlotData(rawSlot);
   if (!data) {
     add("system", ui.noSaveData);
     return;
@@ -775,8 +796,34 @@ function handleLoad() {
   roomId = data.roomId || roomId;
   roomName = data.roomName || roomName;
   scene = data.scene || scene;
-  recentHistory = data.recentHistory || [];
-  add("system", ui.loadOk(data.savedAt));
+  recentHistory = Array.isArray(data.recentHistory) ? data.recentHistory.slice(-20) : [];
+
+  await mapEngine.recordMove({
+    rawRoomName: roomName,
+    prevRoomId: roomId,
+    cmd: null
+  });
+  mapEngine.render();
+
+  box.innerHTML = "";
+  for (const h of recentHistory) {
+    if (!h || !h.text) continue;
+    add(h.role === "user" ? "user" : "ai", h.text);
+  }
+  if (autoArt && roomId) {
+    await art(scene, roomId, roomName);
+  }
+
+  saveRomSlot(romId, "auto_save", {
+    romName,
+    roomId,
+    roomName,
+    scene,
+    recentHistory,
+    savedAt: data.savedAt || new Date().toLocaleString()
+  });
+
+  add("system", ui.loadOk(data.savedAt || new Date().toLocaleString()));
 }
 
 async function handleResetConfirmed() {
@@ -828,8 +875,8 @@ saveBtn?.addEventListener("click", () => {
   setSettingsOpen(false);
 });
 
-loadBtn?.addEventListener("click", () => {
-  handleLoad();
+loadBtn?.addEventListener("click", async () => {
+  await handleLoad();
   setSettingsOpen(false);
 });
 
@@ -928,7 +975,7 @@ form.addEventListener("submit", async (e) => {
     return;
   }
   if (t === "セーブ" || t === "저장" || l === "save") { add("user", t); handleSave(); return; }
-  if (t === "ロード" || t === "불러오기" || l === "load") { add("user", t); handleLoad(); return; }
+  if (t === "ロード" || t === "불러오기" || l === "load") { add("user", t); await handleLoad(); return; }
   if (t === "最初から" || t === "초기화" || l === "reset") {
     setSettingsOpen(true);
     resetConfirm?.classList.remove("hidden");
@@ -982,7 +1029,7 @@ form.addEventListener("submit", async (e) => {
       const prompt = `Context CMD: ${cmd}\nContext current room: ${roomName}\n\nVM Output:\n${raw}`;
       const rep = await gem(sys, prompt);
       ld.remove();
-      filtered = filterReply(rep);
+      filtered = filterReply(rep, raw);
     }
 
     if (autoArt && (moveRes.moved || isLookCmd(cmd))) {
@@ -997,7 +1044,8 @@ form.addEventListener("submit", async (e) => {
       roomId,
       roomName,
       scene,
-      recentHistory: recentHistory.slice(-10)
+      recentHistory: recentHistory.slice(-20),
+      savedAt: new Date().toLocaleString()
     });
   } catch (err) {
     ld.remove();
