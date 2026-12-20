@@ -25,8 +25,6 @@ const closeSettingsBtn = document.getElementById("close-settings-btn");
 const saveSettingsBtn = document.getElementById("save-settings-btn");
 
 const optRaw = document.getElementById("opt-raw");
-const optInv = document.getElementById("opt-inv");
-const optItems = document.getElementById("opt-items");
 const optArt = document.getElementById("opt-art");
 const optMap = document.getElementById("opt-map");
 
@@ -49,8 +47,6 @@ let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") 
 let langOverride = null;
 let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
-let showInv = Boolean(prefs.showInv);
-let showItems = Boolean(prefs.showItems);
 
 saveGlobalPrefs({
   ...prefs,
@@ -80,8 +76,6 @@ const BUILTIN_UI = {
     displaySection: "表示設定（一括変更）",
     romSection: "ROM・セーブ操作",
     optRaw: "【原文】を表示",
-    optInv: "状況メモ：持ち物を表示",
-    optItems: "状況メモ：目につく物を表示",
     optArt: "移動時・Look時の自動挿絵",
     optMap: "探索マップを表示",
     saveSettings: "設定を保存",
@@ -112,11 +106,7 @@ const BUILTIN_UI = {
     changeRomNotice: "新しいROMを選択してください（他ROMのデータは保持されます）。",
     langChanged: (label) => `翻訳言語を変更しました（現在: ${label}）`,
     origHeader: "【原文】",
-    transHeader: "【訳文】",
-    memoHeader: "【状況メモ】",
-    invLabel: "持ち物",
-    itemsLabel: "目につく物",
-    nothingLabel: "なし"
+    transHeader: "【訳文】"
   },
   ko: {
     placeholder: "예: 도움말 / 제미나이~ / 설정",
@@ -125,8 +115,6 @@ const BUILTIN_UI = {
     displaySection: "표시 설정 (일괄 변경)",
     romSection: "ROM 및 저장",
     optRaw: "[원문] 표시",
-    optInv: "상태 메모: 소지품 표시",
-    optItems: "상태 메모: 보이는 물건 표시",
     optArt: "이동/Look 시 자동 삽화",
     optMap: "탐험 지도 표시",
     saveSettings: "설정 저장",
@@ -157,11 +145,7 @@ const BUILTIN_UI = {
     changeRomNotice: "새 ROM을 선택하세요 (다른 ROM 데이터는 유지됩니다).",
     langChanged: (label) => `번역 언어가 변경되었습니다 (현재: ${label})`,
     origHeader: "[원문]",
-    transHeader: "[번역]",
-    memoHeader: "[상태 메모]",
-    invLabel: "소지품",
-    itemsLabel: "보이는 물건",
-    nothingLabel: "없음"
+    transHeader: "[번역]"
   },
   zh: {
     placeholder: "例：帮助 / Gemini～ / 设置",
@@ -170,8 +154,6 @@ const BUILTIN_UI = {
     displaySection: "显示设置（批量）",
     romSection: "ROM 与存档",
     optRaw: "显示【原文】",
-    optInv: "状态备注：显示物品栏",
-    optItems: "状态备注：显示可见物品",
     optArt: "移动/Look 时自动插图",
     optMap: "显示探索地图",
     saveSettings: "保存设置",
@@ -202,11 +184,7 @@ const BUILTIN_UI = {
     changeRomNotice: "请选择新的 ROM 文件（其他 ROM 数据将保留）。",
     langChanged: (label) => `语言已更改（当前: ${label}）`,
     origHeader: "[原文]",
-    transHeader: "[译文]",
-    memoHeader: "[状态备注]",
-    invLabel: "物品栏",
-    itemsLabel: "可见物品",
-    nothingLabel: "无"
+    transHeader: "[译文]"
   },
   en: {
     placeholder: "e.g. help / gemini~ / setting",
@@ -215,8 +193,6 @@ const BUILTIN_UI = {
     displaySection: "Display Settings (Batch)",
     romSection: "ROM & Save",
     optRaw: "Show Original Text",
-    optInv: "Memo: Show Inventory",
-    optItems: "Memo: Show Visible Items",
     optArt: "Auto illustration on move / look",
     optMap: "Show Map",
     saveSettings: "Save Settings",
@@ -247,11 +223,7 @@ const BUILTIN_UI = {
     changeRomNotice: "Select a new ROM file (other ROM data is preserved).",
     langChanged: (label) => `Language changed (current: ${label})`,
     origHeader: "[Original]",
-    transHeader: "[Translation]",
-    memoHeader: "[Status Memo]",
-    invLabel: "Inventory",
-    itemsLabel: "Visible items",
-    nothingLabel: "None"
+    transHeader: "[Translation]"
   }
 };
 
@@ -311,9 +283,7 @@ function persistPrefs() {
     geminiApiKey: apiKey,
     langOverride,
     autoArt,
-    showRaw,
-    showInv,
-    showItems
+    showRaw
   });
   if (apiKey) localStorage.setItem("gemini_zork_api_key", apiKey);
 }
@@ -365,8 +335,6 @@ function applyUiToDom() {
   if (titles?.[1]) titles[1].textContent = ui.romSection;
 
   setCheckboxText(optRaw, ui.optRaw);
-  setCheckboxText(optInv, ui.optInv);
-  setCheckboxText(optItems, ui.optItems);
   setCheckboxText(optArt, ui.optArt);
   setCheckboxText(optMap, ui.optMap);
 
@@ -430,8 +398,6 @@ async function ensureDynamicUi() {
         displaySection: BUILTIN_UI.en.displaySection,
         romSection: BUILTIN_UI.en.romSection,
         optRaw: BUILTIN_UI.en.optRaw,
-        optInv: BUILTIN_UI.en.optInv,
-        optItems: BUILTIN_UI.en.optItems,
         optArt: BUILTIN_UI.en.optArt,
         optMap: BUILTIN_UI.en.optMap,
         saveSettings: BUILTIN_UI.en.saveSettings,
@@ -447,10 +413,6 @@ async function ensureDynamicUi() {
         langChangedTemplate: "Language changed (current: {lang})",
         origHeader: BUILTIN_UI.en.origHeader,
         transHeader: BUILTIN_UI.en.transHeader,
-        memoHeader: BUILTIN_UI.en.memoHeader,
-        invLabel: BUILTIN_UI.en.invLabel,
-        itemsLabel: BUILTIN_UI.en.itemsLabel,
-        nothingLabel: BUILTIN_UI.en.nothingLabel,
         helpTemplate: buildEnglishHelpBase()
       };
       const raw = await gem(
@@ -481,8 +443,6 @@ async function ensureDynamicUi() {
 function syncSettingsUi() {
   applyUiToDom();
   if (optRaw) optRaw.checked = showRaw;
-  if (optInv) optInv.checked = showInv;
-  if (optItems) optItems.checked = showItems;
   if (optArt) optArt.checked = autoArt;
   if (optMap && mp) optMap.checked = !mp.classList.contains("hidden");
   if (resetConfirm) resetConfirm.classList.add("hidden");
@@ -582,11 +542,6 @@ function add(role, text) {
   return d;
 }
 
-function isEmptyMemoValue(val) {
-  const v = (val || "").replace(/^>\s*/, "").trim();
-  return !v || /^(?:なし|無し|none|nil|不明|未確認|없음|없어요|无|[-—])$/i.test(v);
-}
-
 function isMovementCmd(cmd) {
   return /^(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|northeast|northwest|southeast|southwest|up|down|enter|exit|go\s+(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|up|down)|climb\s+.+)$/i.test(
     (cmd || "").trim()
@@ -613,84 +568,6 @@ function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
     return fallbackRoom;
   }
   return firstLine;
-}
-
-function extractStatusFacts(raw) {
-  const text = String(raw || "");
-  let inv = "";
-
-  if (/you are empty\.?/i.test(text)) {
-    inv = "";
-  } else {
-    const invMatch = text.match(/you are carrying:\s*([^\n]+)/i);
-    if (invMatch && !isEmptyMemoValue(invMatch[1])) {
-      inv = invMatch[1].trim();
-    }
-  }
-
-  const items = [];
-  const patterns = [
-    /there is (?:a|an|some) ([^.\n]+?)(?:\s+here)?[.\n]/gi,
-    /(?:on the ground|on the table|in the room|nearby) is (?:a|an|some) ([^.\n]+?)[.\n]/gi,
-    /(?:a|an|some) ([^.\n]+?) is (?:sitting|lying|resting|here)(?:\s+here)?[.\n]/gi
-  ];
-
-  for (const re of patterns) {
-    for (const m of text.matchAll(re)) {
-      const cleaned = String(m[1] || "")
-        .replace(/^(?:a|an|some)\s+/i, "")
-        .replace(/\s+here$/i, "")
-        .trim();
-      if (cleaned && !isEmptyMemoValue(cleaned)) {
-        items.push(cleaned);
-      }
-    }
-  }
-
-  return { inv, items: [...new Set(items)] };
-}
-
-async function buildStatusMemo(raw) {
-  const ui = getActiveUi();
-  const fam = getLangFamily();
-  const { inv, items } = extractStatusFacts(raw);
-  const lines = [];
-
-  if (showInv) {
-    let val = inv || ui.nothingLabel;
-    if (inv && fam !== "en" && apiKey) {
-      try {
-        val = (await gem(`Translate this inventory list concisely into ${getLangLabel()}. Output only the translation.`, inv)) || inv;
-      } catch {
-        // fallback
-      }
-    }
-    lines.push(fam === "ja" ? `・${ui.invLabel}：${val}` : `- ${ui.invLabel}: ${val}`);
-  }
-
-  if (showItems && items.length > 0) {
-    const joined = items.join(", ");
-    let val = joined;
-    if (fam !== "en" && apiKey) {
-      try {
-        val = (await gem(`Translate this item list concisely into ${getLangLabel()}. Output only the translation.`, joined)) || joined;
-      } catch {
-        // fallback
-      }
-    }
-    lines.push(fam === "ja" ? `・${ui.itemsLabel}：${val}` : `- ${ui.itemsLabel}: ${val}`);
-  }
-
-  if (lines.length === 0) return "";
-  return `${ui.memoHeader}\n${lines.join("\n")}`;
-}
-
-function stripLlmMemoLines(text) {
-  return String(text || "")
-    .replace(/(?:^|\n)(?:【状況メモ】|\[Status Memo\]|\[상태 메모\]|\[状态备注\])[\s\S]*$/i, "")
-    .replace(/(?:^|\n)[・\-*]\s*(?:持ち物|Inventory|소지품|物品栏|目につく物|Visible items?|보이는 물건|可见物品|現在地|移動できそうな方角)[:：][^\n]*/gi, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 async function gem(sys, prompt) {
@@ -766,11 +643,10 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
 async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
   await ensureDynamicUi();
   const cleanRaw = String(raw || "").replace(/^>\s*/gm, "").trim();
-  const memo = await buildStatusMemo(cleanRaw);
   const ui = getActiveUi();
 
   if (isEnglishMode()) {
-    return memo ? `${cleanRaw}\n\n${memo}` : cleanRaw;
+    return cleanRaw;
   }
 
   const sys = [
@@ -778,19 +654,16 @@ async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
     showRoomHeader
       ? `Start the translation with the translated room name followed by (${targetRoomName}).`
       : "Do not add a room title line if it is just an action result.",
-    "Do NOT output CMD:, > lines, or status memo sections.",
+    "Do NOT output CMD: or > lines.",
     "Output ONLY the translated text."
   ].join("\n");
 
-  const translated = stripLlmMemoLines(await gem(sys, cleanRaw));
+  const translated = (await gem(sys, cleanRaw)).trim();
   const parts = [];
   if (showRaw) {
     parts.push(`${ui.origHeader}\n${cleanRaw}`);
   }
   parts.push(`${ui.transHeader}\n${translated}`);
-  if (memo) {
-    parts.push(memo);
-  }
   return parts.join("\n\n").trim();
 }
 
@@ -1034,8 +907,6 @@ closeSettingsBtn?.addEventListener("click", () => setSettingsOpen(false));
 
 saveSettingsBtn?.addEventListener("click", () => {
   showRaw = Boolean(optRaw?.checked);
-  showInv = Boolean(optInv?.checked);
-  showItems = Boolean(optItems?.checked);
   autoArt = Boolean(optArt?.checked);
   if (mp) {
     if (optMap?.checked) {
