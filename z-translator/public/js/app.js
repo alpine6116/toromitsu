@@ -373,12 +373,16 @@ async function ensureDynamicUi() {
         chooseFile: BUILTIN_UI.en.chooseFile,
         noFileSelected: BUILTIN_UI.en.noFileSelected,
         setupNotice: BUILTIN_UI.en.setupNotice,
+        langChangedTemplate: "Language changed (current: {lang})",
+        origHeader: BUILTIN_UI.en.origHeader,
+        transHeader: BUILTIN_UI.en.transHeader,
+        memoHeader: BUILTIN_UI.en.memoHeader,
         invLabel: BUILTIN_UI.en.invLabel,
         itemsLabel: BUILTIN_UI.en.itemsLabel,
         nothingLabel: BUILTIN_UI.en.nothingLabel
       };
       const raw = await gem(
-        `Translate the JSON values strictly into ${getLangLabel()}. Keep command keywords like help/gemini/setting intact in placeholder. Return ONLY valid JSON with the exact same keys.`,
+        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder examples and section headers like [Original], [Translation], [Status Memo]. Keep {lang} placeholder intact in langChangedTemplate. Return ONLY valid JSON with the exact same keys.`,
         JSON.stringify(base)
       );
       const clean = raw.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
@@ -386,9 +390,8 @@ async function ensureDynamicUi() {
       const merged = {
         ...BUILTIN_UI.en,
         ...parsed,
-        origHeader: "[Original]",
-        transHeader: "[Translation]",
-        memoHeader: "[Status Memo]"
+        langChanged: (label) =>
+          String(parsed.langChangedTemplate || "Language changed (current: {lang})").replace("{lang}", label)
       };
       dynamicUiCache.set(key, merged);
       applyUiToDom();
@@ -643,6 +646,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
 }
 
 async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
+  await ensureDynamicUi();
   const cleanRaw = String(raw || "").replace(/^>\s*/gm, "").trim();
   const memo = await buildStatusMemo(cleanRaw);
   const ui = getActiveUi();
