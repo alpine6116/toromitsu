@@ -11,7 +11,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v3-mono-512";
+const ART_STYLE_VERSION = "v4-osr-ink-512";
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 
 const box = document.getElementById("chat-box");
@@ -742,7 +742,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
       || (/west of house/i.test(targetRoomName)
         ? "An eerie colonial white wooden house standing in a dark overgrown grassy field at dusk, front door heavily boarded shut with nailed wooden planks, a weathered small metal mailbox on a wooden post in the left foreground, dense dark forest silhouettes along the horizon, brooding twilight storm clouds, deep charcoal shadows."
         : `${targetRoomName}. ${desc.slice(0, 220)}, moody dusk lighting, dense dark shadows, atmospheric background.`);
-    const prompt = `Strict black-and-white monochrome vintage copperplate engraving and woodcut illustration, pure black ink and white/light-gray paper only, dense cross-hatching, zero color, no tint, no sepia, no pastel, no wash, full-bleed composition, ${subj} Strictly no border, no frame, no caption, no text, no signature, no watermark, no underground cave.`;
+    const prompt = `Classic OSR tabletop RPG pen-and-ink illustration, gritty hand-drawn cross-hatching and stippling, heavy pitch-black ink fills, stark high-contrast chiaroscuro, rough stone and wood grain textures, old-school dungeon magazine aesthetic, full-bleed composition, ${subj} Strictly no border, no white margin, no frame, no caption, no text, no signature, no watermark, no color, no soft gray wash.`;
 
     const res = await fetch("/api/art", {
       method: "POST",
