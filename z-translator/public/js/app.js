@@ -46,11 +46,18 @@ const mapEngine = new MapEngine({
 
 const prefs = loadGlobalPrefs() || {};
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
-let langOverride = prefs.langOverride || null;
+// 起動時はブラウザ設定の言語を優先して反映する
+let langOverride = null;
 let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
 let showInv = Boolean(prefs.showInv);
 let showItems = Boolean(prefs.showItems);
+
+saveGlobalPrefs({
+  ...prefs,
+  geminiApiKey: apiKey,
+  langOverride: null
+});
 
 let romId = null;
 let romName = "";
@@ -206,6 +213,7 @@ const BUILTIN_UI = {
 
 const dynamicUiCache = new Map();
 let dynamicUiPending = null;
+let currentSetupNotice = null;
 
 function normalizeLangInput(raw) {
   const v = String(raw || "").trim();
@@ -223,9 +231,10 @@ function normalizeLangInput(raw) {
 }
 
 const getLang = () => normalizeLangInput(langOverride) || BROWSER_LANG;
+const getLangKey = () => String(getLang() || "").trim().toLowerCase();
 
 function getLangFamily() {
-  const l = String(getLang() || "").trim().toLowerCase();
+  const l = getLangKey();
   if (l === "ja" || l.startsWith("ja-") || l.startsWith("ja_")) return "ja";
   if (l === "ko" || l.startsWith("ko-") || l.startsWith("ko_")) return "ko";
   if (l === "en" || l.startsWith("en-") || l.startsWith("en_")) return "en";
@@ -247,13 +256,13 @@ function getLangLabel() {
 function getActiveUi() {
   const fam = getLangFamily();
   if (fam === "ja" || fam === "ko" || fam === "en") return BUILTIN_UI[fam];
-  const key = String(getLang() || "").toLowerCase();
+  const key = getLangKey();
   if (dynamicUiCache.has(key)) return dynamicUiCache.get(key);
   return {
     ...BUILTIN_UI.en,
     origHeader: "[Original]",
-    transHeader: `[Translation / ${getLangLabel()}]`,
-    memoHeader: `[Status Memo / ${getLangLabel()}]`
+    transHeader: "[Translation]",
+    memoHeader: "[Status Memo]"
   };
 }
 
@@ -284,9 +293,12 @@ function setCheckboxText(inputEl, text) {
 function applyUiToDom() {
   const ui = getActiveUi();
   const fam = getLangFamily();
-  document.documentElement.lang = fam === "other" ? getLang().slice(0, 2) || "en" : fam;
+  document.documentElement.lang = fam === "other" ? getLangKey().slice(0, 2) || "en" : fam;
 
-  if (inp) inp.placeholder = ui.placeholder;
+  if (inp) {
+    inp.placeholder = ui.placeholder;
+    inp.setAttribute("aria-label", ui.placeholder);
+  }
   if (settingsBtn) {
     settingsBtn.title = ui.settingsTitle;
     settingsBtn.setAttribute("aria-label", ui.settingsTitle);
@@ -321,16 +333,21 @@ function applyUiToDom() {
     if (labels[1]) labels[1].textContent = ui.romFileLabel;
     const fileBtn = sc.querySelector("#f-btn");
     const fileName = sc.querySelector("#f-name");
+    const noticeEl = sc.querySelector("#h");
     if (fileBtn) fileBtn.textContent = ui.chooseFile;
     if (fileName && !romName) fileName.textContent = ui.noFileSelected;
+    if (noticeEl) noticeEl.textContent = currentSetupNotice || ui.setupNotice;
   }
 }
 
 async function ensureDynamicUi() {
   const fam = getLangFamily();
   if (fam !== "other" || !apiKey) return;
-  const key = String(getLang() || "").toLowerCase();
-  if (dynamicUiCache.has(key)) return;
+  const key = getLangKey();
+  if (dynamicUiCache.has(key)) {
+    applyUiToDom();
+    return;
+  }
   if (dynamicUiPending) return dynamicUiPending;
 
   dynamicUiPending = (async () => {
@@ -355,12 +372,13 @@ async function ensureDynamicUi() {
         romFileLabel: BUILTIN_UI.en.romFileLabel,
         chooseFile: BUILTIN_UI.en.chooseFile,
         noFileSelected: BUILTIN_UI.en.noFileSelected,
+        setupNotice: BUILTIN_UI.en.setupNotice,
         invLabel: BUILTIN_UI.en.invLabel,
         itemsLabel: BUILTIN_UI.en.itemsLabel,
         nothingLabel: BUILTIN_UI.en.nothingLabel
       };
       const raw = await gem(
-        `Translate the JSON values strictly into ${getLangLabel()}. Return ONLY valid JSON with the exact same keys.`,
+        `Translate the JSON values strictly into ${getLangLabel()}. Keep command keywords like help/gemini/setting intact in placeholder. Return ONLY valid JSON with the exact same keys.`,
         JSON.stringify(base)
       );
       const clean = raw.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
@@ -686,9 +704,13 @@ function resetSessionState({ keepBox = false } = {}) {
 }
 
 function showSetupCard(notice) {
-  if (document.getElementById("sc")) return;
+  currentSetupNotice = notice || null;
+  if (document.getElementById("sc")) {
+    applyUiToDom();
+    return;
+  }
   const ui = getActiveUi();
-  const msg = notice || ui.setupNotice;
+  const msg = currentSetupNotice || ui.setupNotice;
   const c = document.createElement("div");
   c.id = "sc";
   c.className = "setup-card";
@@ -983,110 +1005,4 @@ form.addEventListener("submit", async (e) => {
 
   if (t === "ヘルプ" || t === "도움말" || l === "help" || t === "?" || t === "？") {
     add("user", t);
-    add("help", buildHelpText());
-    return;
-  }
-  if (t === "マップ解析" || t === "맵 분석" || l === "map analysis") {
-    add("user", t);
-    add("help", mapEngine.getAnalysisReport());
-    return;
-  }
-  if (t === "地図" || t === "地図を見る" || t === "지도" || l === "map") {
-    add("user", t);
-    mp?.classList.remove("hidden");
-    mapEngine.render();
-    return;
-  }
-  if (t === "地図を隠す" || t === "지도 숨기기" || l === "hide map") {
-    add("user", t);
-    mp?.classList.add("hidden");
-    return;
-  }
-  if (t === "絵を見る" || t === "그림" || l === "art") {
-    add("user", t);
-    await art(scene, roomId, roomName, { forceRegen: false });
-    return;
-  }
-  if (t === "絵を再生成" || t === "그림 재생성" || l === "regen art") {
-    add("user", t);
-    await art(scene, roomId, roomName, { forceRegen: true });
-    return;
-  }
-  if (t === "セーブ" || t === "저장" || l === "save") { add("user", t); handleSave(); return; }
-  if (t === "ロード" || t === "불러오기" || l === "load") { add("user", t); await handleLoad(); return; }
-  if (t === "最初から" || t === "초기화" || l === "reset") {
-    setSettingsOpen(true);
-    resetConfirm?.classList.remove("hidden");
-    return;
-  }
-
-  if (!loaded || !wait || ended) return;
-
-  inp.disabled = true;
-  add("user", t);
-  const ld = add("system", getActiveUi().running);
-  try {
-    const cmd = /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) && !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t)
-      ? t
-      : (await gem(
-          [
-            "Convert the user's input into ONE valid Zork I (Infocom) parser command in lowercase English.",
-            "Output ONLY the command text (no quotes, no explanations, no punctuation).",
-            "Follow Zork I parser rules strictly:",
-            "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
-            "- To look inside an object, use 'look in <object>'.",
-            "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
-            "- For movement, use short directions: n, s, e, w, ne, nw, se, sw, u, d."
-          ].join("\n"),
-          t
-        )).replace(/["'`]/g, "").trim();
-
-    add("cmd", `> ${cmd}`);
-
-    wait = false;
-    const tr = advanceVm(cmd);
-    const raw = (tr.output || "(No output)").trim();
-
-    const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
-    const prevRoomId = roomId;
-    const moveRes = await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
-
-    if (moveRes.roomId) {
-      roomId = moveRes.roomId;
-      roomName = moveRes.roomName || roomName;
-    }
-    scene = raw;
-
-    const showRoomHeader = moveRes.moved || isLookCmd(cmd);
-    const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
-    ld.remove();
-
-    if (autoArt && (moveRes.moved || isLookCmd(cmd))) {
-      await art(raw, roomId, roomName);
-    }
-
-    add("ai", formatted);
-    recentHistory.push({ role: "user", text: t }, { role: "ai", text: formatted });
-
-    saveRomSlot(romId, "auto_save", {
-      romName,
-      roomId,
-      roomName,
-      scene,
-      recentHistory: recentHistory.slice(-20),
-      savedAt: new Date().toLocaleString()
-    });
-  } catch (err) {
-    ld.remove();
-    add("system", `Error: ${err.message}`);
-  } finally {
-    if (loaded && !ended) {
-      inp.disabled = false;
-      inp.focus();
-    }
-  }
-});
-
-applyUiToDom();
-ensureDynamicUi();
-showSetupCard();
+    add
