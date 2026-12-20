@@ -67,6 +67,7 @@ let gen = null;
 let ended = false;
 let wait = false;
 let buf = "";
+let lastSettingsNoticeAt = 0;
 
 const BUILTIN_UI = {
   ja: {
@@ -918,7 +919,12 @@ saveSettingsBtn?.addEventListener("click", () => {
   }
   persistPrefs();
   setSettingsOpen(false);
-  add("system", getActiveUi().settingsSaved);
+
+  const now = Date.now();
+  if (now - lastSettingsNoticeAt > 500) {
+    lastSettingsNoticeAt = now;
+    add("system", getActiveUi().settingsSaved);
+  }
 });
 
 changeRomBtn?.addEventListener("click", () => {
