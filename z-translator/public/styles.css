@@ -58,7 +58,7 @@ body {
   display: none !important;
 }
 
-/* モバイルファースト：デフォルトは縦積み（チャット主役＋下部マップ） */
+/* スマホ・PC共通：上部に地図、下部にチャット欄 */
 #app {
   display: flex;
   flex-direction: column;
@@ -73,7 +73,6 @@ body {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  height: 100%;
 }
 
 #chat-box {
@@ -324,12 +323,13 @@ button.danger {
   font-size: 0.86rem;
 }
 
-/* マップ：スマホでは下部シート */
+/* マップ：スマホ・PCともにチャット欄の上 */
 #map-panel {
+  order: -1;
   width: 100%;
-  height: 40dvh;
-  max-height: 360px;
-  border-top: 1px solid var(--border);
+  height: 34dvh;
+  max-height: 300px;
+  border-bottom: 1px solid var(--border);
   background: var(--panel);
   display: flex;
   flex-direction: column;
@@ -374,12 +374,8 @@ button.danger {
   position: relative;
 }
 
-/* PC・タブレット横：右サイドパネルに切り替え */
+/* PC表示：上部に広めの地図パネル、下部にチャット欄 */
 @media (min-width: 901px) {
-  #app {
-    flex-direction: row;
-  }
-
   #chat-box {
     padding: 18px 20px 28px;
     gap: 12px;
@@ -393,10 +389,14 @@ button.danger {
   }
 
   #map-panel {
-    width: clamp(320px, 28vw, 420px);
-    height: 100dvh;
-    max-height: none;
-    border-top: none;
-    border-left: 1px solid var(--border);
+    height: 36dvh;
+    max-height: 380px;
+  }
+
+  .map-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
   }
 }
