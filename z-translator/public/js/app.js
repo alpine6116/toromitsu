@@ -618,21 +618,35 @@ function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
 function extractStatusFacts(raw) {
   const text = String(raw || "");
   let inv = "";
-  const invMatch = text.match(/you are carrying:\s*([^\n]+)/i);
-  if (invMatch && !isEmptyMemoValue(invMatch[1])) {
-    inv = invMatch[1].trim();
+
+  if (/you are empty\.?/i.test(text)) {
+    inv = "";
+  } else {
+    const invMatch = text.match(/you are carrying:\s*([^\n]+)/i);
+    if (invMatch && !isEmptyMemoValue(invMatch[1])) {
+      inv = invMatch[1].trim();
+    }
   }
 
   const items = [];
-  const thereMatches = text.match(/there is (?:a|an|some) ([^.\n]+?)(?:\s+here)?[.\n]/gi) || [];
-  for (const m of thereMatches) {
-    const cleaned = m
-      .replace(/^there is (?:a|an|some)\s+/i, "")
-      .replace(/\s+here[.\n]?$/i, "")
-      .replace(/[.\n]+$/, "")
-      .trim();
-    if (cleaned && !isEmptyMemoValue(cleaned)) items.push(cleaned);
+  const patterns = [
+    /there is (?:a|an|some) ([^.\n]+?)(?:\s+here)?[.\n]/gi,
+    /(?:on the ground|on the table|in the room|nearby) is (?:a|an|some) ([^.\n]+?)[.\n]/gi,
+    /(?:a|an|some) ([^.\n]+?) is (?:sitting|lying|resting|here)(?:\s+here)?[.\n]/gi
+  ];
+
+  for (const re of patterns) {
+    for (const m of text.matchAll(re)) {
+      const cleaned = String(m[1] || "")
+        .replace(/^(?:a|an|some)\s+/i, "")
+        .replace(/\s+here$/i, "")
+        .trim();
+      if (cleaned && !isEmptyMemoValue(cleaned)) {
+        items.push(cleaned);
+      }
+    }
   }
+
   return { inv, items: [...new Set(items)] };
 }
 
@@ -642,9 +656,9 @@ async function buildStatusMemo(raw) {
   const { inv, items } = extractStatusFacts(raw);
   const lines = [];
 
-  if (showInv && inv) {
-    let val = inv;
-    if (fam !== "en" && apiKey) {
+  if (showInv) {
+    let val = inv || ui.nothingLabel;
+    if (inv && fam !== "en" && apiKey) {
       try {
         val = (await gem(`Translate this inventory list concisely into ${getLangLabel()}. Output only the translation.`, inv)) || inv;
       } catch {
