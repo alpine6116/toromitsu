@@ -321,6 +321,16 @@ function persistPrefs() {
 function setCheckboxText(inputEl, text) {
   const label = inputEl?.closest("label");
   if (!label) return;
+
+  for (const node of [...label.childNodes]) {
+    if (node === inputEl) continue;
+    if (node.nodeType === Node.TEXT_NODE) {
+      node.remove();
+    } else if (node.nodeType === Node.ELEMENT_NODE && !node.classList.contains("i18n-label")) {
+      node.remove();
+    }
+  }
+
   let span = label.querySelector(".i18n-label");
   if (!span) {
     span = document.createElement("span");
@@ -1091,6 +1101,7 @@ form.addEventListener("submit", async (e) => {
   if (lm) {
     add("user", t);
     langOverride = normalizeLangInput(lm[1]);
+    dynamicUiCache.delete(getLangKey());
     persistPrefs();
     applyUiToDom();
     if (settingsPanel && !settingsPanel.classList.contains("hidden")) {
