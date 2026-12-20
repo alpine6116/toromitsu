@@ -1005,4 +1005,110 @@ form.addEventListener("submit", async (e) => {
 
   if (t === "ヘルプ" || t === "도움말" || l === "help" || t === "?" || t === "？") {
     add("user", t);
-    add
+    add("help", buildHelpText());
+    return;
+  }
+  if (t === "マップ解析" || t === "맵 분석" || l === "map analysis") {
+    add("user", t);
+    add("help", mapEngine.getAnalysisReport());
+    return;
+  }
+  if (t === "地図" || t === "地図を見る" || t === "지도" || l === "map") {
+    add("user", t);
+    mp?.classList.remove("hidden");
+    mapEngine.render();
+    return;
+  }
+  if (t === "地図を隠す" || t === "지도 숨기기" || l === "hide map") {
+    add("user", t);
+    mp?.classList.add("hidden");
+    return;
+  }
+  if (t === "絵を見る" || t === "그림" || l === "art") {
+    add("user", t);
+    await art(scene, roomId, roomName, { forceRegen: false });
+    return;
+  }
+  if (t === "絵を再生成" || t === "그림 재생성" || l === "regen art") {
+    add("user", t);
+    await art(scene, roomId, roomName, { forceRegen: true });
+    return;
+  }
+  if (t === "セーブ" || t === "저장" || l === "save") { add("user", t); handleSave(); return; }
+  if (t === "ロード" || t === "불러오기" || l === "load") { add("user", t); await handleLoad(); return; }
+  if (t === "最初から" || t === "초기화" || l === "reset") {
+    setSettingsOpen(true);
+    resetConfirm?.classList.remove("hidden");
+    return;
+  }
+
+  if (!loaded || !wait || ended) return;
+
+  inp.disabled = true;
+  add("user", t);
+  const ld = add("system", getActiveUi().running);
+  try {
+    const cmd = /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) && !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t)
+      ? t
+      : (await gem(
+          [
+            "Convert the user's input into ONE valid Zork I (Infocom) parser command in lowercase English.",
+            "Output ONLY the command text (no quotes, no explanations, no punctuation).",
+            "Follow Zork I parser rules strictly:",
+            "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
+            "- To look inside an object, use 'look in <object>'.",
+            "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
+            "- For movement, use short directions: n, s, e, w, ne, nw, se, sw, u, d."
+          ].join("\n"),
+          t
+        )).replace(/["'`]/g, "").trim();
+
+    add("cmd", `> ${cmd}`);
+
+    wait = false;
+    const tr = advanceVm(cmd);
+    const raw = (tr.output || "(No output)").trim();
+
+    const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
+    const prevRoomId = roomId;
+    const moveRes = await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
+
+    if (moveRes.roomId) {
+      roomId = moveRes.roomId;
+      roomName = moveRes.roomName || roomName;
+    }
+    scene = raw;
+
+    const showRoomHeader = moveRes.moved || isLookCmd(cmd);
+    const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
+    ld.remove();
+
+    if (autoArt && (moveRes.moved || isLookCmd(cmd))) {
+      await art(raw, roomId, roomName);
+    }
+
+    add("ai", formatted);
+    recentHistory.push({ role: "user", text: t }, { role: "ai", text: formatted });
+
+    saveRomSlot(romId, "auto_save", {
+      romName,
+      roomId,
+      roomName,
+      scene,
+      recentHistory: recentHistory.slice(-20),
+      savedAt: new Date().toLocaleString()
+    });
+  } catch (err) {
+    ld.remove();
+    add("system", `Error: ${err.message}`);
+  } finally {
+    if (loaded && !ended) {
+      inp.disabled = false;
+      inp.focus();
+    }
+  }
+});
+
+applyUiToDom();
+showSetupCard();
+ensureDynamicUi();
