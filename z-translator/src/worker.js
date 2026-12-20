@@ -14,7 +14,7 @@ export default {
           prompt,
           width: 512,
           height: 512,
-          steps: 3
+          steps: 4
         });
         const dataUrl = result && result.image
           ? `data:image/png;base64,${result.image}`
