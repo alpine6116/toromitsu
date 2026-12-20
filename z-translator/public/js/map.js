@@ -51,6 +51,72 @@ function normalizeDir(cmd) {
   return table[c] || null;
 }
 
+function buildCollisionFreeCoords(nodes, step, nodeW = 148, nodeH = 38) {
+  const coordsById = {};
+  const placedBoxes = [];
+
+  // 現在地を優先して基準座標を決め、重なる場合は近傍の空き座標へ退避
+  const sorted = [...nodes].sort((a, b) => {
+    const ay = a.coords?.y ?? 0;
+    const by = b.coords?.y ?? 0;
+    if (ay !== by) return ay - by;
+    return (a.coords?.x ?? 0) - (b.coords?.x ?? 0);
+  });
+
+  const overlaps = (cx, cy) => {
+    const left = cx - nodeW / 2;
+    const right = cx + nodeW / 2;
+    const top = cy - nodeH / 2;
+    const bottom = cy + nodeH / 2;
+    return placedBoxes.some(
+      (b) => left < b.right && right > b.left && top < b.bottom && bottom > b.top
+    );
+  };
+
+  for (const node of sorted) {
+    const baseX = (node.coords?.x ?? 0) * step;
+    const baseY = (node.coords?.y ?? 0) * step;
+    let chosenX = baseX;
+    let chosenY = baseY;
+
+    if (overlaps(chosenX, chosenY)) {
+      let found = false;
+      const stepY = nodeH + 14;
+      const stepX = nodeW * 0.55;
+      for (let radius = 1; radius <= 8 && !found; radius++) {
+        const candidates = [
+          { x: baseX, y: baseY - radius * stepY },
+          { x: baseX, y: baseY + radius * stepY },
+          { x: baseX + radius * stepX, y: baseY },
+          { x: baseX - radius * stepX, y: baseY },
+          { x: baseX + radius * stepX, y: baseY - radius * stepY * 0.6 },
+          { x: baseX - radius * stepX, y: baseY - radius * stepY * 0.6 },
+          { x: baseX + radius * stepX, y: baseY + radius * stepY * 0.6 },
+          { x: baseX - radius * stepX, y: baseY + radius * stepY * 0.6 }
+        ];
+        for (const c of candidates) {
+          if (!overlaps(c.x, c.y)) {
+            chosenX = c.x;
+            chosenY = c.y;
+            found = true;
+            break;
+          }
+        }
+      }
+    }
+
+    coordsById[node.id] = { x: chosenX, y: chosenY };
+    placedBoxes.push({
+      left: chosenX - nodeW / 2,
+      right: chosenX + nodeW / 2,
+      top: chosenY - nodeH / 2,
+      bottom: chosenY + nodeH / 2
+    });
+  }
+
+  return coordsById;
+}
+
 export class MapEngine {
   constructor({ canvasEl, svgEl, statusEl }) {
     this.canvasEl = canvasEl;
@@ -225,33 +291,36 @@ export class MapEngine {
 
     const nodes = Object.values(this.visited);
     const viewport = this.canvasEl.parentElement;
-    const viewW = viewport?.clientWidth || 340;
-    const viewH = viewport?.clientHeight || 320;
+    const viewW = viewport?.clientWidth || 920;
+    const viewH = viewport?.clientHeight || 300;
 
-    const step = 124;
-    const padX = 110;
-    const padY = 84;
+    const step = 144;
+    const padX = 160;
+    const padY = 110;
+
+    const rawLayout = buildCollisionFreeCoords(nodes, step);
+    const rawVals = Object.values(rawLayout);
 
     let minX = 0;
     let maxX = 0;
     let minY = 0;
     let maxY = 0;
-    if (nodes.length > 0) {
-      minX = Math.min(...nodes.map((n) => n.coords?.x ?? 0));
-      maxX = Math.max(...nodes.map((n) => n.coords?.x ?? 0));
-      minY = Math.min(...nodes.map((n) => n.coords?.y ?? 0));
-      maxY = Math.max(...nodes.map((n) => n.coords?.y ?? 0));
+    if (rawVals.length > 0) {
+      minX = Math.min(...rawVals.map((p) => p.x));
+      maxX = Math.max(...rawVals.map((p) => p.x));
+      minY = Math.min(...rawVals.map((p) => p.y));
+      maxY = Math.max(...rawVals.map((p) => p.y));
     }
 
-    const offsetX = padX - minX * step;
-    const offsetY = padY - minY * step;
-    const totalW = Math.max(viewW, (maxX - minX) * step + padX * 2);
-    const totalH = Math.max(viewH, (maxY - minY) * step + padY * 2);
+    const offsetX = padX - minX;
+    const offsetY = padY - minY;
+    const totalW = Math.max(viewW, maxX - minX + padX * 2);
+    const totalH = Math.max(viewH, maxY - minY + padY * 2);
 
-    const toPx = (coords) => ({
-      x: offsetX + (coords?.x ?? 0) * step,
-      y: offsetY + (coords?.y ?? 0) * step
-    });
+    const toPx = (id) => {
+      const p = rawLayout[id] || { x: 0, y: 0 };
+      return { x: offsetX + p.x, y: offsetY + p.y };
+    };
 
     this.canvasEl.style.width = `${totalW}px`;
     this.canvasEl.style.height = `${totalH}px`;
@@ -266,8 +335,8 @@ export class MapEngine {
       const toNode = this.visited[edge.to];
       if (!fromNode || !toNode) continue;
 
-      const p1 = toPx(fromNode.coords);
-      const p2 = toPx(toNode.coords);
+      const p1 = toPx(edge.from);
+      const p2 = toPx(edge.to);
       const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
       line.setAttribute("x1", String(p1.x));
       line.setAttribute("y1", String(p1.y));
@@ -280,7 +349,7 @@ export class MapEngine {
     }
 
     for (const node of nodes) {
-      const p = toPx(node.coords);
+      const p = toPx(node.id);
       const isCurrent = node.id === this.currentRoomId;
       const el = document.createElement("div");
       el.className = "map-node" + (isCurrent ? " current" : "");
@@ -305,11 +374,14 @@ export class MapEngine {
     }
 
     if (viewport && this.currentRoomId && this.visited[this.currentRoomId]) {
-      const p = toPx(this.visited[this.currentRoomId].coords);
-      const maxScrollLeft = Math.max(0, totalW - viewport.clientWidth);
-      const maxScrollTop = Math.max(0, totalH - viewport.clientHeight);
-      viewport.scrollLeft = Math.min(maxScrollLeft, Math.max(0, p.x - viewport.clientWidth / 2));
-      viewport.scrollTop = Math.min(maxScrollTop, Math.max(0, p.y - viewport.clientHeight / 2));
+      const p = toPx(this.currentRoomId);
+      requestAnimationFrame(() => {
+        const maxScrollLeft = Math.max(0, this.canvasEl.scrollWidth - viewport.clientWidth);
+        const maxScrollTop = Math.max(0, this.canvasEl.scrollHeight - viewport.clientHeight);
+        const targetLeft = Math.min(maxScrollLeft, Math.max(0, p.x - viewport.clientWidth / 2));
+        const targetTop = Math.min(maxScrollTop, Math.max(0, p.y - viewport.clientHeight / 2));
+        viewport.scrollTo({ left: targetLeft, top: targetTop, behavior: "instant" });
+      });
     }
 
     if (this.statusEl) {
