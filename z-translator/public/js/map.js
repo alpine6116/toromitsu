@@ -223,28 +223,38 @@ export class MapEngine {
     this.svgEl.innerHTML = "";
     this.svgEl.style.zIndex = "1";
 
-    const step = Math.min(Number(this.ref?.meta?.defaultGridStep) || 96, 120);
-    const originX = 960;
-    const originY = 480;
-    const toPx = (coords) => ({
-      x: originX + (coords?.x ?? 0) * step,
-      y: originY + (coords?.y ?? 0) * step
-    });
-
     const nodes = Object.values(this.visited);
-    let maxX = originX + 600;
-    let maxY = originY + 1200;
-    for (const node of nodes) {
-      const p = toPx(node.coords);
-      if (p.x + 240 > maxX) maxX = p.x + 240;
-      if (p.y + 240 > maxY) maxY = p.y + 240;
+    const step = 150;
+    const pad = 120;
+
+    let minX = 0;
+    let maxX = 0;
+    let minY = 0;
+    let maxY = 0;
+    if (nodes.length > 0) {
+      minX = Math.min(...nodes.map((n) => n.coords?.x ?? 0));
+      maxX = Math.max(...nodes.map((n) => n.coords?.x ?? 0));
+      minY = Math.min(...nodes.map((n) => n.coords?.y ?? 0));
+      maxY = Math.max(...nodes.map((n) => n.coords?.y ?? 0));
     }
 
-    this.canvasEl.style.width = `${maxX}px`;
-    this.canvasEl.style.height = `${maxY}px`;
-    this.svgEl.setAttribute("width", String(maxX));
-    this.svgEl.setAttribute("height", String(maxY));
-    this.svgEl.setAttribute("viewBox", `0 0 ${maxX} ${maxY}`);
+    const offsetX = pad - minX * step;
+    const offsetY = pad - minY * step;
+    const totalW = Math.max(600, (maxX - minX) * step + pad * 2);
+    const totalH = Math.max(600, (maxY - minY) * step + pad * 2);
+
+    const toPx = (coords) => ({
+      x: offsetX + (coords?.x ?? 0) * step,
+      y: offsetY + (coords?.y ?? 0) * step
+    });
+
+    this.canvasEl.style.width = `${totalW}px`;
+    this.canvasEl.style.height = `${totalH}px`;
+    this.svgEl.setAttribute("width", String(totalW));
+    this.svgEl.setAttribute("height", String(totalH));
+    this.svgEl.setAttribute("viewBox", `0 0 ${totalW} ${totalH}`);
+    this.svgEl.style.width = `${totalW}px`;
+    this.svgEl.style.height = `${totalH}px`;
 
     for (const edge of this.edges) {
       const fromNode = this.visited[edge.from];
@@ -274,9 +284,9 @@ export class MapEngine {
       el.style.top = `${p.y}px`;
       el.style.zIndex = isCurrent ? "3" : "2";
       el.style.transform = "translate(-50%, -50%)";
-      el.style.padding = "3px 6px";
-      el.style.borderRadius = "5px";
-      el.style.fontSize = "0.7rem";
+      el.style.padding = "4px 8px";
+      el.style.borderRadius = "6px";
+      el.style.fontSize = "0.72rem";
       el.style.whiteSpace = "nowrap";
       el.style.border = isCurrent ? "1px solid #fff" : "1px solid #444";
       el.style.background = isCurrent ? "#2f3542" : "#1f1f1f";
