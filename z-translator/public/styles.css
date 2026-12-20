@@ -132,7 +132,7 @@ body {
   border-radius: 12px;
   border: 1px solid var(--border);
   background: #0b0d10;
-  filter: grayscale(100%) contrast(1.08);
+  filter: grayscale(100%) contrast(1.18);
 }
 
 .setup-card {
