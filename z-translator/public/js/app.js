@@ -11,7 +11,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v4-osr-ink-512";
+const ART_STYLE_VERSION = "v5-osr-dark-512";
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 
 const box = document.getElementById("chat-box");
@@ -617,9 +617,9 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     const hint = mapEngine.getArtHint(targetRoomId);
     const subj = hint?.subject
       || (/west of house/i.test(targetRoomName)
-        ? "An eerie colonial white wooden house standing in a dark overgrown grassy field at dusk, front door heavily boarded shut with nailed wooden planks, a weathered small metal mailbox on a wooden post in the left foreground, dense dark forest silhouettes along the horizon, brooding twilight storm clouds, deep charcoal shadows."
-        : `${targetRoomName}. ${desc.slice(0, 220)}, moody dusk lighting, dense dark shadows, atmospheric background.`);
-    const prompt = `Classic OSR tabletop RPG pen-and-ink illustration, gritty hand-drawn cross-hatching and stippling, heavy pitch-black ink fills, stark high-contrast chiaroscuro, rough stone and wood grain textures, old-school dungeon magazine aesthetic, full-bleed composition, ${subj} Strictly no border, no white margin, no frame, no caption, no text, no signature, no watermark, no color, no soft gray wash.`;
+        ? "An abandoned, decaying colonial wooden house looming in deep darkness at midnight, front door heavily boarded shut with nailed planks, a crooked rusty metal mailbox on a rotting wooden post in the foreground, thick dead weeds, dense black forest swallowing the horizon, heavy overcast storm sky with almost no moonlight, oppressive gloom."
+        : `${targetRoomName}. ${desc.slice(0, 220)}, pitch-black midnight, oppressive shadows, decaying atmosphere, heavy darkness.`);
+    const prompt = `Dark gothic OSR tabletop RPG pen-and-ink illustration, 80% heavy solid pitch-black ink fills and deep shadows, gritty aggressive cross-hatching, stark chiaroscuro, night scene, eerie horror mood, rough woodcut texture, full-bleed composition, ${subj} Strictly no border, no white margin, no frame, no caption, no text, no signature, no watermark, no color, no bright sky, no daytime, no soft gray wash.`;
 
     const res = await fetch("/api/art", {
       method: "POST",
