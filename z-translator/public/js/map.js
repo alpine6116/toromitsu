@@ -224,8 +224,13 @@ export class MapEngine {
     this.svgEl.style.zIndex = "1";
 
     const nodes = Object.values(this.visited);
-    const step = 150;
-    const pad = 120;
+    const viewport = this.canvasEl.parentElement;
+    const viewW = viewport?.clientWidth || 340;
+    const viewH = viewport?.clientHeight || 320;
+
+    const step = 124;
+    const padX = 110;
+    const padY = 84;
 
     let minX = 0;
     let maxX = 0;
@@ -238,10 +243,10 @@ export class MapEngine {
       maxY = Math.max(...nodes.map((n) => n.coords?.y ?? 0));
     }
 
-    const offsetX = pad - minX * step;
-    const offsetY = pad - minY * step;
-    const totalW = Math.max(600, (maxX - minX) * step + pad * 2);
-    const totalH = Math.max(600, (maxY - minY) * step + pad * 2);
+    const offsetX = padX - minX * step;
+    const offsetY = padY - minY * step;
+    const totalW = Math.max(viewW, (maxX - minX) * step + padX * 2);
+    const totalH = Math.max(viewH, (maxY - minY) * step + padY * 2);
 
     const toPx = (coords) => ({
       x: offsetX + (coords?.x ?? 0) * step,
@@ -279,27 +284,32 @@ export class MapEngine {
       const isCurrent = node.id === this.currentRoomId;
       const el = document.createElement("div");
       el.className = "map-node" + (isCurrent ? " current" : "");
+      el.title = node.name;
       el.style.position = "absolute";
       el.style.left = `${p.x}px`;
       el.style.top = `${p.y}px`;
+      el.style.maxWidth = "136px";
+      el.style.overflow = "hidden";
+      el.style.textOverflow = "ellipsis";
       el.style.zIndex = isCurrent ? "3" : "2";
       el.style.transform = "translate(-50%, -50%)";
       el.style.padding = "4px 8px";
       el.style.borderRadius = "6px";
       el.style.fontSize = "0.72rem";
       el.style.whiteSpace = "nowrap";
-      el.style.border = isCurrent ? "1px solid #fff" : "1px solid #444";
+      el.style.border = isCurrent ? "1.5px solid #fff" : "1px solid #444";
       el.style.background = isCurrent ? "#2f3542" : "#1f1f1f";
       el.style.color = "#ededed";
       el.textContent = node.name;
       this.canvasEl.appendChild(el);
     }
 
-    const viewport = this.canvasEl.parentElement;
     if (viewport && this.currentRoomId && this.visited[this.currentRoomId]) {
       const p = toPx(this.visited[this.currentRoomId].coords);
-      viewport.scrollLeft = Math.max(0, p.x - viewport.clientWidth / 2);
-      viewport.scrollTop = Math.max(0, p.y - viewport.clientHeight / 2);
+      const maxScrollLeft = Math.max(0, totalW - viewport.clientWidth);
+      const maxScrollTop = Math.max(0, totalH - viewport.clientHeight);
+      viewport.scrollLeft = Math.min(maxScrollLeft, Math.max(0, p.x - viewport.clientWidth / 2));
+      viewport.scrollTop = Math.min(maxScrollTop, Math.max(0, p.y - viewport.clientHeight / 2));
     }
 
     if (this.statusEl) {
