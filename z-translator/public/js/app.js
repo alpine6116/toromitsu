@@ -11,7 +11,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v7-1bit-dither-nohuman";
+const ART_STYLE_VERSION = "v8-1bit-dark-nohuman";
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 
 const box = document.getElementById("chat-box");
@@ -622,17 +622,20 @@ function binarizeTo1Bit(dataUrl) {
       const d = imageData.data;
       const gray = new Float32Array(w * h);
 
+      // 暗め補正（0.78）を入れてから Atkinson ディザリング（閾値 96）で2値化
+      const darknessScale = 0.78;
+      const threshold = 96;
+
       for (let i = 0; i < w * h; i++) {
         const idx = i * 4;
-        gray[i] = 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+        gray[i] = (0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]) * darknessScale;
       }
 
-      // Atkinson dithering for crisp 1-bit woodcut / stipple look
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const i = y * w + x;
           const oldVal = gray[i];
-          const newVal = oldVal < 128 ? 0 : 255;
+          const newVal = oldVal < threshold ? 0 : 255;
           const err = (oldVal - newVal) / 8;
 
           gray[i] = newVal;
@@ -648,7 +651,7 @@ function binarizeTo1Bit(dataUrl) {
       }
 
       for (let i = 0; i < w * h; i++) {
-        const v = gray[i] < 128 ? 0 : 255;
+        const v = gray[i] < threshold ? 0 : 255;
         const idx = i * 4;
         d[idx] = v;
         d[idx + 1] = v;
@@ -681,11 +684,11 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     const subj = hint?.subject
       || (/west of house/i.test(targetRoomName)
         ? "An abandoned, decaying colonial wooden house looming in deep darkness at midnight, front door heavily boarded shut with nailed planks, a crooked rusty metal mailbox on a rotting wooden post in the foreground, thick dead weeds, dense black forest swallowing the horizon, heavy overcast storm sky with almost no moonlight, oppressive gloom."
-        : `${targetRoomName}. ${desc.slice(0, 220)}, low-key dark lighting, clear silhouettes and details, atmospheric background.`);
+        : `${targetRoomName}. ${desc.slice(0, 220)}, low-key dark lighting, mostly black shadows, clear silhouettes and details, atmospheric background.`);
     const prompt = [
-      "1-bit pure black and white woodcut engraving illustration, vintage PC-88 / Macintosh HyperCard / dark OSR RPG style.",
+      "1-bit pure black and white woodcut engraving illustration, low-key dark mood, mostly black shadows, vintage PC-88 / Macintosh HyperCard / dark OSR RPG style.",
       "Strictly two colors only: solid pure black (#000000) and solid pure white (#FFFFFF), heavy stippling, fine dithering, and crisp ink hatching.",
-      "No gray tones, no smooth shading, no gradients, no color.",
+      "No gray tones, no smooth shading, no gradients, no color, no bright white blowouts.",
       `Empty abandoned scenery: ${subj}`,
       "Strictly NO people, NO humans, NO characters, NO silhouettes of persons, NO figures, NO faces, NO hands, NO crowds, NO text, NO border, NO frame."
     ].join(" ");
