@@ -269,7 +269,7 @@ function normalizeLangInput(raw) {
   if (/^(中国語|簡体字|zh|zh-cn|chs|chinese|중국어|ch|cn)$/.test(low)) return "zh-CN";
   if (/^(繁体字|zh-tw|cht|taiwan)$/.test(low)) return "zh-TW";
   if (/^(フランス語|fr|fra|fre|french|프랑스어)$/.test(low)) return "fr-FR";
-  if (/^(ドイツ語|de|deu|ger|german|독일어)$/.test(low)) return "de-DE";
+  if (/^(ドイツ語|de|deu|ger|german|독일어|ge)$/.test(low)) return "de-DE";
   if (/^(スペイン語|es|spa|spanish|스페인어)$/.test(low)) return "es-ES";
   return v;
 }
@@ -382,6 +382,25 @@ function applyUiToDom() {
   }
 }
 
+function buildEnglishHelpBase() {
+  return [
+    "[Commands]",
+    "- Gear button / setting (settings / config): Open Settings panel",
+    "- help (?): Show this help",
+    "- gemini [question]: Chat with Gemini without advancing the game",
+    "- lang [code/auto]: Change translation language (current: {lang})",
+    "- map / hide map: Toggle map panel",
+    "- art / regen art: Show or regenerate scene illustration",
+    "- map analysis: Show graph vs reference map report",
+    "",
+    "[Basic Zork Commands]",
+    "- n / s / e / w / ne / nw / se / sw / u / d: Move",
+    "- look (l): Examine the current room",
+    "- inventory (i): Check your items",
+    "- open / close / read / examine (x) / take / drop [item]"
+  ].join("\n");
+}
+
 async function ensureDynamicUi() {
   const fam = getLangFamily();
   if (fam !== "other" || !apiKey) return;
@@ -421,10 +440,11 @@ async function ensureDynamicUi() {
         memoHeader: BUILTIN_UI.en.memoHeader,
         invLabel: BUILTIN_UI.en.invLabel,
         itemsLabel: BUILTIN_UI.en.itemsLabel,
-        nothingLabel: BUILTIN_UI.en.nothingLabel
+        nothingLabel: BUILTIN_UI.en.nothingLabel,
+        helpTemplate: buildEnglishHelpBase()
       };
       const raw = await gem(
-        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder examples and section headers like [Original], [Translation], [Status Memo]. Keep {lang} placeholder intact in langChangedTemplate. Return ONLY valid JSON with the exact same keys.`,
+        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder examples, section headers, and helpTemplate. Keep {lang} placeholders intact. Keep Zork command tokens like n, s, e, w, look, inventory, open, close, read, examine, take, drop intact. Return ONLY valid JSON with the exact same keys.`,
         JSON.stringify(base)
       );
       const clean = raw.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
@@ -434,7 +454,8 @@ async function ensureDynamicUi() {
         ...parsed,
         placeholder: parsed.placeholder || BUILTIN_UI.en.placeholder,
         langChanged: (label) =>
-          String(parsed.langChangedTemplate || "Language changed (current: {lang})").replace("{lang}", label)
+          String(parsed.langChangedTemplate || "Language changed (current: {lang})").replace("{lang}", label),
+        helpTemplate: parsed.helpTemplate || buildEnglishHelpBase()
       };
       dynamicUiCache.set(key, merged);
       applyUiToDom();
@@ -469,49 +490,68 @@ function setSettingsOpen(open) {
   }
 }
 
-function buildHelpText() {
+async function buildHelpText() {
   const fam = getLangFamily();
+  const langLabel = getLangLabel();
   if (fam === "ko") {
     return [
       "[명령어]",
-      "- 톱니바퀴 버튼 / 설정 (setting): 설정 패널 열기",
+      "- 톱니바퀴 버튼 / 설정 (setting / settings / config): 설정 패널 열기",
       "- 도움말 (help / ?): 이 안내 표시",
       "- 제미나이 [질문] (gemini [질문]): 턴을 진행하지 않고 Gemini와 대화",
-      "- 언어 [언어/auto] (lang [code/auto]): 번역 언어 변경 (현재: " + getLangLabel() + ")",
+      "- 언어 [언어/auto] (lang [code/auto]): 번역 언어 변경 (현재: " + langLabel + ")",
       "- 지도 / 지도 숨기기 (map / hide map): 지도 표시 전환",
-      "- 그림 / 그림 재생성 (art / regen art): 삽화 표시/재생성"
+      "- 그림 / 그림 재생성 (art / regen art): 삽화 표시/재생성",
+      "- 맵 분석 (map analysis): 그래프와 참조 맵 비교",
+      "",
+      "[기본 영어 명령]",
+      "- n / s / e / w / ne / nw / se / sw / u / d: 이동",
+      "- look (l): 주변 둘러보기 / inventory (i): 소지품 확인",
+      "- open / close / read / examine (x) / take / drop [item]"
     ].join("\n");
   }
   if (fam === "zh") {
     return [
       "[命令]",
-      "- 右下齿轮按钮 / 设置 (setting): 打开设置面板",
+      "- 右下齿轮按钮 / 设置 (setting / settings / config): 打开设置面板",
       "- 帮助 (help / ?): 显示此说明",
       "- Gemini [问题]: 不推进回合直接咨询 Gemini",
-      "- 语言 [语言/auto] (lang [code/auto]): 切换翻译语言（当前: " + getLangLabel() + "）",
+      "- 语言 [语言/auto] (lang [code/auto]): 切换翻译语言（当前: " + langLabel + "）",
       "- 地图 / 隐藏地图 (map / hide map): 切换地图显示",
-      "- 插图 / 重新生成插图 (art / regen art): 显示或重新生成插图"
+      "- 插图 / 重新生成插图 (art / regen art): 显示或重新生成插图",
+      "- 地图分析 (map analysis): 显示图谱与参考地图对比",
+      "",
+      "[基础 Zork 命令]",
+      "- n / s / e / w / ne / nw / se / sw / u / d: 移动",
+      "- look (l): 观察当前房间 / inventory (i): 查看物品栏",
+      "- open / close / read / examine (x) / take / drop [物品]"
     ].join("\n");
   }
-  if (fam === "en" || fam === "other") {
-    return [
-      "[Commands]",
-      "- Gear button / setting (settings): Open Settings panel",
-      "- help (?): Show this help",
-      "- gemini [question]: Chat with Gemini without advancing the game",
-      "- lang [code/auto]: Change translation language (current: " + getLangLabel() + ")",
-      "- map / hide map: Toggle map panel",
-      "- art / regen art: Show or regenerate scene illustration"
-    ].join("\n");
+  if (fam === "en") {
+    return buildEnglishHelpBase().replace("{lang}", langLabel);
+  }
+  if (fam === "other") {
+    await ensureDynamicUi();
+    const ui = dynamicUiCache.get(getLangKey());
+    if (ui?.helpTemplate) {
+      return String(ui.helpTemplate).replace("{lang}", langLabel);
+    }
+    return buildEnglishHelpBase().replace("{lang}", langLabel);
   }
   return [
     "【表示・操作コマンド】",
-    "・右下の歯車ボタン / 設定（setting）：設定パネルを開く",
+    "・右下の歯車ボタン / 設定（setting / settings / config）：設定パネルを開く",
     "・ヘルプ（help / ?）：この案内を表示",
     "・ジェミニ [質問]：VMを進めずにGeminiへ相談・雑談",
-    "・言語 [言語名/auto]：翻訳言語を変更（現在: " + getLangLabel() + "）",
+    "・言語 [言語名/auto]：翻訳言語を変更（現在: " + langLabel + "）",
     "・地図 / 地図を隠す（map / hide map）：探索マップの表示切替",
-    "・絵を見る / 絵を再生成（art / regen art）：現在の場面の挿絵を表示／再取得"
+    "・絵を見る / 絵を再生成（art / regen art）：現在の場面の挿絵を表示／再取得",
+    "・マップ解析（map analysis）：実測グラフと参照マップの差分を表示",
+    "",
+    "【基本的な英語コマンド（そのまま入力OK）】",
+    "・n / s / e / w / ne / nw / se / sw / u / d ：移動",
+    "・look（l）：現在の場所を詳しく見る / inventory（i）：持ち物を確認する",
+    "・open / close / read / examine（x）/ take / drop [物]"
   ].join("\n");
 }
 
@@ -1063,7 +1103,7 @@ form.addEventListener("submit", async (e) => {
 
   if (t === "ヘルプ" || t === "도움말" || l === "help" || t === "?" || t === "？") {
     add("user", t);
-    add("help", buildHelpText());
+    add("help", await buildHelpText());
     return;
   }
   if (t === "マップ解析" || t === "맵 분석" || l === "map analysis") {
