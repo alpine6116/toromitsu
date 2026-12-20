@@ -624,7 +624,7 @@ function binarizeTo1Bit(dataUrl) {
 
       // 暗め補正（0.78）を入れてから Atkinson ディザリング（閾値 96）で2値化
       const darknessScale = 0.78;
-      const threshold = 96;
+      const threshold = 128;
 
       for (let i = 0; i < w * h; i++) {
         const idx = i * 4;
