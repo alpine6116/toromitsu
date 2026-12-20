@@ -98,10 +98,11 @@ body {
 .scene-art {
   display: block;
   width: 100%;
-  max-width: 680px;
+  max-width: 512px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: #0b0d10;
+  filter: grayscale(100%) contrast(1.08);
 }
 
 .setup-card {
