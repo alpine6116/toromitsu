@@ -11,7 +11,10 @@ export default {
 
       try {
         const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
-          prompt
+          prompt,
+          width: 512,
+          height: 512,
+          steps: 3
         });
         const dataUrl = result && result.image
           ? `data:image/png;base64,${result.image}`
