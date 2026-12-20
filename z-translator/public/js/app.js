@@ -17,6 +17,7 @@ const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigato
 const box = document.getElementById("chat-box");
 const inp = document.getElementById("user-input");
 const form = document.getElementById("input-bar");
+const settingsBtn = document.getElementById("settings-btn");
 const mp = document.getElementById("map-panel");
 
 const settingsPanel = document.getElementById("settings-panel");
@@ -45,11 +46,17 @@ const mapEngine = new MapEngine({
 
 const prefs = loadGlobalPrefs() || {};
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
-let langOverride = prefs.langOverride || null;
+let langOverride = null;
 let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
 let showInv = Boolean(prefs.showInv);
 let showItems = Boolean(prefs.showItems);
+
+saveGlobalPrefs({
+  ...prefs,
+  geminiApiKey: apiKey,
+  langOverride: null
+});
 
 let romId = null;
 let romName = "";
@@ -226,6 +233,10 @@ function syncLanguageUi() {
   document.documentElement.lang = fam === "other" ? "en" : fam;
 
   if (inp) inp.placeholder = ui.placeholder;
+  if (settingsBtn) {
+    settingsBtn.title = ui.settingsTitle;
+    settingsBtn.setAttribute("aria-label", ui.settingsTitle);
+  }
 
   const headerStrong = settingsPanel?.querySelector(".settings-header strong");
   if (headerStrong) headerStrong.textContent = ui.settingsTitle;
@@ -406,6 +417,36 @@ function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
     return fallbackRoom;
   }
   return firstLine;
+}
+
+function buildEnglishStatusMemo(raw) {
+  const ui = tUi();
+  const lines = [];
+  if (showInv) {
+    const invMatch = (raw || "").match(/you are carrying:\s*([^\n]+)/i);
+    if (invMatch && !isEmptyMemoValue(invMatch[1])) {
+      lines.push(`- ${ui.invLabel}: ${invMatch[1].trim()}`);
+    }
+  }
+  if (showItems) {
+    const items = [];
+    const thereMatch = (raw || "").match(/there is (?:a|an|some) ([^.\n]+?)(?:\s+here)?[.\n]/gi);
+    if (thereMatch) {
+      for (const m of thereMatch) {
+        const cleaned = m
+          .replace(/^there is (?:a|an|some)\s+/i, "")
+          .replace(/\s+here[.\n]?$/i, "")
+          .replace(/[.\n]+$/, "")
+          .trim();
+        if (cleaned && !isEmptyMemoValue(cleaned)) items.push(cleaned);
+      }
+    }
+    if (items.length > 0) {
+      lines.push(`- ${ui.itemsLabel}: ${items.join(", ")}`);
+    }
+  }
+  if (lines.length === 0) return "";
+  return `${ui.memoHeader}\n${lines.join("\n")}`;
 }
 
 function filterReply(rep, originalText = "") {
@@ -728,7 +769,9 @@ function showSetupCard(notice) {
 
     let filtered;
     if (isEnglishMode()) {
-      filtered = raw.replace(/^>\s*/gm, "").trim();
+      const cleanRaw = raw.replace(/^>\s*/gm, "").trim();
+      const memo = buildEnglishStatusMemo(cleanRaw);
+      filtered = memo ? `${cleanRaw}\n\n${memo}` : cleanRaw;
     } else {
       const sys = buildTranslationPrompt(roomName, true);
       const rep = await gem(sys, raw);
@@ -841,6 +884,11 @@ async function handleResetConfirmed() {
   romId = currentRomId;
   showSetupCard(ui.resetDone);
 }
+
+settingsBtn?.addEventListener("click", () => {
+  const isOpen = settingsPanel && !settingsPanel.classList.contains("hidden");
+  setSettingsOpen(!isOpen);
+});
 
 closeSettingsBtn?.addEventListener("click", () => setSettingsOpen(false));
 
@@ -1031,7 +1079,9 @@ form.addEventListener("submit", async (e) => {
     let filtered;
     if (isEnglishMode()) {
       ld.remove();
-      filtered = raw.replace(/^>\s*/gm, "").trim();
+      const cleanRaw = raw.replace(/^>\s*/gm, "").trim();
+      const memo = buildEnglishStatusMemo(cleanRaw);
+      filtered = memo ? `${cleanRaw}\n\n${memo}` : cleanRaw;
     } else {
       const showRoomHeader = moveRes.moved || isLookCmd(cmd);
       const sys = buildTranslationPrompt(roomName, showRoomHeader);
