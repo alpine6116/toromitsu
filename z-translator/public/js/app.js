@@ -11,7 +11,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v6-osr-dark-512";
+const ART_STYLE_VERSION = "v7-1bit-dither-nohuman";
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 
 const box = document.getElementById("chat-box");
@@ -602,6 +602,68 @@ async function askGeminiFreeChat(question) {
   return gem(sys, prompt);
 }
 
+function binarizeTo1Bit(dataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.width;
+      const h = img.height;
+      if (!w || !h) {
+        resolve(dataUrl);
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const d = imageData.data;
+      const gray = new Float32Array(w * h);
+
+      for (let i = 0; i < w * h; i++) {
+        const idx = i * 4;
+        gray[i] = 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+      }
+
+      // Atkinson dithering for crisp 1-bit woodcut / stipple look
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          const oldVal = gray[i];
+          const newVal = oldVal < 128 ? 0 : 255;
+          const err = (oldVal - newVal) / 8;
+
+          gray[i] = newVal;
+          if (x + 1 < w) gray[i + 1] += err;
+          if (x + 2 < w) gray[i + 2] += err;
+          if (y + 1 < h) {
+            if (x - 1 >= 0) gray[i + w - 1] += err;
+            gray[i + w] += err;
+            if (x + 1 < w) gray[i + w + 1] += err;
+          }
+          if (y + 2 < h) gray[i + w * 2] += err;
+        }
+      }
+
+      for (let i = 0; i < w * h; i++) {
+        const v = gray[i] < 128 ? 0 : 255;
+        const idx = i * 4;
+        d[idx] = v;
+        d[idx + 1] = v;
+        d[idx + 2] = v;
+        d[idx + 3] = 255;
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
 async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {}) {
   if (!forceRegen && romId && targetRoomId) {
     const cached = await getCachedArt(romId, targetRoomId, ART_STYLE_VERSION);
@@ -620,7 +682,13 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
       || (/west of house/i.test(targetRoomName)
         ? "An abandoned, decaying colonial wooden house looming in deep darkness at midnight, front door heavily boarded shut with nailed planks, a crooked rusty metal mailbox on a rotting wooden post in the foreground, thick dead weeds, dense black forest swallowing the horizon, heavy overcast storm sky with almost no moonlight, oppressive gloom."
         : `${targetRoomName}. ${desc.slice(0, 220)}, low-key dark lighting, clear silhouettes and details, atmospheric background.`);
-    const prompt = `Dark gothic OSR tabletop RPG pen-and-ink illustration, gritty cross-hatching and stippling, strong chiaroscuro, readable silhouettes and textures, no solid black blackout, full-bleed composition, ${subj} Strictly no border, no white margin, no frame, no caption, no text, no signature, no watermark, no color, no bright sky, no daytime.`;
+    const prompt = [
+      "1-bit pure black and white woodcut engraving illustration, vintage PC-88 / Macintosh HyperCard / dark OSR RPG style.",
+      "Strictly two colors only: solid pure black (#000000) and solid pure white (#FFFFFF), heavy stippling, fine dithering, and crisp ink hatching.",
+      "No gray tones, no smooth shading, no gradients, no color.",
+      `Empty abandoned scenery: ${subj}`,
+      "Strictly NO people, NO humans, NO characters, NO silhouettes of persons, NO figures, NO faces, NO hands, NO crowds, NO text, NO border, NO frame."
+    ].join(" ");
 
     const res = await fetch("/api/art", {
       method: "POST",
@@ -631,10 +699,11 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     ld.remove();
     if (!res.ok || !j.dataUrl) throw new Error(j.error || `HTTP ${res.status}`);
 
+    const bwDataUrl = await binarizeTo1Bit(j.dataUrl);
     if (romId && targetRoomId) {
-      await setCachedArt(romId, targetRoomId, j.dataUrl, ART_STYLE_VERSION);
+      await setCachedArt(romId, targetRoomId, bwDataUrl, ART_STYLE_VERSION);
     }
-    add("image", j.dataUrl);
+    add("image", bwDataUrl);
   } catch (e) {
     ld.remove();
     add("system", ui.artSkipped(e.message));
