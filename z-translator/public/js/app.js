@@ -46,7 +46,6 @@ const mapEngine = new MapEngine({
 
 const prefs = loadGlobalPrefs() || {};
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
-// 起動時はブラウザ設定の言語を優先して反映する
 let langOverride = null;
 let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
@@ -164,6 +163,51 @@ const BUILTIN_UI = {
     itemsLabel: "보이는 물건",
     nothingLabel: "없음"
   },
+  zh: {
+    placeholder: "例：帮助 / Gemini～ / 设置",
+    settingsTitle: "设置",
+    close: "关闭",
+    displaySection: "显示设置（批量）",
+    romSection: "ROM 与存档",
+    optRaw: "显示【原文】",
+    optInv: "状态备注：显示物品栏",
+    optItems: "状态备注：显示可见物品",
+    optArt: "移动/Look 时自动插图",
+    optMap: "显示探索地图",
+    saveSettings: "保存设置",
+    changeRom: "更换 ROM",
+    resetConfirm: "要清除此 ROM 的进度数据吗？",
+    resetYes: "是",
+    resetNo: "取消",
+    settingsSaved: "已保存设置。",
+    apiKeyLabel: "Gemini API 密钥",
+    romFileLabel: "ROM 文件",
+    chooseFile: "选择文件",
+    noFileSelected: "未选择文件",
+    setupNotice: "请输入 API 密钥并选择 ROM 文件。",
+    enterApiKeyFirst: "请先输入 API 密钥。",
+    jszmLoadFailed: "jszm.js 加载失败",
+    apiKeyMissing: "未设置 Gemini API 密钥。",
+    startingRom: (name) => `正在启动 ${name}...`,
+    askingGemini: "正在咨询 Gemini...",
+    running: "运行中...",
+    drawingArt: "正在生成插图...",
+    artSkipped: (msg) => `跳过插图: ${msg}`,
+    noRom: "尚未加载 ROM。",
+    saveOk: (stamp) => `已保存到此 ROM 槽位（${stamp}）`,
+    saveFail: "保存失败。",
+    noSaveData: "此 ROM 槽位没有存档。",
+    loadOk: (savedAt) => `已读取（${savedAt}）。`,
+    resetDone: "已重置此 ROM 的进度数据，请重新选择 ROM。",
+    changeRomNotice: "请选择新的 ROM 文件（其他 ROM 数据将保留）。",
+    langChanged: (label) => `语言已更改（当前: ${label}）`,
+    origHeader: "[原文]",
+    transHeader: "[译文]",
+    memoHeader: "[状态备注]",
+    invLabel: "物品栏",
+    itemsLabel: "可见物品",
+    nothingLabel: "无"
+  },
   en: {
     placeholder: "e.g. help / gemini~ / setting",
     settingsTitle: "Settings",
@@ -237,6 +281,7 @@ function getLangFamily() {
   const l = getLangKey();
   if (l === "ja" || l.startsWith("ja-") || l.startsWith("ja_")) return "ja";
   if (l === "ko" || l.startsWith("ko-") || l.startsWith("ko_")) return "ko";
+  if (l === "zh" || l.startsWith("zh-") || l.startsWith("zh_")) return "zh";
   if (l === "en" || l.startsWith("en-") || l.startsWith("en_")) return "en";
   return "other";
 }
@@ -255,15 +300,10 @@ function getLangLabel() {
 
 function getActiveUi() {
   const fam = getLangFamily();
-  if (fam === "ja" || fam === "ko" || fam === "en") return BUILTIN_UI[fam];
+  if (fam === "ja" || fam === "ko" || fam === "zh" || fam === "en") return BUILTIN_UI[fam];
   const key = getLangKey();
   if (dynamicUiCache.has(key)) return dynamicUiCache.get(key);
-  return {
-    ...BUILTIN_UI.en,
-    origHeader: "[Original]",
-    transHeader: "[Translation]",
-    memoHeader: "[Status Memo]"
-  };
+  return BUILTIN_UI.en;
 }
 
 function persistPrefs() {
@@ -296,8 +336,10 @@ function applyUiToDom() {
   document.documentElement.lang = fam === "other" ? getLangKey().slice(0, 2) || "en" : fam;
 
   if (inp) {
-    inp.placeholder = ui.placeholder;
-    inp.setAttribute("aria-label", ui.placeholder);
+    const nextPh = ui.placeholder || BUILTIN_UI.en.placeholder;
+    inp.placeholder = nextPh;
+    inp.setAttribute("placeholder", nextPh);
+    inp.setAttribute("aria-label", nextPh);
   }
   if (settingsBtn) {
     settingsBtn.title = ui.settingsTitle;
@@ -390,6 +432,7 @@ async function ensureDynamicUi() {
       const merged = {
         ...BUILTIN_UI.en,
         ...parsed,
+        placeholder: parsed.placeholder || BUILTIN_UI.en.placeholder,
         langChanged: (label) =>
           String(parsed.langChangedTemplate || "Language changed (current: {lang})").replace("{lang}", label)
       };
@@ -439,6 +482,17 @@ function buildHelpText() {
       "- 그림 / 그림 재생성 (art / regen art): 삽화 표시/재생성"
     ].join("\n");
   }
+  if (fam === "zh") {
+    return [
+      "[命令]",
+      "- 右下齿轮按钮 / 设置 (setting): 打开设置面板",
+      "- 帮助 (help / ?): 显示此说明",
+      "- Gemini [问题]: 不推进回合直接咨询 Gemini",
+      "- 语言 [语言/auto] (lang [code/auto]): 切换翻译语言（当前: " + getLangLabel() + "）",
+      "- 地图 / 隐藏地图 (map / hide map): 切换地图显示",
+      "- 插图 / 重新生成插图 (art / regen art): 显示或重新生成插图"
+    ].join("\n");
+  }
   if (fam === "en" || fam === "other") {
     return [
       "[Commands]",
@@ -480,7 +534,7 @@ function add(role, text) {
 
 function isEmptyMemoValue(val) {
   const v = (val || "").replace(/^>\s*/, "").trim();
-  return !v || /^(?:なし|無し|none|nil|不明|未確認|없음|없어요|[-—])$/i.test(v);
+  return !v || /^(?:なし|無し|none|nil|不明|未確認|없음|없어요|无|[-—])$/i.test(v);
 }
 
 function isMovementCmd(cmd) {
@@ -569,8 +623,8 @@ async function buildStatusMemo(raw) {
 
 function stripLlmMemoLines(text) {
   return String(text || "")
-    .replace(/(?:^|\n)(?:【状況メモ】|\[Status Memo\]|\[상태 메모\])[\s\S]*$/i, "")
-    .replace(/(?:^|\n)[・\-*]\s*(?:持ち物|Inventory|소지품|目につく物|Visible items?|보이는 물건|現在地|移動できそうな方角)[:：][^\n]*/gi, "")
+    .replace(/(?:^|\n)(?:【状況メモ】|\[Status Memo\]|\[상태 메모\]|\[状态备注\])[\s\S]*$/i, "")
+    .replace(/(?:^|\n)[・\-*]\s*(?:持ち物|Inventory|소지품|物品栏|目につく物|Visible items?|보이는 물건|可见物品|現在地|移動できそうな方角)[:：][^\n]*/gi, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
