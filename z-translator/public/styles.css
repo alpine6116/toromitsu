@@ -323,10 +323,12 @@ button.danger {
   font-size: 0.86rem;
 }
 
-/* マップ：スマホ・PCともにチャット欄の上 */
+/* マップ：スマホ・PCともにチャット欄の上＆同じ最大幅 */
 #map-panel {
   order: -1;
   width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
   height: 34dvh;
   max-height: 300px;
   border-bottom: 1px solid var(--border);
@@ -374,7 +376,7 @@ button.danger {
   position: relative;
 }
 
-/* PC表示：上部に広めの地図パネル、下部にチャット欄 */
+/* PC表示：上部に広めの地図パネル、下部にチャット欄（幅は920pxで統一） */
 @media (min-width: 901px) {
   #chat-box {
     padding: 18px 20px 28px;
@@ -391,6 +393,8 @@ button.danger {
   #map-panel {
     height: 36dvh;
     max-height: 380px;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
   }
 
   .map-header {
