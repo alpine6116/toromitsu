@@ -323,17 +323,26 @@ button.danger {
 
 .map-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--border);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+}
+
+#map-status {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  word-break: break-word;
 }
 
 #map-viewport {
   position: relative;
   flex: 1 1 auto;
   overflow: auto;
+  background: #12151b;
 }
 
 #map-lines {
