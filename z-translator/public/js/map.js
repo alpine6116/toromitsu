@@ -32,6 +32,8 @@ function slugify(str) {
 
 function normalizeDir(cmd) {
   const c = (cmd || "").trim().toLowerCase();
+  if (/^enter\b/.test(c)) return "in";
+  if (/^exit\b/.test(c)) return "out";
   const table = {
     north: "n", n: "n",
     south: "s", s: "s",
@@ -143,17 +145,24 @@ export class MapEngine {
     const dir = normalizeDir(cmd);
     const prevId = prevRoomId || this.currentRoomId;
     const moved = Boolean(prevId && prevId !== id);
+    const isMaze = refRoom?.region === "maze";
 
     if (!this.visited[id]) {
       let coords = { x: 0, y: 0 };
-      if (refRoom?.coords && typeof refRoom.coords.x === "number" && typeof refRoom.coords.y === "number") {
+      if (!isMaze && refRoom?.coords && typeof refRoom.coords.x === "number" && typeof refRoom.coords.y === "number") {
         coords = { x: refRoom.coords.x, y: refRoom.coords.y };
       } else if (prevId && this.visited[prevId] && dir && DIR_OFFSETS[dir]) {
         const p = this.visited[prevId].coords;
         const off = DIR_OFFSETS[dir];
         coords = { x: p.x + off.x, y: p.y + off.y };
       }
-      this.visited[id] = { id, name, coords, visitCount: 0 };
+      this.visited[id] = {
+        id,
+        name,
+        region: refRoom?.region || "custom",
+        coords,
+        visitCount: 0
+      };
     }
     this.visited[id].visitCount += 1;
     this.currentRoomId = id;
@@ -193,14 +202,16 @@ export class MapEngine {
 
   getAnalysisReport() {
     const visitedCount = Object.keys(this.visited).length;
+    const totalRefCount = this.ref?.rooms ? Object.keys(this.ref.rooms).length : 0;
     const edgeCount = this.edges.length;
+    const verifiedCount = this.edges.filter((e) => e.verified).length;
     const mismatchCount = this.mismatches.length;
     const refMode = this.ref ? `Ref ON (${this.ref.meta?.game || "zork1"})` : "Observed only";
     return [
       "[Map Analysis]",
       `- Mode: ${refMode}`,
-      `- Visited rooms: ${visitedCount}`,
-      `- Recorded edges: ${edgeCount}`,
+      `- Revealed rooms: ${visitedCount}${totalRefCount ? ` / ${totalRefCount}` : ""}`,
+      `- Recorded edges: ${edgeCount} (verified: ${verifiedCount})`,
       `- Ref mismatches: ${mismatchCount}`
     ].join("\n");
   }
@@ -212,13 +223,28 @@ export class MapEngine {
     this.svgEl.innerHTML = "";
     this.svgEl.style.zIndex = "1";
 
-    const step = Math.min(Number(this.ref?.meta?.defaultGridStep) || 100, 100);
-    const originX = 800;
-    const originY = 800;
+    const step = Math.min(Number(this.ref?.meta?.defaultGridStep) || 96, 120);
+    const originX = 960;
+    const originY = 480;
     const toPx = (coords) => ({
       x: originX + (coords?.x ?? 0) * step,
       y: originY + (coords?.y ?? 0) * step
     });
+
+    const nodes = Object.values(this.visited);
+    let maxX = originX + 600;
+    let maxY = originY + 1200;
+    for (const node of nodes) {
+      const p = toPx(node.coords);
+      if (p.x + 240 > maxX) maxX = p.x + 240;
+      if (p.y + 240 > maxY) maxY = p.y + 240;
+    }
+
+    this.canvasEl.style.width = `${maxX}px`;
+    this.canvasEl.style.height = `${maxY}px`;
+    this.svgEl.setAttribute("width", String(maxX));
+    this.svgEl.setAttribute("height", String(maxY));
+    this.svgEl.setAttribute("viewBox", `0 0 ${maxX} ${maxY}`);
 
     for (const edge of this.edges) {
       const fromNode = this.visited[edge.from];
@@ -232,13 +258,13 @@ export class MapEngine {
       line.setAttribute("y1", String(p1.y));
       line.setAttribute("x2", String(p2.x));
       line.setAttribute("y2", String(p2.y));
-      line.setAttribute("stroke", edge.mismatch ? "#e06c75" : "#6b7280");
+      line.setAttribute("stroke", edge.mismatch ? "#e06c75" : edge.verified ? "#9ca3af" : "#6b7280");
       line.setAttribute("stroke-width", edge.verified ? "2" : "1.2");
       if (!edge.verified) line.setAttribute("stroke-dasharray", "4,3");
       this.svgEl.appendChild(line);
     }
 
-    for (const node of Object.values(this.visited)) {
+    for (const node of nodes) {
       const p = toPx(node.coords);
       const isCurrent = node.id === this.currentRoomId;
       const el = document.createElement("div");
@@ -271,7 +297,7 @@ export class MapEngine {
         ? this.visited[this.currentRoomId]?.name || this.currentRoomId
         : "Not started";
       const refLabel = this.ref ? "Ref ON" : "Observed only";
-      this.statusEl.textContent = `Location: ${cur} / Visited: ${Object.keys(this.visited).length} (${refLabel})`;
+      this.statusEl.textContent = `Location: ${cur} / Revealed: ${nodes.length} (${refLabel})`;
     }
   }
 }
