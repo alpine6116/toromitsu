@@ -11,7 +11,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v5-osr-dark-512";
+const ART_STYLE_VERSION = "v6-osr-dark-512";
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 
 const box = document.getElementById("chat-box");
@@ -543,7 +543,7 @@ function add(role, text) {
 }
 
 function isMovementCmd(cmd) {
-  return /^(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|northeast|northwest|southeast|southwest|up|down|enter|exit|go\s+(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|up|down)|climb\s+.+)$/i.test(
+  return /^(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|northeast|northwest|southeast|southwest|up|down|enter(?:\s+.+)?|exit(?:\s+.+)?|go\s+(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|up|down|through\s+.+)|climb\s+.+)$/i.test(
     (cmd || "").trim()
   );
 }
@@ -618,8 +618,8 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     const subj = hint?.subject
       || (/west of house/i.test(targetRoomName)
         ? "An abandoned, decaying colonial wooden house looming in deep darkness at midnight, front door heavily boarded shut with nailed planks, a crooked rusty metal mailbox on a rotting wooden post in the foreground, thick dead weeds, dense black forest swallowing the horizon, heavy overcast storm sky with almost no moonlight, oppressive gloom."
-        : `${targetRoomName}. ${desc.slice(0, 220)}, pitch-black midnight, oppressive shadows, decaying atmosphere, heavy darkness.`);
-    const prompt = `Dark gothic OSR tabletop RPG pen-and-ink illustration, 80% heavy solid pitch-black ink fills and deep shadows, gritty aggressive cross-hatching, stark chiaroscuro, night scene, eerie horror mood, rough woodcut texture, full-bleed composition, ${subj} Strictly no border, no white margin, no frame, no caption, no text, no signature, no watermark, no color, no bright sky, no daytime, no soft gray wash.`;
+        : `${targetRoomName}. ${desc.slice(0, 220)}, low-key dark lighting, clear silhouettes and details, atmospheric background.`);
+    const prompt = `Dark gothic OSR tabletop RPG pen-and-ink illustration, gritty cross-hatching and stippling, strong chiaroscuro, readable silhouettes and textures, no solid black blackout, full-bleed composition, ${subj} Strictly no border, no white margin, no frame, no caption, no text, no signature, no watermark, no color, no bright sky, no daytime.`;
 
     const res = await fetch("/api/art", {
       method: "POST",
@@ -1063,8 +1063,8 @@ form.addEventListener("submit", async (e) => {
     const tr = advanceVm(cmd);
     const raw = (tr.output || "(No output)").trim();
 
-    const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
     const prevRoomId = roomId;
+    const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
     const moveRes = await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
 
     if (moveRes.roomId) {
@@ -1073,11 +1073,12 @@ form.addEventListener("submit", async (e) => {
     }
     scene = raw;
 
-    const showRoomHeader = moveRes.moved || isLookCmd(cmd);
+    const movedRoom = Boolean(moveRes.moved) || (isMovementCmd(cmd) && roomId !== prevRoomId);
+    const showRoomHeader = movedRoom || isLookCmd(cmd);
     const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
     ld.remove();
 
-    if (autoArt && (moveRes.moved || isLookCmd(cmd))) {
+    if (autoArt && (movedRoom || isLookCmd(cmd))) {
       await art(raw, roomId, roomName);
     }
 
