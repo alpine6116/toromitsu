@@ -1,65 +1,63 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Z-translator</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="./styles.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Z-translator</title>
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-<div id="map-panel" class="hidden">
-  <div class="map-status-bar" id="map-status"></div>
-  <div id="map-viewport">
-    <div id="map-canvas">
-      <svg id="map-lines" viewBox="0 0 1600 1600"></svg>
-    </div>
-  </div>
-</div>
-
-<div id="chat-box"></div>
-
-<section id="settings-panel" class="hidden" aria-label="設定">
-  <div class="settings-header">
-    <strong>設定</strong>
-    <button type="button" id="close-settings-btn">閉じる</button>
-  </div>
-
-  <div class="settings-section">
-    <div class="settings-title">表示設定（一括変更）</div>
-    <label class="check-row"><input type="checkbox" id="opt-raw"> 【原文】を表示</label>
-    <label class="check-row"><input type="checkbox" id="opt-inv"> 状況メモ：持ち物を表示</label>
-    <label class="check-row"><input type="checkbox" id="opt-items"> 状況メモ：目につく物を表示</label>
-    <label class="check-row"><input type="checkbox" id="opt-art"> 移動時・Look時の自動挿絵</label>
-    <label class="check-row"><input type="checkbox" id="opt-map"> 探索マップを表示</label>
-    <div class="settings-actions">
-      <button type="button" id="save-settings-btn" class="primary-btn">設定を保存</button>
-    </div>
-  </div>
-
-  <div class="settings-section">
-    <div class="settings-title">ROM・セーブ操作</div>
-    <div class="settings-grid">
-      <button type="button" id="save-btn">SAVE</button>
-      <button type="button" id="load-btn">LOAD</button>
-      <button type="button" id="change-rom-btn">ROMの変更</button>
-      <button type="button" id="reset-btn" class="danger-btn">RESET</button>
-    </div>
-    <div id="reset-confirm" class="reset-confirm hidden">
-      <span>このROMの進行データを消去しますか？</span>
-      <div class="reset-confirm-actions">
-        <button type="button" id="reset-yes-btn" class="danger-btn">Yes</button>
-        <button type="button" id="reset-no-btn">No</button>
+  <section id="map-panel" class="hidden">
+    <div id="map-status" class="map-status-bar"></div>
+    <div id="map-viewport">
+      <div id="map-canvas">
+        <svg id="map-lines"></svg>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<form id="input-bar">
-  <input id="user-input" disabled autocomplete="off" placeholder="例：ヘルプ / ジェミニ～ / 設定">
-</form>
+  <main id="chat-box"></main>
 
-<script src="./jszm.js"></script>
-<script type="module" src="./js/app.js"></script>
+  <aside id="settings-panel" class="hidden" aria-label="Settings">
+    <div class="settings-header">
+      <strong>設定</strong>
+      <button type="button" id="close-settings-btn">閉じる</button>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-title">表示設定（一括変更）</div>
+      <label class="check-row"><input type="checkbox" id="opt-raw" /> 【原文】を表示</label>
+      <label class="check-row"><input type="checkbox" id="opt-inv" /> 状況メモ：持ち物を表示</label>
+      <label class="check-row"><input type="checkbox" id="opt-items" /> 状況メモ：目につく物を表示</label>
+      <label class="check-row"><input type="checkbox" id="opt-art" /> 移動時・Look時の自動挿絵</label>
+      <label class="check-row"><input type="checkbox" id="opt-map" /> 探索マップを表示</label>
+      <button type="button" id="save-settings-btn" class="primary-btn">設定を保存</button>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-title">ROM・セーブ操作</div>
+      <div class="settings-grid">
+        <button type="button" id="save-btn">SAVE</button>
+        <button type="button" id="load-btn">LOAD</button>
+        <button type="button" id="change-rom-btn">ROMの変更</button>
+        <button type="button" id="reset-btn" class="danger-btn">RESET</button>
+      </div>
+      <div id="reset-confirm" class="reset-confirm hidden">
+        <span>このROMの進行データを消去しますか？</span>
+        <div class="reset-confirm-actions">
+          <button type="button" id="reset-yes-btn" class="danger-btn">はい</button>
+          <button type="button" id="reset-no-btn">キャンセル</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <form id="input-bar" autocomplete="off">
+    <input id="user-input" type="text" disabled />
+    <button type="button" id="settings-btn" aria-label="Settings" title="Settings">⚙</button>
+  </form>
+
+  <script src="./js/jszm.js"></script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>
