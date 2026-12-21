@@ -866,7 +866,7 @@ async function cloudPullSlot(targetRomId, slotName) {
   }
 }
 
-// --- Z-machine スナップショット（save / restore） ---
+// --- Z-machine スナップショット（serialize / deserialize / zorkSave） ---
 function bytesToBase64(bytes) {
   if (!bytes) return null;
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -889,18 +889,12 @@ function base64ToBytes(b64) {
 function captureVmSnapshot() {
   if (!vm) return null;
   try {
-    if (typeof vm.saveState === "function") {
-      const st = vm.saveState();
-      return { kind: "saveState", payload: bytesToBase64(st) };
-    }
-    if (vm.mem instanceof Uint8Array) {
-      return {
-        kind: "mem",
-        payload: bytesToBase64(vm.mem),
-        pc: vm.pc ?? null,
-        sp: vm.sp ?? null,
-        fp: vm.fp ?? null
-      };
+    if (typeof vm.serialize === "function") {
+      const ser = vm.serialize();
+      if (ser instanceof Uint8Array || ArrayBuffer.isView(ser)) {
+        return { kind: "serializeBytes", payload: bytesToBase64(ser) };
+      }
+      return { kind: "serializeJson", payload: ser };
     }
     if (vmSaveBuffer instanceof Uint8Array) {
       return { kind: "zorkSave", payload: bytesToBase64(vmSaveBuffer) };
@@ -914,22 +908,19 @@ function captureVmSnapshot() {
 function applyVmSnapshotToInstance(targetVm, snap) {
   if (!targetVm || !snap?.payload) return false;
   try {
-    const bytes = base64ToBytes(snap.payload);
-    if (!bytes) return false;
-    if (snap.kind === "saveState" && typeof targetVm.loadState === "function") {
-      targetVm.loadState(bytes);
+    if (snap.kind === "serializeBytes" && typeof targetVm.deserialize === "function") {
+      const bytes = base64ToBytes(snap.payload);
+      if (!bytes) return false;
+      targetVm.deserialize(bytes);
       return true;
     }
-    if (snap.kind === "mem" && targetVm.mem instanceof Uint8Array && targetVm.mem.length === bytes.length) {
-      targetVm.mem.set(bytes);
-      if (snap.pc !== null && "pc" in targetVm) targetVm.pc = snap.pc;
-      if (snap.sp !== null && "sp" in targetVm) targetVm.sp = snap.sp;
-      if (snap.fp !== null && "fp" in targetVm) targetVm.fp = snap.fp;
+    if (snap.kind === "serializeJson" && typeof targetVm.deserialize === "function") {
+      targetVm.deserialize(snap.payload);
       return true;
     }
     if (snap.kind === "zorkSave") {
-      vmSaveBuffer = bytes;
-      pendingRestoreData = bytes;
+      vmSaveBuffer = base64ToBytes(snap.payload);
+      pendingRestoreData = vmSaveBuffer;
       return true;
     }
   } catch {
@@ -1181,11 +1172,12 @@ function showSetupCard(notice) {
         pendingRestoreData = base64ToBytes(resumeData.vmSnapshot.payload);
       }
 
-      vm = createAndWireVm(bytes, resumeData.vmSnapshot || null);
+      // vm.run() の初期化で上書きされないよう、先に初期状態まで進めてから deserialize する
+      vm = createAndWireVm(bytes, null);
       gen = vm.run();
 
       const b = advanceVm();
-      if (resumeData.vmSnapshot?.kind === "mem" || resumeData.vmSnapshot?.kind === "saveState") {
+      if (resumeData.vmSnapshot) {
         applyVmSnapshotToInstance(vm, resumeData.vmSnapshot);
       }
 
@@ -1305,12 +1297,11 @@ async function handleLoad() {
     if (data.vmSnapshot.kind === "zorkSave") {
       pendingRestoreData = base64ToBytes(data.vmSnapshot.payload);
     }
-    vm = createAndWireVm(romBytes, data.vmSnapshot);
+    // vm.run() の初期化で上書きされないよう、先に初期状態まで進めてから deserialize する
+    vm = createAndWireVm(romBytes, null);
     gen = vm.run();
     const b = advanceVm();
-    if (data.vmSnapshot.kind === "mem" || data.vmSnapshot.kind === "saveState") {
-      applyVmSnapshotToInstance(vm, data.vmSnapshot);
-    }
+    applyVmSnapshotToInstance(vm, data.vmSnapshot);
     ended = Boolean(b.done);
     inp.disabled = ended;
   }
