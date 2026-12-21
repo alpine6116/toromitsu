@@ -9,5 +9,11 @@
   },
   "ai": {
     "binding": "AI"
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "Z_SYNC",
+      "id": "14d944c30905498a864dab2259b088d2"
+    }
+  ]
 }
