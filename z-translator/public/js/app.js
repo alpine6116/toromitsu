@@ -15,7 +15,7 @@ const MODEL = "gemini-3.5-flash-lite";
 const ART_STYLE_VERSION = "v9-1bit-dark-512-nohuman";
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
-const SYNC_KEY_STORAGE = "z_translator_sync_key_v1";
+const SYNC_NAME_STORAGE = "z_translator_sync_name_v1";
 
 const box = document.getElementById("chat-box");
 const inp = document.getElementById("user-input");
@@ -31,9 +31,13 @@ const optRaw = document.getElementById("opt-raw");
 const optArt = document.getElementById("opt-art");
 const optMap = document.getElementById("opt-map");
 
-const changeRomBtn = document.getElementById("change-rom-btn");
 const syncBtn = document.getElementById("sync-btn");
-const loadBtn = document.getElementById("load-btn");
+const syncPanel = document.getElementById("sync-panel");
+const syncNameInput = document.getElementById("sync-name-input");
+const syncSaveBtn = document.getElementById("sync-save-btn");
+const syncClearBtn = document.getElementById("sync-clear-btn");
+
+const changeRomBtn = document.getElementById("change-rom-btn");
 const resetBtn = document.getElementById("reset-btn");
 const resetConfirm = document.getElementById("reset-confirm");
 const resetYesBtn = document.getElementById("reset-yes-btn");
@@ -47,7 +51,7 @@ const mapEngine = new MapEngine({
 
 const prefs = loadGlobalPrefs() || {};
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
-let syncKey = (localStorage.getItem(SYNC_KEY_STORAGE) || "").trim();
+let syncName = (localStorage.getItem(SYNC_NAME_STORAGE) || localStorage.getItem("z_translator_sync_key_v1") || "").trim();
 let langOverride = null;
 let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
@@ -83,7 +87,7 @@ const BUILTIN_UI = {
     settingsTitle: "設定",
     close: "閉じる",
     displaySection: "表示設定（一括変更）",
-    romSection: "ROM・セーブ操作",
+    romSection: "ROM・同期操作",
     optRaw: "【原文】を表示",
     optArt: "移動時・Look時の自動挿絵",
     optMap: "探索マップを表示",
@@ -99,21 +103,17 @@ const BUILTIN_UI = {
     noFileSelected: "選択されていません",
     setupNotice: "APIキーとROMを選択してください。",
     resumeNotice: (name, savedAt) =>
-      `前回データあり（${name}${savedAt ? ` / ${savedAt}` : ""}）。同じROMを選ぶとZorkの進行状態から再開します。`,
+      `前回データあり（${name}${savedAt ? ` / ${savedAt}` : ""}）。同じROMを選ぶと自動復元します。`,
     enterApiKeyFirst: "先にAPIキーを入力してください。",
     jszmLoadFailed: "jszm.js読込失敗",
     apiKeyMissing: "Gemini APIキーが未設定です。",
     startingRom: (name) => `${name} を起動中...`,
-    resumingRom: (name, savedAt) => `${name} の前回状態（${savedAt || "自動保存"}）を復元中...`,
+    resumingRom: (name, savedAt) => `${name} の前回状態（${savedAt || "自動保存"}）を自動復元中...`,
     askingGemini: "Geminiに相談中...",
     running: "実行中...",
     drawingArt: "Workers AIで描画中...",
     artSkipped: (msg) => `挿絵スキップ: ${msg}`,
     noRom: "ROMが未読込です。",
-    saveOk: (stamp) => `このROM枠にSAVEしました（${stamp}）`,
-    saveFail: "SAVEに失敗しました。",
-    noSaveData: "このROM枠のSAVEデータはありません。",
-    loadOk: (savedAt) => `LOADしました（${savedAt}）。`,
     resetDone: "このROMの進行データをRESETしました。ROMを再選択してください。",
     changeRomNotice: "新しいROMを選択してください（他ROMのデータは保持されます）。",
     langChanged: (label) => `翻訳言語を変更しました（現在: ${label}）`,
@@ -125,7 +125,7 @@ const BUILTIN_UI = {
     settingsTitle: "설정",
     close: "닫기",
     displaySection: "표시 설정 (일괄 변경)",
-    romSection: "ROM 및 저장",
+    romSection: "ROM 및 동기화",
     optRaw: "[원문] 표시",
     optArt: "이동/Look 시 자동 삽화",
     optMap: "탐험 지도 표시",
@@ -141,21 +141,17 @@ const BUILTIN_UI = {
     noFileSelected: "선택된 파일 없음",
     setupNotice: "API 키와 ROM 파일을 선택하세요.",
     resumeNotice: (name, savedAt) =>
-      `이전 저장 데이터 있음 (${name}${savedAt ? ` / ${savedAt}` : ""}). 같은 ROM을 선택하면 이어서 진행합니다.`,
+      `이전 저장 데이터 있음 (${name}${savedAt ? ` / ${savedAt}` : ""}). 같은 ROM을 선택하면 자동 복원됩니다.`,
     enterApiKeyFirst: "먼저 API 키를 입력하세요.",
     jszmLoadFailed: "jszm.js 로드 실패",
     apiKeyMissing: "Gemini API 키가 설정되지 않았습니다.",
     startingRom: (name) => `${name} 실행 중...`,
-    resumingRom: (name, savedAt) => `${name} 이전 상태 (${savedAt || "자동 저장"}) 복원 중...`,
+    resumingRom: (name, savedAt) => `${name} 이전 상태 (${savedAt || "자동 저장"}) 자동 복원 중...`,
     askingGemini: "Gemini에 문의 중...",
     running: "실행 중...",
     drawingArt: "삽화 생성 중...",
     artSkipped: (msg) => `삽화 건너뜀: ${msg}`,
     noRom: "ROM이 로드되지 않았습니다.",
-    saveOk: (stamp) => `이 ROM 슬롯에 저장했습니다 (${stamp})`,
-    saveFail: "저장에 실패했습니다.",
-    noSaveData: "이 ROM 슬롯의 저장 데이터가 없습니다.",
-    loadOk: (savedAt) => `불러왔습니다 (${savedAt}).`,
     resetDone: "이 ROM의 진행 데이터를 초기화했습니다. ROM을 다시 선택하세요.",
     changeRomNotice: "새 ROM을 선택하세요 (다른 ROM 데이터는 유지됩니다).",
     langChanged: (label) => `번역 언어가 변경되었습니다 (현재: ${label})`,
@@ -167,7 +163,7 @@ const BUILTIN_UI = {
     settingsTitle: "设置",
     close: "关闭",
     displaySection: "显示设置（批量）",
-    romSection: "ROM 与存档",
+    romSection: "ROM 与同步",
     optRaw: "显示【原文】",
     optArt: "移动/Look 时自动插图",
     optMap: "显示探索地图",
@@ -183,21 +179,17 @@ const BUILTIN_UI = {
     noFileSelected: "未选择文件",
     setupNotice: "请输入 API 密钥并选择 ROM 文件。",
     resumeNotice: (name, savedAt) =>
-      `发现上次存档（${name}${savedAt ? ` / ${savedAt}` : ""}）。选择同一 ROM 即可继续游玩。`,
+      `发现上次存档（${name}${savedAt ? ` / ${savedAt}` : ""}）。选择同一 ROM 即可自动恢复。`,
     enterApiKeyFirst: "请先输入 API 密钥。",
     jszmLoadFailed: "jszm.js 加载失败",
     apiKeyMissing: "未设置 Gemini API 密钥。",
     startingRom: (name) => `正在启动 ${name}...`,
-    resumingRom: (name, savedAt) => `正在恢复 ${name} 的上次状态（${savedAt || "自动存档"}）...`,
+    resumingRom: (name, savedAt) => `正在自动恢复 ${name} 的上次状态（${savedAt || "自动存档"}）...`,
     askingGemini: "正在咨询 Gemini...",
     running: "运行中...",
     drawingArt: "正在生成插图...",
     artSkipped: (msg) => `跳过插图: ${msg}`,
     noRom: "尚未加载 ROM。",
-    saveOk: (stamp) => `已保存到此 ROM 槽位（${stamp}）`,
-    saveFail: "保存失败。",
-    noSaveData: "此 ROM 槽位没有存档。",
-    loadOk: (savedAt) => `已读取（${savedAt}）。`,
     resetDone: "已重置此 ROM 的进度数据，请重新选择 ROM。",
     changeRomNotice: "请选择新的 ROM 文件（其他 ROM 数据将保留）。",
     langChanged: (label) => `语言已更改（当前: ${label}）`,
@@ -209,7 +201,7 @@ const BUILTIN_UI = {
     settingsTitle: "Settings",
     close: "Close",
     displaySection: "Display Settings (Batch)",
-    romSection: "ROM & Save",
+    romSection: "ROM & Sync",
     optRaw: "Show Original Text",
     optArt: "Auto illustration on move / look",
     optMap: "Show Map",
@@ -225,21 +217,17 @@ const BUILTIN_UI = {
     noFileSelected: "No file selected",
     setupNotice: "Enter your API key and select a ROM file.",
     resumeNotice: (name, savedAt) =>
-      `Previous save found (${name}${savedAt ? ` / ${savedAt}` : ""}). Select the same ROM to resume.`,
+      `Previous save found (${name}${savedAt ? ` / ${savedAt}` : ""}). Auto-restores on ROM select.`,
     enterApiKeyFirst: "Please enter your API key first.",
     jszmLoadFailed: "Failed to load jszm.js",
     apiKeyMissing: "Gemini API key is not set.",
     startingRom: (name) => `Starting ${name}...`,
-    resumingRom: (name, savedAt) => `Resuming ${name} (${savedAt || "auto save"})...`,
+    resumingRom: (name, savedAt) => `Auto-restoring ${name} (${savedAt || "auto save"})...`,
     askingGemini: "Asking Gemini...",
     running: "Running...",
     drawingArt: "Generating illustration...",
     artSkipped: (msg) => `Art skipped: ${msg}`,
     noRom: "No ROM loaded.",
-    saveOk: (stamp) => `Saved to this ROM slot (${stamp}).`,
-    saveFail: "Save failed.",
-    noSaveData: "No save data for this ROM slot.",
-    loadOk: (savedAt) => `Loaded (${savedAt}).`,
     resetDone: "Progress for this ROM has been reset. Please select a ROM again.",
     changeRomNotice: "Select a new ROM file (other ROM data is preserved).",
     langChanged: (label) => `Language changed (current: ${label})`,
@@ -384,7 +372,7 @@ function buildEnglishHelpBase() {
     "[Commands]",
     "- Gear button / setting (settings / config): Open Settings panel",
     "- help (?): Show this help",
-    "- sync [passphrase] / sync off: Set or disable cloud sync",
+    "- sync [name] / sync off: Set or disable sync name",
     "- gemini [question]: Chat with Gemini without advancing the game",
     "- lang [code/auto]: Change translation language (current: {lang})",
     "- map / hide map: Toggle map panel",
@@ -467,6 +455,7 @@ function syncSettingsUi() {
   if (optArt) optArt.checked = autoArt;
   if (optMap && mp) optMap.checked = !mp.classList.contains("hidden");
   if (resetConfirm) resetConfirm.classList.add("hidden");
+  if (syncNameInput) syncNameInput.value = syncName || "";
   ensureDynamicUi();
 }
 
@@ -477,6 +466,7 @@ function setSettingsOpen(open) {
     settingsPanel.classList.remove("hidden");
   } else {
     if (resetConfirm) resetConfirm.classList.add("hidden");
+    if (syncPanel) syncPanel.classList.add("hidden");
     settingsPanel.classList.add("hidden");
   }
 }
@@ -489,7 +479,7 @@ async function buildHelpText() {
       "[명령어]",
       "- 톱니바퀴 버튼 / 설정 (setting / settings / config): 설정 패널 열기",
       "- 도움말 (help / ?): 이 안내 표시",
-      "- sync [암호] / sync off: 클라우드 동기화 설정/해제",
+      "- sync [이름] / sync off: 동기화 이름 설정/해제",
       "- 제미나이 [질문] (gemini [질문]): 턴을 진행하지 않고 Gemini와 대화",
       "- 언어 [언어/auto] (lang [code/auto]): 번역 언어 변경 (현재: " + langLabel + ")",
       "- 지도 / 지도 숨기기 (map / hide map): 지도 표시 전환",
@@ -507,7 +497,7 @@ async function buildHelpText() {
       "[命令]",
       "- 右下齿轮按钮 / 设置 (setting / settings / config): 打开设置面板",
       "- 帮助 (help / ?): 显示此说明",
-      "- sync [口令] / sync off: 设置或关闭云同步",
+      "- sync [名称] / sync off: 设置或关闭同步名称",
       "- Gemini [问题]: 不推进回合直接咨询 Gemini",
       "- 语言 [语言/auto] (lang [code/auto]): 切换翻译语言（当前: " + langLabel + "）",
       "- 地图 / 隐藏地图 (map / hide map): 切换地图显示",
@@ -535,7 +525,7 @@ async function buildHelpText() {
     "【表示・操作コマンド】",
     "・右下の歯車ボタン / 設定（setting / settings / config）：設定パネルを開く",
     "・ヘルプ（help / ?）：この案内を表示",
-    "・同期 [合言葉] / 同期 解除（sync [passphrase] / sync off）：クラウド自動同期",
+    "・同期 [名前] / 同期 解除（sync [name] / sync off）：同期名の設定・解除（自動保存/復元）",
     "・ジェミニ [質問]：VMを進めずにGeminiへ相談・雑談",
     "・言語 [言語名/auto]：翻訳言語を変更（現在: " + langLabel + "）",
     "・地図 / 地図を隠す（map / hide map）：探索マップの表示切替",
@@ -635,7 +625,6 @@ function binarizeTo1Bit(dataUrl) {
         resolve(dataUrl);
         return;
       }
-      // 1024x1024等で返ってきても 512x512 以内に収めてから2値化
       const maxDim = 512;
       const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
       const w = Math.max(1, Math.round(srcW * scale));
@@ -837,15 +826,25 @@ async function applyMapSnapshot(snap) {
   mapEngine.render();
 }
 
-// --- Cloudflare KV 同期 ---
+// --- Cloudflare KV 同期（同期名 name で区別） ---
+function getSyncScopeKey(targetRomId) {
+  const safeName = encodeURIComponent(syncName || "default");
+  return `${targetRomId}__name_${safeName}`;
+}
+
 async function cloudPushSlot(targetRomId, slotName, payload) {
-  if (!syncKey || !targetRomId) return false;
+  if (!syncName || !targetRomId) return false;
   try {
-    const qs = new URLSearchParams({ key: syncKey, romId: targetRomId, slot: slotName });
+    const qs = new URLSearchParams({
+      key: syncName,
+      name: syncName,
+      romId: targetRomId,
+      slot: slotName
+    });
     const res = await fetch(`/api/sync?${qs}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ ...payload, syncName })
     });
     return res.ok;
   } catch {
@@ -854,9 +853,14 @@ async function cloudPushSlot(targetRomId, slotName, payload) {
 }
 
 async function cloudPullSlot(targetRomId, slotName) {
-  if (!syncKey || !targetRomId) return null;
+  if (!syncName || !targetRomId) return null;
   try {
-    const qs = new URLSearchParams({ key: syncKey, romId: targetRomId, slot: slotName });
+    const qs = new URLSearchParams({
+      key: syncName,
+      name: syncName,
+      romId: targetRomId,
+      slot: slotName
+    });
     const res = await fetch(`/api/sync?${qs}`, { cache: "no-store" });
     if (!res.ok) return null;
     const j = await res.json();
@@ -866,7 +870,7 @@ async function cloudPullSlot(targetRomId, slotName) {
   }
 }
 
-// --- Z-machine スナップショット（serialize / deserialize / zorkSave） ---
+// --- Z-machine セーブバイト列（JSZM.prototype.serialize は内部引数 (ds,cs,pc) 必須のため zorkSave を使用） ---
 function bytesToBase64(bytes) {
   if (!bytes) return null;
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -887,67 +891,33 @@ function base64ToBytes(b64) {
 }
 
 function captureVmSnapshot() {
-  if (!vm) return null;
-  try {
-    if (typeof vm.serialize === "function") {
-      const ser = vm.serialize();
-      if (ser instanceof Uint8Array || ArrayBuffer.isView(ser)) {
-        return { kind: "serializeBytes", payload: bytesToBase64(ser) };
-      }
-      return { kind: "serializeJson", payload: ser };
-    }
-    if (vmSaveBuffer instanceof Uint8Array) {
-      return { kind: "zorkSave", payload: bytesToBase64(vmSaveBuffer) };
-    }
-  } catch {
-    // ignore
+  if (vmSaveBuffer instanceof Uint8Array && vmSaveBuffer.length > 0) {
+    return { kind: "zorkSave", payload: bytesToBase64(vmSaveBuffer) };
   }
   return null;
 }
 
-function applyVmSnapshotToInstance(targetVm, snap) {
-  if (!targetVm || !snap?.payload) return false;
-  try {
-    if (snap.kind === "serializeBytes" && typeof targetVm.deserialize === "function") {
-      const bytes = base64ToBytes(snap.payload);
-      if (!bytes) return false;
-      targetVm.deserialize(bytes);
-      return true;
-    }
-    if (snap.kind === "serializeJson" && typeof targetVm.deserialize === "function") {
-      targetVm.deserialize(snap.payload);
-      return true;
-    }
-    if (snap.kind === "zorkSave") {
-      vmSaveBuffer = base64ToBytes(snap.payload);
-      pendingRestoreData = vmSaveBuffer;
-      return true;
-    }
-  } catch {
-    // ignore
-  }
-  return false;
-}
-
-function createAndWireVm(bytes, restoreSnap = null) {
+function createAndWireVm(bytes) {
   const instance = new JSZM(bytes);
   instance.print = function* (x) { buf += x; };
   instance.highlight = function* () {};
   instance.read = function* () { return yield { __jszm_need_input: true }; };
   instance.save = function* (data) {
     try {
-      vmSaveBuffer = data instanceof Uint8Array ? new Uint8Array(data) : data || true;
-      if (romId) {
-        persistRomSlotAsync(romId, "zork_save", {
-          romName,
-          roomId,
-          roomName,
-          scene,
-          recentHistory: recentHistory.slice(-20),
-          vmSnapshot: captureVmSnapshot(),
-          mapSnapshot: captureMapSnapshot(),
-          savedAt: new Date().toLocaleString()
-        });
+      if (data instanceof Uint8Array) {
+        vmSaveBuffer = new Uint8Array(data);
+        if (romId) {
+          await persistRomSlotAsync(romId, "auto_save", {
+            romName,
+            roomId,
+            roomName,
+            scene,
+            recentHistory: recentHistory.slice(-20),
+            vmSnapshot: { kind: "zorkSave", payload: bytesToBase64(vmSaveBuffer) },
+            mapSnapshot: captureMapSnapshot(),
+            savedAt: new Date().toLocaleString()
+          });
+        }
       }
       return true;
     } catch {
@@ -963,10 +933,6 @@ function createAndWireVm(bytes, restoreSnap = null) {
     if (vmSaveBuffer) return vmSaveBuffer;
     return null;
   };
-
-  if (restoreSnap) {
-    applyVmSnapshotToInstance(instance, restoreSnap);
-  }
   return instance;
 }
 
@@ -978,18 +944,19 @@ function normalizeSlotData(raw) {
 
 async function persistRomSlotAsync(targetRomId, slotName, payload) {
   if (!targetRomId) return false;
-  const enriched = { ...payload, updatedAt: Date.now() };
+  const scopeKey = getSyncScopeKey(targetRomId);
+  const enriched = { ...payload, syncName: syncName || null, updatedAt: Date.now() };
   try {
-    const res = await saveRomSlot(targetRomId, slotName, enriched);
+    const res = await saveRomSlot(scopeKey, slotName, enriched);
     try {
-      localStorage.setItem(`z_slot_${targetRomId}_${slotName}`, JSON.stringify(enriched));
+      localStorage.setItem(`z_slot_${scopeKey}_${slotName}`, JSON.stringify(enriched));
     } catch {}
-    cloudPushSlot(targetRomId, slotName, enriched);
+    await cloudPushSlot(targetRomId, slotName, enriched);
     return res;
   } catch {
     try {
-      localStorage.setItem(`z_slot_${targetRomId}_${slotName}`, JSON.stringify(enriched));
-      cloudPushSlot(targetRomId, slotName, enriched);
+      localStorage.setItem(`z_slot_${scopeKey}_${slotName}`, JSON.stringify(enriched));
+      await cloudPushSlot(targetRomId, slotName, enriched);
       return enriched.savedAt || true;
     } catch {
       return false;
@@ -999,13 +966,14 @@ async function persistRomSlotAsync(targetRomId, slotName, payload) {
 
 async function loadRomSlotAsync(targetRomId, slotName) {
   if (!targetRomId) return null;
+  const scopeKey = getSyncScopeKey(targetRomId);
   let localData = null;
   try {
-    localData = await loadRomSlot(targetRomId, slotName);
+    localData = await loadRomSlot(scopeKey, slotName);
   } catch {}
   if (!localData) {
     try {
-      const raw = localStorage.getItem(`z_slot_${targetRomId}_${slotName}`);
+      const raw = localStorage.getItem(`z_slot_${scopeKey}_${slotName}`);
       localData = raw ? JSON.parse(raw) : null;
     } catch {}
   }
@@ -1027,7 +995,7 @@ async function loadRomSlotAsync(targetRomId, slotName) {
 
 function saveLastRomMeta(meta) {
   try {
-    localStorage.setItem(LAST_ROM_META_KEY, JSON.stringify(meta));
+    localStorage.setItem(LAST_ROM_META_KEY, JSON.stringify({ ...meta, syncName: syncName || null }));
   } catch {}
 }
 
@@ -1072,6 +1040,73 @@ function resetSessionState({ keepBox = false } = {}) {
   recentHistory = [];
   inp.disabled = true;
   if (!keepBox) box.innerHTML = "";
+}
+
+async function autoPersistCurrentState() {
+  if (!romId) return;
+  const savedAt = new Date().toLocaleString();
+  const payload = {
+    romName,
+    roomId,
+    roomName,
+    scene,
+    recentHistory: recentHistory.slice(-20),
+    vmSnapshot: captureVmSnapshot(),
+    mapSnapshot: captureMapSnapshot(),
+    savedAt
+  };
+  await persistRomSlotAsync(romId, "auto_save", payload);
+  saveLastRomMeta({ romId, romName, savedAt });
+}
+
+async function autoRestoreFromLatest(bytes) {
+  const savedAuto = await loadRomSlotAsync(romId, "auto_save");
+  const resumeData = savedAuto;
+  if (!resumeData || !Array.isArray(resumeData.recentHistory) || resumeData.recentHistory.length === 0) {
+    return false;
+  }
+
+  const uiNow = getActiveUi();
+  add("system", uiNow.resumingRom(romName, resumeData.savedAt));
+
+  roomId = resumeData.roomId || "west-of-house";
+  roomName = resumeData.roomName || "West of House";
+  scene = resumeData.scene || "";
+  recentHistory = resumeData.recentHistory.slice(-20);
+
+  const mapSnap = resumeData.mergedMapSnapshot || resumeData.mapSnapshot;
+  if (mapSnap) {
+    await applyMapSnapshot(mapSnap);
+  }
+  if (!mapEngine.visited[roomId]) {
+    await mapEngine.recordMove({ rawRoomName: roomName, prevRoomId: roomId, cmd: null });
+  }
+
+  vm = createAndWireVm(bytes);
+  gen = vm.run();
+  let b = advanceVm();
+
+  if (resumeData.vmSnapshot?.kind === "zorkSave" && resumeData.vmSnapshot.payload) {
+    pendingRestoreData = base64ToBytes(resumeData.vmSnapshot.payload);
+    vmSaveBuffer = pendingRestoreData;
+    wait = false;
+    b = advanceVm("restore");
+  }
+
+  for (const hItem of recentHistory) {
+    if (!hItem || !hItem.text) continue;
+    add(hItem.role === "user" ? "user" : "ai", hItem.text);
+  }
+  if (autoArt && roomId) {
+    await art(scene || "West of House", roomId, roomName);
+  }
+  mapEngine.render();
+
+  if (!b.done) {
+    inp.disabled = false;
+    inp.focus();
+  }
+  return true;
 }
 
 function showSetupCard(notice) {
@@ -1145,61 +1180,13 @@ function showSetupCard(notice) {
     const isZork1 = /zork\s*1|zork1/i.test(romName) || romId.includes("840726");
     await mapEngine.initForRom(romId, "./data/zork1-map.json", isZork1);
 
-    const savedAuto = await loadRomSlotAsync(romId, "auto_save");
-    const savedManual = await loadRomSlotAsync(romId, "manual_save");
-    const resumeData = savedAuto || savedManual;
-
     loaded = true;
-
-    if (resumeData && Array.isArray(resumeData.recentHistory) && resumeData.recentHistory.length > 0) {
-      const uiNow = getActiveUi();
-      add("system", uiNow.resumingRom(romName, resumeData.savedAt));
-
-      roomId = resumeData.roomId || "west-of-house";
-      roomName = resumeData.roomName || "West of House";
-      scene = resumeData.scene || "";
-      recentHistory = resumeData.recentHistory.slice(-20);
-
-      const mapSnap = resumeData.mergedMapSnapshot || resumeData.mapSnapshot;
-      if (mapSnap) {
-        await applyMapSnapshot(mapSnap);
-      }
-      if (!mapEngine.visited[roomId]) {
-        await mapEngine.recordMove({ rawRoomName: roomName, prevRoomId: roomId, cmd: null });
-      }
-
-      if (resumeData.vmSnapshot?.kind === "zorkSave") {
-        pendingRestoreData = base64ToBytes(resumeData.vmSnapshot.payload);
-      }
-
-      // vm.run() の初期化で上書きされないよう、先に初期状態まで進めてから deserialize する
-      vm = createAndWireVm(bytes, null);
-      gen = vm.run();
-
-      const b = advanceVm();
-      if (resumeData.vmSnapshot) {
-        applyVmSnapshotToInstance(vm, resumeData.vmSnapshot);
-      }
-
-      for (const hItem of recentHistory) {
-        if (!hItem || !hItem.text) continue;
-        add(hItem.role === "user" ? "user" : "ai", hItem.text);
-      }
-      if (autoArt && roomId) {
-        await art(scene || "West of House", roomId, roomName);
-      }
-      mapEngine.render();
-
-      if (!b.done) {
-        inp.disabled = false;
-        inp.focus();
-      }
-      return;
-    }
+    const restored = await autoRestoreFromLatest(bytes);
+    if (restored) return;
 
     add("system", getActiveUi().startingRom(romName));
 
-    vm = createAndWireVm(bytes, null);
+    vm = createAndWireVm(bytes);
     gen = vm.run();
 
     const b = advanceVm();
@@ -1220,116 +1207,13 @@ function showSetupCard(notice) {
     add("ai", formatted);
     recentHistory.push({ role: "ai", text: formatted });
 
-    const savedAt = new Date().toLocaleString();
-    const payload = {
-      romName,
-      roomId,
-      roomName,
-      scene,
-      recentHistory: recentHistory.slice(-20),
-      vmSnapshot: captureVmSnapshot(),
-      mapSnapshot: captureMapSnapshot(),
-      savedAt
-    };
-    await persistRomSlotAsync(romId, "auto_save", payload);
-    saveLastRomMeta({ romId, romName, savedAt });
+    await autoPersistCurrentState();
 
     if (!b.done) {
       inp.disabled = false;
       inp.focus();
     }
   });
-}
-
-async function handleSave() {
-  const ui = getActiveUi();
-  if (!romId) {
-    add("system", ui.noRom);
-    return;
-  }
-  const savedAt = new Date().toLocaleString();
-  const payload = {
-    romName,
-    roomId,
-    roomName,
-    scene,
-    recentHistory: recentHistory.slice(-20),
-    vmSnapshot: captureVmSnapshot(),
-    mapSnapshot: captureMapSnapshot(),
-    savedAt
-  };
-  const res = await persistRomSlotAsync(romId, "manual_save", payload);
-  await persistRomSlotAsync(romId, "auto_save", payload);
-  saveLastRomMeta({ romId, romName, savedAt });
-  const stamp = typeof res === "string" && res ? res : savedAt;
-  add("system", res === false ? ui.saveFail : ui.saveOk(stamp));
-}
-
-async function handleLoad() {
-  const ui = getActiveUi();
-  if (!romId) {
-    add("system", ui.noRom);
-    return;
-  }
-  const data = await loadRomSlotAsync(romId, "manual_save");
-  if (!data) {
-    add("system", ui.noSaveData);
-    return;
-  }
-  roomId = data.roomId || roomId;
-  roomName = data.roomName || roomName;
-  scene = data.scene || scene;
-  recentHistory = Array.isArray(data.recentHistory) ? data.recentHistory.slice(-20) : [];
-
-  const mapSnap = data.mergedMapSnapshot || data.mapSnapshot;
-  if (mapSnap) {
-    await applyMapSnapshot(mapSnap);
-  }
-  if (!mapEngine.visited[roomId]) {
-    await mapEngine.recordMove({
-      rawRoomName: roomName,
-      prevRoomId: roomId,
-      cmd: null
-    });
-  }
-
-  if (romBytes && typeof JSZM !== "undefined" && data.vmSnapshot) {
-    if (data.vmSnapshot.kind === "zorkSave") {
-      pendingRestoreData = base64ToBytes(data.vmSnapshot.payload);
-    }
-    // vm.run() の初期化で上書きされないよう、先に初期状態まで進めてから deserialize する
-    vm = createAndWireVm(romBytes, null);
-    gen = vm.run();
-    const b = advanceVm();
-    applyVmSnapshotToInstance(vm, data.vmSnapshot);
-    ended = Boolean(b.done);
-    inp.disabled = ended;
-  }
-
-  mapEngine.render();
-
-  box.innerHTML = "";
-  for (const h of recentHistory) {
-    if (!h || !h.text) continue;
-    add(h.role === "user" ? "user" : "ai", h.text);
-  }
-  if (autoArt && roomId) {
-    await art(scene, roomId, roomName);
-  }
-
-  const stamp = data.savedAt || new Date().toLocaleString();
-  await persistRomSlotAsync(romId, "auto_save", {
-    romName,
-    roomId,
-    roomName,
-    scene,
-    recentHistory,
-    vmSnapshot: data.vmSnapshot || captureVmSnapshot(),
-    mapSnapshot: captureMapSnapshot(),
-    savedAt: stamp
-  });
-
-  add("system", ui.loadOk(stamp));
 }
 
 async function handleResetConfirmed() {
@@ -1340,11 +1224,10 @@ async function handleResetConfirmed() {
     showSetupCard();
     return;
   }
-  await clearAllForRom(romId);
+  const scopeKey = getSyncScopeKey(romId);
+  await clearAllForRom(scopeKey);
   try {
-    localStorage.removeItem(`z_slot_${romId}_auto_save`);
-    localStorage.removeItem(`z_slot_${romId}_manual_save`);
-    localStorage.removeItem(`z_slot_${romId}_zork_save`);
+    localStorage.removeItem(`z_slot_${scopeKey}_auto_save`);
     localStorage.removeItem(LAST_ROM_META_KEY);
   } catch {}
   const currentRomId = romId;
@@ -1382,6 +1265,47 @@ saveSettingsBtn?.addEventListener("click", () => {
   }
 });
 
+syncBtn?.addEventListener("click", () => {
+  if (!syncPanel || !syncNameInput) return;
+  resetConfirm?.classList.add("hidden");
+  const willOpen = syncPanel.classList.contains("hidden");
+  if (willOpen) {
+    syncNameInput.value = syncName || "";
+    syncPanel.classList.remove("hidden");
+    syncNameInput.focus();
+  } else {
+    syncPanel.classList.add("hidden");
+  }
+});
+
+syncSaveBtn?.addEventListener("click", async () => {
+  const nextName = (syncNameInput?.value || "").trim();
+  if (nextName.length < 4 || /^(off|なし|解除)$/i.test(nextName)) {
+    syncName = "";
+    localStorage.removeItem(SYNC_NAME_STORAGE);
+    add("system", "同期名を解除しました（名前は4文字以上で入力してください）。");
+    setSettingsOpen(false);
+    return;
+  }
+  syncName = nextName;
+  localStorage.setItem(SYNC_NAME_STORAGE, syncName);
+  add("system", `同期名を「${syncName}」に設定しました。この名前で自動保存・自動復元します。`);
+  if (romId && romBytes) {
+    await autoPersistCurrentState();
+    box.innerHTML = "";
+    await autoRestoreFromLatest(romBytes);
+  }
+  setSettingsOpen(false);
+});
+
+syncClearBtn?.addEventListener("click", () => {
+  syncName = "";
+  if (syncNameInput) syncNameInput.value = "";
+  localStorage.removeItem(SYNC_NAME_STORAGE);
+  add("system", "同期名を解除しました。");
+  setSettingsOpen(false);
+});
+
 changeRomBtn?.addEventListener("click", () => {
   setSettingsOpen(false);
   resetSessionState({ keepBox: false });
@@ -1390,23 +1314,8 @@ changeRomBtn?.addEventListener("click", () => {
   showSetupCard(getActiveUi().changeRomNotice);
 });
 
-syncBtn?.addEventListener("click", async () => {
-  if (!syncKey) {
-    setSettingsOpen(false);
-    add("system", "同期するには先にチャット欄で「sync 合言葉」（例: sync my-zork-2026）を入力してください。");
-    return;
-  }
-  await handleSave();
-  await handleLoad();
-  setSettingsOpen(false);
-});
-
-loadBtn?.addEventListener("click", async () => {
-  await handleLoad();
-  setSettingsOpen(false);
-});
-
 resetBtn?.addEventListener("click", () => {
+  syncPanel?.classList.add("hidden");
   resetConfirm?.classList.toggle("hidden");
 });
 
@@ -1429,15 +1338,20 @@ form.addEventListener("submit", async (e) => {
   const sm = t.match(/^(?:同期|sync)(?:\s+|[:：]\s*)(.+)$/i);
   if (sm) {
     add("user", t);
-    const nextKey = sm[1].trim();
-    if (nextKey.length < 4 || /^(off|なし|解除)$/i.test(nextKey)) {
-      syncKey = "";
-      localStorage.removeItem(SYNC_KEY_STORAGE);
-      add("system", "クラウド同期をオフにしました。");
+    const nextName = sm[1].trim();
+    if (nextName.length < 4 || /^(off|なし|解除)$/i.test(nextName)) {
+      syncName = "";
+      localStorage.removeItem(SYNC_NAME_STORAGE);
+      add("system", "同期名を解除しました。");
     } else {
-      syncKey = nextKey;
-      localStorage.setItem(SYNC_KEY_STORAGE, syncKey);
-      add("system", "クラウド同期を有効にしました。PCとスマホで同じ合言葉を入力すると自動同期します。");
+      syncName = nextName;
+      localStorage.setItem(SYNC_NAME_STORAGE, syncName);
+      add("system", `同期名を「${syncName}」に設定しました。この名前で自動保存・自動復元します。`);
+      if (romId && romBytes) {
+        await autoPersistCurrentState();
+        box.innerHTML = "";
+        await autoRestoreFromLatest(romBytes);
+      }
     }
     return;
   }
@@ -1458,6 +1372,7 @@ form.addEventListener("submit", async (e) => {
       ld.remove();
       add("ai", ans);
       recentHistory.push({ role: "user", text: q }, { role: "ai", text: ans });
+      await autoPersistCurrentState();
     } catch (err) {
       ld.remove();
       add("system", `Error: ${err.message}`);
@@ -1511,8 +1426,6 @@ form.addEventListener("submit", async (e) => {
     await art(scene, roomId, roomName, { forceRegen: true });
     return;
   }
-  if (t === "セーブ" || t === "저장" || l === "save") { add("user", t); await handleSave(); return; }
-  if (t === "ロード" || t === "불러오기" || l === "load") { add("user", t); await handleLoad(); return; }
   if (t === "最初から" || t === "초기화" || l === "reset") {
     setSettingsOpen(true);
     resetConfirm?.classList.remove("hidden");
@@ -1568,19 +1481,7 @@ form.addEventListener("submit", async (e) => {
     add("ai", formatted);
     recentHistory.push({ role: "user", text: t }, { role: "ai", text: formatted });
 
-    const savedAt = new Date().toLocaleString();
-    const payload = {
-      romName,
-      roomId,
-      roomName,
-      scene,
-      recentHistory: recentHistory.slice(-20),
-      vmSnapshot: captureVmSnapshot(),
-      mapSnapshot: captureMapSnapshot(),
-      savedAt
-    };
-    await persistRomSlotAsync(romId, "auto_save", payload);
-    saveLastRomMeta({ romId, romName, savedAt });
+    await autoPersistCurrentState();
   } catch (err) {
     ld.remove();
     add("system", `Error: ${err.message}`);
