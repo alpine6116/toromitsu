@@ -26,13 +26,22 @@
         </div>
 
         <div class="settings-section">
-          <div class="settings-title">ROM・セーブ操作</div>
+          <div class="settings-title">ROM・同期操作</div>
           <div class="settings-actions">
-            <button id="load-btn" type="button">LOAD</button>
             <button id="sync-btn" type="button">SYNC</button>
             <button id="change-rom-btn" type="button">ROMの変更</button>
             <button id="reset-btn" type="button" class="danger">RESET</button>
           </div>
+
+          <div id="sync-panel" class="sync-panel hidden">
+            <label for="sync-name-input">同期名（データ区別用・4文字以上）</label>
+            <input id="sync-name-input" type="text" placeholder="例: kazuhito-zork1">
+            <div class="sync-actions">
+              <button id="sync-save-btn" type="button">名前を保存して同期</button>
+              <button id="sync-clear-btn" type="button">解除</button>
+            </div>
+          </div>
+
           <div id="reset-confirm" class="reset-confirm hidden">
             <span>このROMの進行データを消去しますか？</span>
             <button id="reset-yes-btn" type="button" class="danger">はい</button>
