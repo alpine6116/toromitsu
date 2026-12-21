@@ -4,6 +4,7 @@ import {
   saveGlobalPrefs,
   saveRomSlot,
   loadRomSlot,
+  saveMapRun,
   clearAllForRom,
   getCachedArt,
   setCachedArt
@@ -11,8 +12,10 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v8-1bit-dark-nohuman";
+const ART_STYLE_VERSION = "v9-1bit-dark-512-nohuman";
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
+const SYNC_KEY_STORAGE = "z_translator_sync_key_v1";
 
 const box = document.getElementById("chat-box");
 const inp = document.getElementById("user-input");
@@ -44,6 +47,7 @@ const mapEngine = new MapEngine({
 
 const prefs = loadGlobalPrefs() || {};
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
+let syncKey = (localStorage.getItem(SYNC_KEY_STORAGE) || "").trim();
 let langOverride = null;
 let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
@@ -56,6 +60,7 @@ saveGlobalPrefs({
 
 let romId = null;
 let romName = "";
+let romBytes = null;
 let roomId = "west-of-house";
 let roomName = "West of House";
 let scene = "";
@@ -68,6 +73,9 @@ let ended = false;
 let wait = false;
 let buf = "";
 let lastSettingsNoticeAt = 0;
+
+let vmSaveBuffer = null;
+let pendingRestoreData = null;
 
 const BUILTIN_UI = {
   ja: {
@@ -90,10 +98,13 @@ const BUILTIN_UI = {
     chooseFile: "ファイルを選択",
     noFileSelected: "選択されていません",
     setupNotice: "APIキーとROMを選択してください。",
+    resumeNotice: (name, savedAt) =>
+      `前回データあり（${name}${savedAt ? ` / ${savedAt}` : ""}）。同じROMを選ぶとZorkの進行状態から再開します。`,
     enterApiKeyFirst: "先にAPIキーを入力してください。",
     jszmLoadFailed: "jszm.js読込失敗",
     apiKeyMissing: "Gemini APIキーが未設定です。",
     startingRom: (name) => `${name} を起動中...`,
+    resumingRom: (name, savedAt) => `${name} の前回状態（${savedAt || "自動保存"}）を復元中...`,
     askingGemini: "Geminiに相談中...",
     running: "実行中...",
     drawingArt: "Workers AIで描画中...",
@@ -129,10 +140,13 @@ const BUILTIN_UI = {
     chooseFile: "파일 선택",
     noFileSelected: "선택된 파일 없음",
     setupNotice: "API 키와 ROM 파일을 선택하세요.",
+    resumeNotice: (name, savedAt) =>
+      `이전 저장 데이터 있음 (${name}${savedAt ? ` / ${savedAt}` : ""}). 같은 ROM을 선택하면 이어서 진행합니다.`,
     enterApiKeyFirst: "먼저 API 키를 입력하세요.",
     jszmLoadFailed: "jszm.js 로드 실패",
     apiKeyMissing: "Gemini API 키가 설정되지 않았습니다.",
     startingRom: (name) => `${name} 실행 중...`,
+    resumingRom: (name, savedAt) => `${name} 이전 상태 (${savedAt || "자동 저장"}) 복원 중...`,
     askingGemini: "Gemini에 문의 중...",
     running: "실행 중...",
     drawingArt: "삽화 생성 중...",
@@ -168,10 +182,13 @@ const BUILTIN_UI = {
     chooseFile: "选择文件",
     noFileSelected: "未选择文件",
     setupNotice: "请输入 API 密钥并选择 ROM 文件。",
+    resumeNotice: (name, savedAt) =>
+      `发现上次存档（${name}${savedAt ? ` / ${savedAt}` : ""}）。选择同一 ROM 即可继续游玩。`,
     enterApiKeyFirst: "请先输入 API 密钥。",
     jszmLoadFailed: "jszm.js 加载失败",
     apiKeyMissing: "未设置 Gemini API 密钥。",
     startingRom: (name) => `正在启动 ${name}...`,
+    resumingRom: (name, savedAt) => `正在恢复 ${name} 的上次状态（${savedAt || "自动存档"}）...`,
     askingGemini: "正在咨询 Gemini...",
     running: "运行中...",
     drawingArt: "正在生成插图...",
@@ -207,10 +224,13 @@ const BUILTIN_UI = {
     chooseFile: "Choose File",
     noFileSelected: "No file selected",
     setupNotice: "Enter your API key and select a ROM file.",
+    resumeNotice: (name, savedAt) =>
+      `Previous save found (${name}${savedAt ? ` / ${savedAt}` : ""}). Select the same ROM to resume.`,
     enterApiKeyFirst: "Please enter your API key first.",
     jszmLoadFailed: "Failed to load jszm.js",
     apiKeyMissing: "Gemini API key is not set.",
     startingRom: (name) => `Starting ${name}...`,
+    resumingRom: (name, savedAt) => `Resuming ${name} (${savedAt || "auto save"})...`,
     askingGemini: "Asking Gemini...",
     running: "Running...",
     drawingArt: "Generating illustration...",
@@ -292,7 +312,6 @@ function persistPrefs() {
 function setCheckboxText(inputEl, text) {
   const label = inputEl?.closest("label");
   if (!label) return;
-
   for (const node of [...label.childNodes]) {
     if (node === inputEl) continue;
     if (node.nodeType === Node.TEXT_NODE) {
@@ -301,7 +320,6 @@ function setCheckboxText(inputEl, text) {
       node.remove();
     }
   }
-
   let span = label.querySelector(".i18n-label");
   if (!span) {
     span = document.createElement("span");
@@ -366,6 +384,7 @@ function buildEnglishHelpBase() {
     "[Commands]",
     "- Gear button / setting (settings / config): Open Settings panel",
     "- help (?): Show this help",
+    "- sync [passphrase] / sync off: Set or disable cloud sync",
     "- gemini [question]: Chat with Gemini without advancing the game",
     "- lang [code/auto]: Change translation language (current: {lang})",
     "- map / hide map: Toggle map panel",
@@ -376,6 +395,7 @@ function buildEnglishHelpBase() {
     "- n / s / e / w / ne / nw / se / sw / u / d: Move",
     "- look (l): Examine the current room",
     "- inventory (i): Check your items",
+    "- score: Check current score and moves",
     "- open / close / read / examine (x) / take / drop [item]"
   ].join("\n");
 }
@@ -417,7 +437,7 @@ async function ensureDynamicUi() {
         helpTemplate: buildEnglishHelpBase()
       };
       const raw = await gem(
-        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder examples, section headers, and helpTemplate. Keep {lang} placeholders intact. Keep Zork command tokens like n, s, e, w, look, inventory, open, close, read, examine, take, drop intact. Return ONLY valid JSON with the exact same keys.`,
+        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder examples, section headers, and helpTemplate. Keep {lang} placeholders intact. Keep Zork command tokens like n, s, e, w, look, inventory, score, open, close, read, examine, take, drop, sync intact. Return ONLY valid JSON with the exact same keys.`,
         JSON.stringify(base)
       );
       const clean = raw.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
@@ -433,7 +453,7 @@ async function ensureDynamicUi() {
       dynamicUiCache.set(key, merged);
       applyUiToDom();
     } catch {
-      // ignore dynamic UI translation failure
+      // ignore
     } finally {
       dynamicUiPending = null;
     }
@@ -469,6 +489,7 @@ async function buildHelpText() {
       "[명령어]",
       "- 톱니바퀴 버튼 / 설정 (setting / settings / config): 설정 패널 열기",
       "- 도움말 (help / ?): 이 안내 표시",
+      "- sync [암호] / sync off: 클라우드 동기화 설정/해제",
       "- 제미나이 [질문] (gemini [질문]): 턴을 진행하지 않고 Gemini와 대화",
       "- 언어 [언어/auto] (lang [code/auto]): 번역 언어 변경 (현재: " + langLabel + ")",
       "- 지도 / 지도 숨기기 (map / hide map): 지도 표시 전환",
@@ -477,7 +498,7 @@ async function buildHelpText() {
       "",
       "[기본 영어 명령]",
       "- n / s / e / w / ne / nw / se / sw / u / d: 이동",
-      "- look (l): 주변 둘러보기 / inventory (i): 소지품 확인",
+      "- look (l): 주변 둘러보기 / inventory (i): 소지품 확인 / score: 점수 확인",
       "- open / close / read / examine (x) / take / drop [item]"
     ].join("\n");
   }
@@ -486,6 +507,7 @@ async function buildHelpText() {
       "[命令]",
       "- 右下齿轮按钮 / 设置 (setting / settings / config): 打开设置面板",
       "- 帮助 (help / ?): 显示此说明",
+      "- sync [口令] / sync off: 设置或关闭云同步",
       "- Gemini [问题]: 不推进回合直接咨询 Gemini",
       "- 语言 [语言/auto] (lang [code/auto]): 切换翻译语言（当前: " + langLabel + "）",
       "- 地图 / 隐藏地图 (map / hide map): 切换地图显示",
@@ -494,7 +516,7 @@ async function buildHelpText() {
       "",
       "[基础 Zork 命令]",
       "- n / s / e / w / ne / nw / se / sw / u / d: 移动",
-      "- look (l): 观察当前房间 / inventory (i): 查看物品栏",
+      "- look (l): 观察当前房间 / inventory (i): 查看物品栏 / score: 查看分数",
       "- open / close / read / examine (x) / take / drop [物品]"
     ].join("\n");
   }
@@ -513,6 +535,7 @@ async function buildHelpText() {
     "【表示・操作コマンド】",
     "・右下の歯車ボタン / 設定（setting / settings / config）：設定パネルを開く",
     "・ヘルプ（help / ?）：この案内を表示",
+    "・同期 [合言葉] / 同期 解除（sync [passphrase] / sync off）：クラウド自動同期",
     "・ジェミニ [質問]：VMを進めずにGeminiへ相談・雑談",
     "・言語 [言語名/auto]：翻訳言語を変更（現在: " + langLabel + "）",
     "・地図 / 地図を隠す（map / hide map）：探索マップの表示切替",
@@ -521,7 +544,7 @@ async function buildHelpText() {
     "",
     "【基本的な英語コマンド（そのまま入力OK）】",
     "・n / s / e / w / ne / nw / se / sw / u / d ：移動",
-    "・look（l）：現在の場所を詳しく見る / inventory（i）：持ち物を確認する",
+    "・look（l）：現在の場所を詳しく見る / inventory（i）：持ち物を確認する / score：スコアと手数を確認する",
     "・open / close / read / examine（x）/ take / drop [物]"
   ].join("\n");
 }
@@ -606,23 +629,28 @@ function binarizeTo1Bit(dataUrl) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const w = img.width;
-      const h = img.height;
-      if (!w || !h) {
+      const srcW = img.width;
+      const srcH = img.height;
+      if (!srcW || !srcH) {
         resolve(dataUrl);
         return;
       }
+      // 1024x1024等で返ってきても 512x512 以内に収めてから2値化
+      const maxDim = 512;
+      const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+      const w = Math.max(1, Math.round(srcW * scale));
+      const h = Math.max(1, Math.round(srcH * scale));
+
       const canvas = document.createElement("canvas");
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(img, 0, 0, w, h);
 
       const imageData = ctx.getImageData(0, 0, w, h);
       const d = imageData.data;
       const gray = new Float32Array(w * h);
 
-      // 暗め補正（0.78）を入れてから Atkinson ディザリング（閾値 96）で2値化
       const darknessScale = 0.78;
       const threshold = 128;
 
@@ -740,6 +768,287 @@ async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
   return parts.join("\n\n").trim();
 }
 
+// --- マップ スナップショット & 部屋数優先マージ ---
+function captureMapSnapshot() {
+  return {
+    visited: structuredClone(mapEngine.visited || {}),
+    edges: structuredClone(mapEngine.edges || []),
+    mismatches: structuredClone(mapEngine.mismatches || []),
+    currentRoomId: mapEngine.currentRoomId || null
+  };
+}
+
+function mergeMapSnapshots(a, b) {
+  const snapA = a && typeof a === "object" ? a : null;
+  const snapB = b && typeof b === "object" ? b : null;
+  if (!snapA) return snapB;
+  if (!snapB) return snapA;
+
+  const countA = Object.keys(snapA.visited || {}).length;
+  const countB = Object.keys(snapB.visited || {}).length;
+  const primary = countB > countA ? snapB : snapA;
+  const secondary = primary === snapA ? snapB : snapA;
+
+  const visited = { ...(secondary.visited || {}), ...(primary.visited || {}) };
+  for (const [id, room] of Object.entries(secondary.visited || {})) {
+    if (!visited[id]) {
+      visited[id] = room;
+    } else {
+      visited[id] = {
+        ...room,
+        ...visited[id],
+        visitCount: Math.max(room?.visitCount || 0, visited[id]?.visitCount || 0)
+      };
+    }
+  }
+
+  const edgeMap = new Map();
+  for (const e of [...(secondary.edges || []), ...(primary.edges || [])]) {
+    if (e && e.from && e.to) edgeMap.set(`${e.from}::${e.dir}::${e.to}`, e);
+  }
+
+  const mismatchMap = new Map();
+  for (const m of [...(secondary.mismatches || []), ...(primary.mismatches || [])]) {
+    if (m) mismatchMap.set(`${m.from}::${m.dir}::${m.expectedTo}::${m.actualTo}`, m);
+  }
+
+  return {
+    visited,
+    edges: [...edgeMap.values()],
+    mismatches: [...mismatchMap.values()],
+    currentRoomId: primary.currentRoomId || secondary.currentRoomId || null
+  };
+}
+
+async function applyMapSnapshot(snap) {
+  if (!snap || !snap.visited) return;
+  mapEngine.visited = snap.visited;
+  mapEngine.edges = Array.isArray(snap.edges) ? snap.edges : [];
+  mapEngine.mismatches = Array.isArray(snap.mismatches) ? snap.mismatches : [];
+  mapEngine.currentRoomId = snap.currentRoomId || null;
+  if (romId) {
+    await saveMapRun(romId, {
+      visited: mapEngine.visited,
+      edges: mapEngine.edges,
+      mismatches: mapEngine.mismatches,
+      currentRoomId: mapEngine.currentRoomId
+    });
+  }
+  mapEngine.render();
+}
+
+// --- Cloudflare KV 同期 ---
+async function cloudPushSlot(targetRomId, slotName, payload) {
+  if (!syncKey || !targetRomId) return false;
+  try {
+    const qs = new URLSearchParams({ key: syncKey, romId: targetRomId, slot: slotName });
+    const res = await fetch(`/api/sync?${qs}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function cloudPullSlot(targetRomId, slotName) {
+  if (!syncKey || !targetRomId) return null;
+  try {
+    const qs = new URLSearchParams({ key: syncKey, romId: targetRomId, slot: slotName });
+    const res = await fetch(`/api/sync?${qs}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const j = await res.json();
+    return j?.data || null;
+  } catch {
+    return null;
+  }
+}
+
+// --- Z-machine スナップショット（save / restore） ---
+function bytesToBase64(bytes) {
+  if (!bytes) return null;
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < arr.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, arr.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  if (!b64 || typeof b64 !== "string") return null;
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function captureVmSnapshot() {
+  if (!vm) return null;
+  try {
+    if (typeof vm.saveState === "function") {
+      const st = vm.saveState();
+      return { kind: "saveState", payload: bytesToBase64(st) };
+    }
+    if (vm.mem instanceof Uint8Array) {
+      return {
+        kind: "mem",
+        payload: bytesToBase64(vm.mem),
+        pc: vm.pc ?? null,
+        sp: vm.sp ?? null,
+        fp: vm.fp ?? null
+      };
+    }
+    if (vmSaveBuffer instanceof Uint8Array) {
+      return { kind: "zorkSave", payload: bytesToBase64(vmSaveBuffer) };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function applyVmSnapshotToInstance(targetVm, snap) {
+  if (!targetVm || !snap?.payload) return false;
+  try {
+    const bytes = base64ToBytes(snap.payload);
+    if (!bytes) return false;
+    if (snap.kind === "saveState" && typeof targetVm.loadState === "function") {
+      targetVm.loadState(bytes);
+      return true;
+    }
+    if (snap.kind === "mem" && targetVm.mem instanceof Uint8Array && targetVm.mem.length === bytes.length) {
+      targetVm.mem.set(bytes);
+      if (snap.pc !== null && "pc" in targetVm) targetVm.pc = snap.pc;
+      if (snap.sp !== null && "sp" in targetVm) targetVm.sp = snap.sp;
+      if (snap.fp !== null && "fp" in targetVm) targetVm.fp = snap.fp;
+      return true;
+    }
+    if (snap.kind === "zorkSave") {
+      vmSaveBuffer = bytes;
+      pendingRestoreData = bytes;
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+function createAndWireVm(bytes, restoreSnap = null) {
+  const instance = new JSZM(bytes);
+  instance.print = function* (x) { buf += x; };
+  instance.highlight = function* () {};
+  instance.read = function* () { return yield { __jszm_need_input: true }; };
+  instance.save = function* (data) {
+    try {
+      vmSaveBuffer = data instanceof Uint8Array ? new Uint8Array(data) : data || true;
+      if (romId) {
+        persistRomSlotAsync(romId, "zork_save", {
+          romName,
+          roomId,
+          roomName,
+          scene,
+          recentHistory: recentHistory.slice(-20),
+          vmSnapshot: captureVmSnapshot(),
+          mapSnapshot: captureMapSnapshot(),
+          savedAt: new Date().toLocaleString()
+        });
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  instance.restore = function* () {
+    if (pendingRestoreData) {
+      const d = pendingRestoreData;
+      pendingRestoreData = null;
+      return d;
+    }
+    if (vmSaveBuffer) return vmSaveBuffer;
+    return null;
+  };
+
+  if (restoreSnap) {
+    applyVmSnapshotToInstance(instance, restoreSnap);
+  }
+  return instance;
+}
+
+function normalizeSlotData(raw) {
+  if (!raw) return null;
+  if (raw.data && typeof raw.data === "object") return raw.data;
+  return raw;
+}
+
+async function persistRomSlotAsync(targetRomId, slotName, payload) {
+  if (!targetRomId) return false;
+  const enriched = { ...payload, updatedAt: Date.now() };
+  try {
+    const res = await saveRomSlot(targetRomId, slotName, enriched);
+    try {
+      localStorage.setItem(`z_slot_${targetRomId}_${slotName}`, JSON.stringify(enriched));
+    } catch {}
+    cloudPushSlot(targetRomId, slotName, enriched);
+    return res;
+  } catch {
+    try {
+      localStorage.setItem(`z_slot_${targetRomId}_${slotName}`, JSON.stringify(enriched));
+      cloudPushSlot(targetRomId, slotName, enriched);
+      return enriched.savedAt || true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+async function loadRomSlotAsync(targetRomId, slotName) {
+  if (!targetRomId) return null;
+  let localData = null;
+  try {
+    localData = await loadRomSlot(targetRomId, slotName);
+  } catch {}
+  if (!localData) {
+    try {
+      const raw = localStorage.getItem(`z_slot_${targetRomId}_${slotName}`);
+      localData = raw ? JSON.parse(raw) : null;
+    } catch {}
+  }
+
+  const cloudData = await cloudPullSlot(targetRomId, slotName);
+  const localNorm = normalizeSlotData(localData);
+  const cloudNorm = normalizeSlotData(cloudData);
+
+  const mergedMapSnapshot = mergeMapSnapshots(localNorm?.mapSnapshot, cloudNorm?.mapSnapshot);
+
+  if (cloudNorm && (!localNorm || (cloudNorm.updatedAt || 0) >= (localNorm.updatedAt || 0))) {
+    return { ...cloudNorm, mergedMapSnapshot };
+  }
+  if (localNorm) {
+    return { ...localNorm, mergedMapSnapshot };
+  }
+  return null;
+}
+
+function saveLastRomMeta(meta) {
+  try {
+    localStorage.setItem(LAST_ROM_META_KEY, JSON.stringify(meta));
+  } catch {}
+}
+
+function loadLastRomMeta() {
+  try {
+    const raw = localStorage.getItem(LAST_ROM_META_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 function advanceVm(cmd) {
   buf = "";
   let s = cmd !== undefined ? gen.next(cmd) : gen.next();
@@ -759,10 +1068,13 @@ function advanceVm(cmd) {
 function resetSessionState({ keepBox = false } = {}) {
   vm = null;
   gen = null;
+  romBytes = null;
   loaded = false;
   ended = false;
   wait = false;
   buf = "";
+  vmSaveBuffer = null;
+  pendingRestoreData = null;
   roomId = "west-of-house";
   roomName = "West of House";
   scene = "";
@@ -778,7 +1090,10 @@ function showSetupCard(notice) {
     return;
   }
   const ui = getActiveUi();
-  const msg = currentSetupNotice || ui.setupNotice;
+  const lastMeta = !currentSetupNotice ? loadLastRomMeta() : null;
+  const msg = currentSetupNotice
+    || (lastMeta?.romName ? ui.resumeNotice(lastMeta.romName, lastMeta.savedAt) : ui.setupNotice);
+
   const c = document.createElement("div");
   c.id = "sc";
   c.className = "setup-card";
@@ -791,7 +1106,7 @@ function showSetupCard(notice) {
       <label>${ui.romFileLabel}</label>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <button type="button" id="f-btn">${ui.chooseFile}</button>
-        <span id="f-name" style="color:var(--muted);font-size:0.84rem;">${romName || ui.noFileSelected}</span>
+        <span id="f-name" style="color:var(--muted);font-size:0.84rem;">${romName || lastMeta?.romName || ui.noFileSelected}</span>
       </div>
       <input id="f" type="file" accept=".dat,.z1,.z2,.z3,.z4,.z5,.z6,.z8" style="display:none;">
     </div>
@@ -834,19 +1149,65 @@ function showSetupCard(notice) {
     resetSessionState({ keepBox: false });
     romId = nextRomId;
     romName = file.name;
+    romBytes = bytes;
 
     const isZork1 = /zork\s*1|zork1/i.test(romName) || romId.includes("840726");
     await mapEngine.initForRom(romId, "./data/zork1-map.json", isZork1);
 
+    const savedAuto = await loadRomSlotAsync(romId, "auto_save");
+    const savedManual = await loadRomSlotAsync(romId, "manual_save");
+    const resumeData = savedAuto || savedManual;
+
     loaded = true;
+
+    if (resumeData && Array.isArray(resumeData.recentHistory) && resumeData.recentHistory.length > 0) {
+      const uiNow = getActiveUi();
+      add("system", uiNow.resumingRom(romName, resumeData.savedAt));
+
+      roomId = resumeData.roomId || "west-of-house";
+      roomName = resumeData.roomName || "West of House";
+      scene = resumeData.scene || "";
+      recentHistory = resumeData.recentHistory.slice(-20);
+
+      const mapSnap = resumeData.mergedMapSnapshot || resumeData.mapSnapshot;
+      if (mapSnap) {
+        await applyMapSnapshot(mapSnap);
+      }
+      if (!mapEngine.visited[roomId]) {
+        await mapEngine.recordMove({ rawRoomName: roomName, prevRoomId: roomId, cmd: null });
+      }
+
+      if (resumeData.vmSnapshot?.kind === "zorkSave") {
+        pendingRestoreData = base64ToBytes(resumeData.vmSnapshot.payload);
+      }
+
+      vm = createAndWireVm(bytes, resumeData.vmSnapshot || null);
+      gen = vm.run();
+
+      const b = advanceVm();
+      if (resumeData.vmSnapshot?.kind === "mem" || resumeData.vmSnapshot?.kind === "saveState") {
+        applyVmSnapshotToInstance(vm, resumeData.vmSnapshot);
+      }
+
+      for (const hItem of recentHistory) {
+        if (!hItem || !hItem.text) continue;
+        add(hItem.role === "user" ? "user" : "ai", hItem.text);
+      }
+      if (autoArt && roomId) {
+        await art(scene || "West of House", roomId, roomName);
+      }
+      mapEngine.render();
+
+      if (!b.done) {
+        inp.disabled = false;
+        inp.focus();
+      }
+      return;
+    }
+
     add("system", getActiveUi().startingRom(romName));
 
-    vm = new JSZM(bytes);
-    vm.print = function* (x) { buf += x; };
-    vm.highlight = function* () {};
-    vm.read = function* () { return yield { __jszm_need_input: true }; };
-    vm.save = function* () { return false; };
-    vm.restore = function* () { return null; };
+    vm = createAndWireVm(bytes, null);
     gen = vm.run();
 
     const b = advanceVm();
@@ -867,14 +1228,19 @@ function showSetupCard(notice) {
     add("ai", formatted);
     recentHistory.push({ role: "ai", text: formatted });
 
-    saveRomSlot(romId, "auto_save", {
+    const savedAt = new Date().toLocaleString();
+    const payload = {
       romName,
       roomId,
       roomName,
       scene,
       recentHistory: recentHistory.slice(-20),
-      savedAt: new Date().toLocaleString()
-    });
+      vmSnapshot: captureVmSnapshot(),
+      mapSnapshot: captureMapSnapshot(),
+      savedAt
+    };
+    await persistRomSlotAsync(romId, "auto_save", payload);
+    saveLastRomMeta({ romId, romName, savedAt });
 
     if (!b.done) {
       inp.disabled = false;
@@ -883,13 +1249,7 @@ function showSetupCard(notice) {
   });
 }
 
-function normalizeSlotData(raw) {
-  if (!raw) return null;
-  if (raw.data && typeof raw.data === "object") return raw.data;
-  return raw;
-}
-
-function handleSave() {
+async function handleSave() {
   const ui = getActiveUi();
   if (!romId) {
     add("system", ui.noRom);
@@ -902,10 +1262,13 @@ function handleSave() {
     roomName,
     scene,
     recentHistory: recentHistory.slice(-20),
+    vmSnapshot: captureVmSnapshot(),
+    mapSnapshot: captureMapSnapshot(),
     savedAt
   };
-  const res = saveRomSlot(romId, "manual_save", payload);
-  saveRomSlot(romId, "auto_save", payload);
+  const res = await persistRomSlotAsync(romId, "manual_save", payload);
+  await persistRomSlotAsync(romId, "auto_save", payload);
+  saveLastRomMeta({ romId, romName, savedAt });
   const stamp = typeof res === "string" && res ? res : savedAt;
   add("system", res === false ? ui.saveFail : ui.saveOk(stamp));
 }
@@ -916,8 +1279,7 @@ async function handleLoad() {
     add("system", ui.noRom);
     return;
   }
-  const rawSlot = await loadRomSlot(romId, "manual_save");
-  const data = normalizeSlotData(rawSlot);
+  const data = await loadRomSlotAsync(romId, "manual_save");
   if (!data) {
     add("system", ui.noSaveData);
     return;
@@ -927,11 +1289,32 @@ async function handleLoad() {
   scene = data.scene || scene;
   recentHistory = Array.isArray(data.recentHistory) ? data.recentHistory.slice(-20) : [];
 
-  await mapEngine.recordMove({
-    rawRoomName: roomName,
-    prevRoomId: roomId,
-    cmd: null
-  });
+  const mapSnap = data.mergedMapSnapshot || data.mapSnapshot;
+  if (mapSnap) {
+    await applyMapSnapshot(mapSnap);
+  }
+  if (!mapEngine.visited[roomId]) {
+    await mapEngine.recordMove({
+      rawRoomName: roomName,
+      prevRoomId: roomId,
+      cmd: null
+    });
+  }
+
+  if (romBytes && typeof JSZM !== "undefined" && data.vmSnapshot) {
+    if (data.vmSnapshot.kind === "zorkSave") {
+      pendingRestoreData = base64ToBytes(data.vmSnapshot.payload);
+    }
+    vm = createAndWireVm(romBytes, data.vmSnapshot);
+    gen = vm.run();
+    const b = advanceVm();
+    if (data.vmSnapshot.kind === "mem" || data.vmSnapshot.kind === "saveState") {
+      applyVmSnapshotToInstance(vm, data.vmSnapshot);
+    }
+    ended = Boolean(b.done);
+    inp.disabled = ended;
+  }
+
   mapEngine.render();
 
   box.innerHTML = "";
@@ -943,16 +1326,19 @@ async function handleLoad() {
     await art(scene, roomId, roomName);
   }
 
-  saveRomSlot(romId, "auto_save", {
+  const stamp = data.savedAt || new Date().toLocaleString();
+  await persistRomSlotAsync(romId, "auto_save", {
     romName,
     roomId,
     roomName,
     scene,
     recentHistory,
-    savedAt: data.savedAt || new Date().toLocaleString()
+    vmSnapshot: data.vmSnapshot || captureVmSnapshot(),
+    mapSnapshot: captureMapSnapshot(),
+    savedAt: stamp
   });
 
-  add("system", ui.loadOk(data.savedAt || new Date().toLocaleString()));
+  add("system", ui.loadOk(stamp));
 }
 
 async function handleResetConfirmed() {
@@ -964,6 +1350,12 @@ async function handleResetConfirmed() {
     return;
   }
   await clearAllForRom(romId);
+  try {
+    localStorage.removeItem(`z_slot_${romId}_auto_save`);
+    localStorage.removeItem(`z_slot_${romId}_manual_save`);
+    localStorage.removeItem(`z_slot_${romId}_zork_save`);
+    localStorage.removeItem(LAST_ROM_META_KEY);
+  } catch {}
   const currentRomId = romId;
   resetSessionState({ keepBox: false });
   await mapEngine.initForRom(currentRomId, "./data/zork1-map.json", true);
@@ -1007,8 +1399,8 @@ changeRomBtn?.addEventListener("click", () => {
   showSetupCard(getActiveUi().changeRomNotice);
 });
 
-saveBtn?.addEventListener("click", () => {
-  handleSave();
+saveBtn?.addEventListener("click", async () => {
+  await handleSave();
   setSettingsOpen(false);
 });
 
@@ -1036,6 +1428,22 @@ form.addEventListener("submit", async (e) => {
   inp.value = "";
   setSettingsOpen(false);
   const l = t.toLowerCase();
+
+  const sm = t.match(/^(?:同期|sync)(?:\s+|[:：]\s*)(.+)$/i);
+  if (sm) {
+    add("user", t);
+    const nextKey = sm[1].trim();
+    if (nextKey.length < 4 || /^(off|なし|解除)$/i.test(nextKey)) {
+      syncKey = "";
+      localStorage.removeItem(SYNC_KEY_STORAGE);
+      add("system", "クラウド同期をオフにしました。");
+    } else {
+      syncKey = nextKey;
+      localStorage.setItem(SYNC_KEY_STORAGE, syncKey);
+      add("system", "クラウド同期を有効にしました。PCとスマホで同じ合言葉を入力すると自動同期します。");
+    }
+    return;
+  }
 
   if (t === "設定" || t === "설정" || /^(?:settings?|config|options?|preferences?)$/i.test(l)) {
     add("user", t);
@@ -1106,7 +1514,7 @@ form.addEventListener("submit", async (e) => {
     await art(scene, roomId, roomName, { forceRegen: true });
     return;
   }
-  if (t === "セーブ" || t === "저장" || l === "save") { add("user", t); handleSave(); return; }
+  if (t === "セーブ" || t === "저장" || l === "save") { add("user", t); await handleSave(); return; }
   if (t === "ロード" || t === "불러오기" || l === "load") { add("user", t); await handleLoad(); return; }
   if (t === "最初から" || t === "초기화" || l === "reset") {
     setSettingsOpen(true);
@@ -1163,14 +1571,19 @@ form.addEventListener("submit", async (e) => {
     add("ai", formatted);
     recentHistory.push({ role: "user", text: t }, { role: "ai", text: formatted });
 
-    saveRomSlot(romId, "auto_save", {
+    const savedAt = new Date().toLocaleString();
+    const payload = {
       romName,
       roomId,
       roomName,
       scene,
       recentHistory: recentHistory.slice(-20),
-      savedAt: new Date().toLocaleString()
-    });
+      vmSnapshot: captureVmSnapshot(),
+      mapSnapshot: captureMapSnapshot(),
+      savedAt
+    };
+    await persistRomSlotAsync(romId, "auto_save", payload);
+    saveLastRomMeta({ romId, romName, savedAt });
   } catch (err) {
     ld.remove();
     add("system", `Error: ${err.message}`);
