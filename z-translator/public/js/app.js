@@ -907,7 +907,7 @@ function createAndWireVm(bytes) {
       if (data instanceof Uint8Array) {
         vmSaveBuffer = new Uint8Array(data);
         if (romId) {
-          await persistRomSlotAsync(romId, "auto_save", {
+          persistRomSlotAsync(romId, "auto_save", {
             romName,
             roomId,
             roomName,
