@@ -2,7 +2,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // --- 既存の画像生成API (/api/art) ---
+    // --- 画像生成API (/api/art) ---
     if (url.pathname === "/api/art" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
       const prompt = body && body.prompt;
@@ -13,7 +13,9 @@ export default {
       try {
         const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
           prompt,
-          steps: 4
+          steps: 4,
+          width: 512,
+          height: 512
         });
         const dataUrl = result && result.image
           ? `data:image/png;base64,${result.image}`
@@ -30,7 +32,7 @@ export default {
       }
     }
 
-    // --- 追加：Cloudflare KV 同期API (/api/sync) ---
+    // --- Cloudflare KV 同期API (/api/sync) ---
     if (url.pathname === "/api/sync") {
       const syncKey = (url.searchParams.get("key") || "").trim();
       const romId = (url.searchParams.get("romId") || "").trim();
@@ -49,7 +51,6 @@ export default {
         );
       }
 
-      // 合言葉そのものをKVキーにしないため SHA-256 でハッシュ化
       const hashBuf = await crypto.subtle.digest(
         "SHA-256",
         new TextEncoder().encode(`${syncKey}::${romId}::${slot}`)
