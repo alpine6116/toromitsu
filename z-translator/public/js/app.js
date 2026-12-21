@@ -32,7 +32,7 @@ const optArt = document.getElementById("opt-art");
 const optMap = document.getElementById("opt-map");
 
 const changeRomBtn = document.getElementById("change-rom-btn");
-const saveBtn = document.getElementById("save-btn");
+const syncBtn = document.getElementById("sync-btn");
 const loadBtn = document.getElementById("load-btn");
 const resetBtn = document.getElementById("reset-btn");
 const resetConfirm = document.getElementById("reset-confirm");
@@ -1399,8 +1399,14 @@ changeRomBtn?.addEventListener("click", () => {
   showSetupCard(getActiveUi().changeRomNotice);
 });
 
-saveBtn?.addEventListener("click", async () => {
+syncBtn?.addEventListener("click", async () => {
+  if (!syncKey) {
+    setSettingsOpen(false);
+    add("system", "同期するには先にチャット欄で「sync 合言葉」（例: sync my-zork-2026）を入力してください。");
+    return;
+  }
   await handleSave();
+  await handleLoad();
   setSettingsOpen(false);
 });
 
