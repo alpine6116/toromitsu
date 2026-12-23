@@ -253,6 +253,17 @@ const dynamicUiCache = new Map();
 let dynamicUiPending = null;
 let currentSetupNotice = null;
 
+function resolveMapConfig(name, id) {
+  if (/zork\s*2|zork2/i.test(name)) {
+    return { path: "./data/zork2-map.json", enable: true };
+  }
+  if (/zork\s*3|zork3/i.test(name)) {
+    return { path: "./data/zork3-map.json", enable: true };
+  }
+  const isZork1 = /zork\s*1|zork1/i.test(name) || String(id || "").includes("840726");
+  return { path: "./data/zork1-map.json", enable: isZork1 };
+}
+
 function normalizeLangInput(raw) {
   const v = String(raw || "").trim();
   const low = v.toLowerCase();
@@ -1251,8 +1262,8 @@ function showSetupCard(notice) {
     romName = file.name;
     romBytes = bytes;
 
-    const isZork1 = /zork\s*1|zork1/i.test(romName) || romId.includes("840726");
-    await mapEngine.initForRom(getSyncScopeKey(romId), "./data/zork1-map.json", isZork1);
+    const mapCfg = resolveMapConfig(romName, romId);
+    await mapEngine.initForRom(getSyncScopeKey(romId), mapCfg.path, mapCfg.enable);
 
     loaded = true;
     const restored = await autoRestoreFromLatest(bytes);
@@ -1365,8 +1376,8 @@ syncSaveBtn?.addEventListener("click", async () => {
   localStorage.setItem(SYNC_NAME_STORAGE, syncName);
   add("system", `同期名を「${syncName}」に設定しました。データとマップをこの名前で読み込みます。`);
   if (romId && romBytes) {
-    const isZork1 = /zork\s*1|zork1/i.test(romName) || romId.includes("840726");
-    await mapEngine.initForRom(getSyncScopeKey(romId), "./data/zork1-map.json", isZork1);
+    const mapCfg = resolveMapConfig(romName, romId);
+    await mapEngine.initForRom(getSyncScopeKey(romId), mapCfg.path, mapCfg.enable);
     box.innerHTML = "";
     const restored = await autoRestoreFromLatest(romBytes);
     if (!restored) {
@@ -1433,8 +1444,8 @@ form.addEventListener("submit", async (e) => {
       localStorage.setItem(SYNC_NAME_STORAGE, syncName);
       add("system", `同期名を「${syncName}」に設定しました。データとマップをこの名前で読み込みます。`);
       if (romId && romBytes) {
-        const isZork1 = /zork\s*1|zork1/i.test(romName) || romId.includes("840726");
-        await mapEngine.initForRom(getSyncScopeKey(romId), "./data/zork1-map.json", isZork1);
+        const mapCfg = resolveMapConfig(romName, romId);
+        await mapEngine.initForRom(getSyncScopeKey(romId), mapCfg.path, mapCfg.enable);
         box.innerHTML = "";
         const restored = await autoRestoreFromLatest(romBytes);
         if (!restored) {
