@@ -775,13 +775,11 @@ async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
   return parts.join("\n\n").trim();
 }
 
-// --- 同期名ごとの完全分離スコープキー ---
 function getSyncScopeKey(targetRomId) {
   const safeName = encodeURIComponent(syncName || "default");
   return `${targetRomId}__name_${safeName}`;
 }
 
-// --- マップ スナップショット & 分離保存 ---
 function captureMapSnapshot() {
   return {
     visited: structuredClone(mapEngine.visited || {}),
@@ -850,7 +848,6 @@ async function applyMapSnapshot(snap) {
   mapEngine.render();
 }
 
-// --- Cloudflare KV 同期（同期名 name で区別） ---
 async function cloudPushSlot(targetRomId, slotName, payload) {
   if (!syncName || !targetRomId) return false;
   try {
@@ -889,7 +886,6 @@ async function cloudPullSlot(targetRomId, slotName) {
   }
 }
 
-// --- Z-machine セーブバイト列（zorkSave） ---
 function bytesToBase64(bytes) {
   if (!bytes) return null;
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -1062,7 +1058,6 @@ function resetSessionState({ keepBox = false } = {}) {
   if (!keepBox) box.innerHTML = "";
 }
 
-// 画面に Ok. を出さずに VM 内で save を実行して vmSaveBuffer を更新する
 function triggerSilentVmSave() {
   if (!vm || !gen || !wait || ended) return;
   try {
@@ -1400,7 +1395,13 @@ changeRomBtn?.addEventListener("click", () => {
 
 resetBtn?.addEventListener("click", () => {
   syncPanel?.classList.add("hidden");
-  resetConfirm?.classList.toggle("hidden");
+  const isNowOpen = !resetConfirm?.classList.toggle("hidden");
+  if (isNowOpen && resetNoBtn) {
+    requestAnimationFrame(() => {
+      resetNoBtn.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      resetNoBtn.focus({ preventScroll: true });
+    });
+  }
 });
 
 resetYesBtn?.addEventListener("click", () => {
@@ -1518,6 +1519,10 @@ form.addEventListener("submit", async (e) => {
   if (t === "最初から" || t === "초기화" || l === "reset") {
     setSettingsOpen(true);
     resetConfirm?.classList.remove("hidden");
+    requestAnimationFrame(() => {
+      resetNoBtn?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      resetNoBtn?.focus({ preventScroll: true });
+    });
     return;
   }
 
@@ -1570,7 +1575,6 @@ form.addEventListener("submit", async (e) => {
     add("ai", formatted);
     recentHistory.push({ role: "user", text: t }, { role: "ai", text: formatted });
 
-    // Zork のリアクション毎にサイレントで save を実行して vmSnapshot を完全自動保存
     await autoPersistCurrentState({ captureVm: true });
   } catch (err) {
     ld.remove();
