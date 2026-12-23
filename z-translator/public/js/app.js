@@ -613,6 +613,25 @@ function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
   return firstLine;
 }
 
+function extractInitialRoomName(raw, fallback = "West of House") {
+  const lines = String(raw || "")
+    .replace(/^>\s*/gm, "")
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (
+      line.length <= 40 &&
+      !/[.!?]$/.test(line) &&
+      !/^(?:zork|copyright|revision|release|serial|infocom|all rights|interactive)/i.test(line)
+    ) {
+      return line;
+    }
+  }
+  return fallback;
+}
+
 async function gem(sys, prompt) {
   const ui = getActiveUi();
   if (!apiKey) throw new Error(ui.apiKeyMissing);
@@ -1278,13 +1297,14 @@ function showSetupCard(notice) {
     const raw = (b.output || "West of House").trim();
     scene = raw;
 
+    const startRoomName = extractInitialRoomName(raw, "West of House");
     const initialMove = await mapEngine.recordMove({
-      rawRoomName: "West of House",
+      rawRoomName: startRoomName,
       prevRoomId: null,
       cmd: null
     });
-    roomId = initialMove.roomId || "west-of-house";
-    roomName = initialMove.roomName || "West of House";
+    roomId = initialMove.roomId || startRoomName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    roomName = initialMove.roomName || startRoomName;
 
     if (autoArt) await art(raw, roomId, roomName);
 
