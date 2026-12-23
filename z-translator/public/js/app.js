@@ -13,7 +13,7 @@ import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
 const ART_STYLE_VERSION = "v9-1bit-dark-512-nohuman";
-const ART_REVEAL_DELAY_MS = 500;
+const ART_REVEAL_DELAY_MS = 1000;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
 const SYNC_NAME_STORAGE = "z_translator_sync_name_v1";
