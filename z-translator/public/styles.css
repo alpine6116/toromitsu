@@ -326,12 +326,12 @@ button:focus-visible {
   border-color: #ffffff;
 }
 
-/* 「RESET」は控えめな枠線・薄文字表示 */
+/* 「RESET」は控えめな実線枠・薄文字表示 */
 button.danger,
 #reset-btn {
   background: transparent;
   color: var(--muted);
-  border: 1px dashed #3e4554;
+  border: 1px solid #3e4554;
   font-weight: 400;
 }
 
