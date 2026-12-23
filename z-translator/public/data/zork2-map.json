@@ -1,91 +1,99 @@
 {
-  "game": "Zork II: The Wizard of Frobozz",
+  "meta": {
+    "game": "Zork II: The Wizard of Frobozz",
+    "defaultGridStep": 1,
+    "fogOfWar": true
+  },
   "startRoomId": "inside-the-barrow",
   "rooms": {
     "inside-the-barrow": {
-      "name": "Inside the Barrow",
+      "canonicalName": "Inside the Barrow",
+      "region": "Barrow",
+      "coords": { "x": 9, "y": 0 },
       "aliases": ["barrow", "inside the barrow"],
-      "x": 9,
-      "y": 0,
       "exits": { "s": "narrow-tunnel" },
-      "artHint": { "subject": "Dark stone barrow entrance, ancient brass lantern and elvish sword resting near mossy rocks, oppressive underground gloom." }
+      "artHint": {
+        "subject": "Dark stone barrow entrance, ancient brass lantern and elvish sword resting near mossy rocks, oppressive underground gloom."
+      }
     },
     "narrow-tunnel": {
-      "name": "Narrow Tunnel",
+      "canonicalName": "Narrow Tunnel",
+      "region": "Barrow",
+      "coords": { "x": 9, "y": 1 },
       "aliases": ["narrow tunnel"],
-      "x": 9,
-      "y": 1,
       "exits": { "n": "inside-the-barrow", "s": "foot-bridge" }
     },
     "foot-bridge": {
-      "name": "Foot Bridge",
+      "canonicalName": "Foot Bridge",
+      "region": "Cavern",
+      "coords": { "x": 9, "y": 2 },
       "aliases": ["foot bridge", "bridge"],
-      "x": 9,
-      "y": 2,
       "exits": { "n": "narrow-tunnel", "s": "great-cavern" }
     },
     "great-cavern": {
-      "name": "Great Cavern",
+      "canonicalName": "Great Cavern",
+      "region": "Cavern",
+      "coords": { "x": 8, "y": 3 },
       "aliases": ["great cavern"],
-      "x": 8,
-      "y": 3,
       "exits": { "n": "foot-bridge", "w": "shallow-ford" }
     },
     "shallow-ford": {
-      "name": "Shallow Ford",
+      "canonicalName": "Shallow Ford",
+      "region": "Cavern",
+      "coords": { "x": 7, "y": 4 },
       "aliases": ["shallow ford"],
-      "x": 7,
-      "y": 4,
       "exits": { "e": "great-cavern", "w": "dark-tunnel" }
     },
     "dark-tunnel": {
-      "name": "Dark Tunnel",
+      "canonicalName": "Dark Tunnel",
+      "region": "Garden",
+      "coords": { "x": 6, "y": 5 },
       "aliases": ["dark tunnel"],
-      "x": 6,
-      "y": 5,
       "exits": { "e": "shallow-ford", "s": "north-end-of-garden", "w": "patch-near-stream" }
     },
     "north-end-of-garden": {
-      "name": "North End of Garden",
+      "canonicalName": "North End of Garden",
+      "region": "Garden",
+      "coords": { "x": 7, "y": 6 },
       "aliases": ["north end of garden"],
-      "x": 7,
-      "y": 6,
       "exits": { "n": "dark-tunnel", "s": "formal-garden", "e": "gazebo" }
     },
     "gazebo": {
-      "name": "Gazebo",
+      "canonicalName": "Gazebo",
+      "region": "Garden",
+      "coords": { "x": 8, "y": 6 },
       "aliases": ["gazebo"],
-      "x": 8,
-      "y": 6,
       "exits": { "w": "north-end-of-garden" },
-      "artHint": { "subject": "An old wooden gazebo overgrown with dark vines in an abandoned subterranean garden, weathered table with a crumpled newspaper and teapot." }
+      "artHint": {
+        "subject": "An old wooden gazebo overgrown with dark vines in an abandoned subterranean garden, weathered table with a crumpled newspaper and teapot."
+      }
     },
     "formal-garden": {
-      "name": "Formal Garden",
+      "canonicalName": "Formal Garden",
+      "region": "Garden",
+      "coords": { "x": 7, "y": 7 },
       "aliases": ["formal garden"],
-      "x": 7,
-      "y": 7,
       "exits": { "n": "north-end-of-garden", "w": "carousel-room", "s": "topiary" }
     },
     "topiary": {
-      "name": "Topiary",
+      "canonicalName": "Topiary",
+      "region": "Garden",
+      "coords": { "x": 7, "y": 8 },
       "aliases": ["topiary"],
-      "x": 7,
-      "y": 8,
       "exits": { "n": "formal-garden", "w": "riddle-room" }
     },
     "patch-near-stream": {
-      "name": "Patch Near Stream",
+      "canonicalName": "Patch Near Stream",
+      "region": "Carousel",
+      "coords": { "x": 5, "y": 6 },
       "aliases": ["patch near stream"],
-      "x": 5,
-      "y": 6,
       "exits": { "e": "dark-tunnel", "w": "marble-hall", "s": "carousel-room" }
     },
     "carousel-room": {
-      "name": "Carousel Room",
+      "canonicalName": "Carousel Room",
+      "region": "Carousel",
+      "coords": { "x": 4, "y": 7 },
       "aliases": ["carousel room", "carousel"],
-      "x": 4,
-      "y": 7,
       "exits": {
         "n": "marble-hall",
         "ne": "patch-near-stream",
@@ -98,402 +106,402 @@
       }
     },
     "marble-hall": {
-      "name": "Marble Hall",
+      "canonicalName": "Marble Hall",
+      "region": "Carousel",
+      "coords": { "x": 4, "y": 6 },
       "aliases": ["marble hall"],
-      "x": 4,
-      "y": 6,
       "exits": { "s": "carousel-room", "n": "deep-ford", "e": "patch-near-stream" }
     },
     "deep-ford": {
-      "name": "Deep Ford",
+      "canonicalName": "Deep Ford",
+      "region": "Ravine",
+      "coords": { "x": 4, "y": 5 },
       "aliases": ["deep ford"],
-      "x": 4,
-      "y": 5,
       "exits": { "s": "marble-hall", "n": "ledge-in-ravine" }
     },
     "ledge-in-ravine": {
-      "name": "Ledge in Ravine",
+      "canonicalName": "Ledge in Ravine",
+      "region": "Ravine",
+      "coords": { "x": 4, "y": 4 },
       "aliases": ["ledge in ravine"],
-      "x": 4,
-      "y": 4,
       "exits": { "s": "deep-ford", "w": "end-of-ledge", "ne": "tiny-room" }
     },
     "end-of-ledge": {
-      "name": "End of Ledge",
+      "canonicalName": "End of Ledge",
+      "region": "Ravine",
+      "coords": { "x": 3, "y": 4 },
       "aliases": ["end of ledge"],
-      "x": 3,
-      "y": 4,
       "exits": { "e": "ledge-in-ravine", "w": "dragon-room" }
     },
     "tiny-room": {
-      "name": "Tiny Room",
+      "canonicalName": "Tiny Room",
+      "region": "Ravine",
+      "coords": { "x": 5, "y": 3 },
       "aliases": ["tiny room"],
-      "x": 5,
-      "y": 3,
       "exits": { "sw": "ledge-in-ravine", "n": "dreary-room" }
     },
     "dreary-room": {
-      "name": "Dreary Room",
+      "canonicalName": "Dreary Room",
+      "region": "Ravine",
+      "coords": { "x": 5, "y": 2 },
       "aliases": ["dreary room"],
-      "x": 5,
-      "y": 2,
       "exits": { "s": "tiny-room" }
     },
     "cool-room": {
-      "name": "Cool Room",
+      "canonicalName": "Cool Room",
+      "region": "Carousel",
+      "coords": { "x": 3, "y": 6 },
       "aliases": ["cool room"],
-      "x": 3,
-      "y": 6,
       "exits": { "se": "carousel-room" }
     },
     "room-8": {
-      "name": "Room 8",
+      "canonicalName": "Room 8",
+      "region": "Carousel",
+      "coords": { "x": 3, "y": 7 },
       "aliases": ["room 8"],
-      "x": 3,
-      "y": 7,
       "exits": { "e": "carousel-room" }
     },
     "cobwebby-corridor": {
-      "name": "Cobwebby Corridor",
+      "canonicalName": "Cobwebby Corridor",
+      "region": "Carousel",
+      "coords": { "x": 3, "y": 8 },
       "aliases": ["cobwebby corridor"],
-      "x": 3,
-      "y": 8,
       "exits": { "ne": "carousel-room" }
     },
     "menhir-room": {
-      "name": "Menhir Room",
+      "canonicalName": "Menhir Room",
+      "region": "Carousel",
+      "coords": { "x": 4, "y": 8 },
       "aliases": ["menhir room"],
-      "x": 4,
-      "y": 8,
       "exits": { "n": "carousel-room" }
     },
     "riddle-room": {
-      "name": "Riddle Room",
+      "canonicalName": "Riddle Room",
+      "region": "Carousel",
+      "coords": { "x": 5, "y": 8 },
       "aliases": ["riddle room"],
-      "x": 5,
-      "y": 8,
       "exits": { "nw": "carousel-room", "e": "topiary" }
     },
     "dragon-room": {
-      "name": "Dragon Room",
+      "canonicalName": "Dragon Room",
+      "region": "Bank",
+      "coords": { "x": 2, "y": 4 },
       "aliases": ["dragon room"],
-      "x": 2,
-      "y": 4,
       "exits": { "e": "end-of-ledge", "w": "fresco-room", "n": "dragons-lair", "s": "stone-bridge" }
     },
     "dragons-lair": {
-      "name": "Dragon's Lair",
+      "canonicalName": "Dragon's Lair",
+      "region": "Bank",
+      "coords": { "x": 2, "y": 3 },
       "aliases": ["dragon's lair", "dragons lair"],
-      "x": 2,
-      "y": 3,
       "exits": { "s": "dragon-room" }
     },
     "fresco-room": {
-      "name": "Fresco Room",
+      "canonicalName": "Fresco Room",
+      "region": "Bank",
+      "coords": { "x": 1, "y": 4 },
       "aliases": ["fresco room"],
-      "x": 1,
-      "y": 4,
       "exits": { "e": "dragon-room", "w": "bank-entrance" }
     },
     "bank-entrance": {
-      "name": "Bank Entrance",
+      "canonicalName": "Bank Entrance",
+      "region": "Bank",
+      "coords": { "x": 0, "y": 4 },
       "aliases": ["bank entrance"],
-      "x": 0,
-      "y": 4,
       "exits": { "e": "fresco-room", "nw": "west-tellers-room", "ne": "east-tellers-room" }
     },
     "west-tellers-room": {
-      "name": "West Teller's Room",
+      "canonicalName": "West Teller's Room",
+      "region": "Bank",
+      "coords": { "x": -1, "y": 3 },
       "aliases": ["west teller's room", "west tellers room"],
-      "x": -1,
-      "y": 3,
       "exits": { "s": "bank-entrance", "n": "west-viewing-room" }
     },
     "west-viewing-room": {
-      "name": "West Viewing Room",
+      "canonicalName": "West Viewing Room",
+      "region": "Bank",
+      "coords": { "x": -1, "y": 2 },
       "aliases": ["west viewing room"],
-      "x": -1,
-      "y": 2,
       "exits": { "s": "west-tellers-room", "n": "safety-depository" }
     },
     "east-tellers-room": {
-      "name": "East Teller's Room",
+      "canonicalName": "East Teller's Room",
+      "region": "Bank",
+      "coords": { "x": 1, "y": 3 },
       "aliases": ["east teller's room", "east tellers room"],
-      "x": 1,
-      "y": 3,
       "exits": { "s": "bank-entrance", "n": "east-viewing-room" }
     },
     "east-viewing-room": {
-      "name": "East Viewing Room",
+      "canonicalName": "East Viewing Room",
+      "region": "Bank",
+      "coords": { "x": 1, "y": 2 },
       "aliases": ["east viewing room"],
-      "x": 1,
-      "y": 2,
       "exits": { "s": "east-tellers-room", "n": "safety-depository" }
     },
     "safety-depository": {
-      "name": "Safety Depository",
+      "canonicalName": "Safety Depository",
+      "region": "Bank",
+      "coords": { "x": 0, "y": 1 },
       "aliases": ["safety depository", "depository"],
-      "x": 0,
-      "y": 1,
       "exits": { "n": "small-room", "s": "chairmans-office" }
     },
     "chairmans-office": {
-      "name": "Chairman's Office",
+      "canonicalName": "Chairman's Office",
+      "region": "Bank",
+      "coords": { "x": 0, "y": 2 },
       "aliases": ["chairman's office", "chairmans office"],
-      "x": 0,
-      "y": 2,
       "exits": { "n": "safety-depository" }
     },
     "small-room": {
-      "name": "Small Room",
+      "canonicalName": "Small Room",
+      "region": "Bank",
+      "coords": { "x": 0, "y": 0 },
       "aliases": ["small room"],
-      "x": 0,
-      "y": 0,
       "exits": { "s": "safety-depository" }
     },
     "stone-bridge": {
-      "name": "Stone Bridge",
+      "canonicalName": "Stone Bridge",
+      "region": "Volcano",
+      "coords": { "x": 2, "y": 5 },
       "aliases": ["stone bridge"],
-      "x": 2,
-      "y": 5,
       "exits": { "n": "dragon-room", "s": "ice-room" }
     },
     "ice-room": {
-      "name": "Ice Room",
+      "canonicalName": "Ice Room",
+      "region": "Volcano",
+      "coords": { "x": 2, "y": 7 },
       "aliases": ["ice room"],
-      "x": 2,
-      "y": 7,
       "exits": { "n": "stone-bridge", "w": "lava-room" }
     },
     "lava-room": {
-      "name": "Lava Room",
+      "canonicalName": "Lava Room",
+      "region": "Volcano",
+      "coords": { "x": 1, "y": 7 },
       "aliases": ["lava room"],
-      "x": 1,
-      "y": 7,
       "exits": { "e": "ice-room", "w": "volcano-core" }
     },
     "volcano-core": {
-      "name": "Volcano Core",
+      "canonicalName": "Volcano Core",
+      "region": "Volcano",
+      "coords": { "x": 0, "y": 7 },
       "aliases": ["volcano core"],
-      "x": 0,
-      "y": 7,
       "exits": { "e": "lava-room", "s": "volcano-bottom", "u": "volcano-near-small-ledge" }
     },
     "volcano-bottom": {
-      "name": "Volcano Bottom",
+      "canonicalName": "Volcano Bottom",
+      "region": "Volcano",
+      "coords": { "x": 0, "y": 8 },
       "aliases": ["volcano bottom"],
-      "x": 0,
-      "y": 8,
       "exits": { "n": "volcano-core" }
     },
     "volcano-near-small-ledge": {
-      "name": "Volcano Near Small Ledge",
+      "canonicalName": "Volcano Near Small Ledge",
+      "region": "Volcano",
+      "coords": { "x": 0, "y": 6 },
       "aliases": ["volcano near small ledge"],
-      "x": 0,
-      "y": 6,
       "exits": { "d": "volcano-core", "u": "volcano-by-viewing-ledge", "w": "small-ledge" }
     },
     "small-ledge": {
-      "name": "Small Ledge",
+      "canonicalName": "Small Ledge",
+      "region": "Volcano",
+      "coords": { "x": -1, "y": 6 },
       "aliases": ["small ledge"],
-      "x": -1,
-      "y": 6,
       "exits": { "e": "volcano-near-small-ledge", "s": "library" }
     },
     "library": {
-      "name": "Library",
+      "canonicalName": "Library",
+      "region": "Volcano",
+      "coords": { "x": -1, "y": 7 },
       "aliases": ["library"],
-      "x": -1,
-      "y": 7,
       "exits": { "n": "small-ledge" }
     },
     "volcano-by-viewing-ledge": {
-      "name": "Volcano By Viewing Ledge",
+      "canonicalName": "Volcano By Viewing Ledge",
+      "region": "Volcano",
+      "coords": { "x": 0, "y": 5 },
       "aliases": ["volcano by viewing ledge"],
-      "x": 0,
-      "y": 5,
       "exits": { "d": "volcano-near-small-ledge", "u": "volcano-near-wide-ledge", "e": "volcano-view" }
     },
     "volcano-view": {
-      "name": "Volcano View",
+      "canonicalName": "Volcano View",
+      "region": "Volcano",
+      "coords": { "x": 1, "y": 5 },
       "aliases": ["volcano view"],
-      "x": 1,
-      "y": 5,
       "exits": { "w": "volcano-by-viewing-ledge", "e": "lava-tube" }
     },
     "lava-tube": {
-      "name": "Lava Tube",
+      "canonicalName": "Lava Tube",
+      "region": "Volcano",
+      "coords": { "x": 1, "y": 6 },
       "aliases": ["lava tube"],
-      "x": 1,
-      "y": 6,
       "exits": { "w": "volcano-view" }
     },
     "volcano-near-wide-ledge": {
-      "name": "Volcano Near Wide Ledge",
+      "canonicalName": "Volcano Near Wide Ledge",
+      "region": "Volcano",
+      "coords": { "x": 0, "y": 4 },
       "aliases": ["volcano near wide ledge"],
-      "x": 0,
-      "y": 4,
       "exits": { "d": "volcano-by-viewing-ledge", "w": "wide-ledge" }
     },
     "wide-ledge": {
-      "name": "Wide Ledge",
+      "canonicalName": "Wide Ledge",
+      "region": "Volcano",
+      "coords": { "x": -1, "y": 4 },
       "aliases": ["wide ledge"],
-      "x": -1,
-      "y": 4,
       "exits": { "e": "volcano-near-wide-ledge", "s": "dusty-room" }
     },
     "dusty-room": {
-      "name": "Dusty Room",
+      "canonicalName": "Dusty Room",
+      "region": "Volcano",
+      "coords": { "x": -1, "y": 5 },
       "aliases": ["dusty room"],
-      "x": -1,
-      "y": 5,
       "exits": { "n": "wide-ledge" }
     },
     "guarded-room": {
-      "name": "Guarded Room",
+      "canonicalName": "Guarded Room",
+      "region": "Wizard",
+      "coords": { "x": 2, "y": 10 },
       "aliases": ["guarded room"],
-      "x": 2,
-      "y": 10,
       "exits": { "s": "wizards-workshop" }
     },
     "wizards-workshop": {
-      "name": "Wizard's Workshop",
+      "canonicalName": "Wizard's Workshop",
+      "region": "Wizard",
+      "coords": { "x": 2, "y": 11 },
       "aliases": ["wizard's workshop", "wizards workshop"],
-      "x": 2,
-      "y": 11,
       "exits": { "n": "guarded-room", "w": "wizards-workroom", "s": "trophy-room" }
     },
     "wizards-workroom": {
-      "name": "Wizard's Workroom",
+      "canonicalName": "Wizard's Workroom",
+      "region": "Wizard",
+      "coords": { "x": 1, "y": 11 },
       "aliases": ["wizard's workroom", "wizards workroom"],
-      "x": 1,
-      "y": 11,
       "exits": { "e": "wizards-workshop", "w": "aquarium-room", "s": "pentagram-room" }
     },
     "aquarium-room": {
-      "name": "Aquarium Room",
+      "canonicalName": "Aquarium Room",
+      "region": "Wizard",
+      "coords": { "x": 0, "y": 11 },
       "aliases": ["aquarium room"],
-      "x": 0,
-      "y": 11,
       "exits": { "e": "wizards-workroom", "s": "wizards-quarters" }
     },
     "wizards-quarters": {
-      "name": "Wizard's Quarters",
+      "canonicalName": "Wizard's Quarters",
+      "region": "Wizard",
+      "coords": { "x": 0, "y": 12 },
       "aliases": ["wizard's quarters", "wizards quarters"],
-      "x": 0,
-      "y": 12,
       "exits": { "n": "aquarium-room" }
     },
     "pentagram-room": {
-      "name": "Pentagram Room",
+      "canonicalName": "Pentagram Room",
+      "region": "Wizard",
+      "coords": { "x": 1, "y": 12 },
       "aliases": ["pentagram room"],
-      "x": 1,
-      "y": 12,
       "exits": { "n": "wizards-workroom" }
     },
     "trophy-room": {
-      "name": "Trophy Room",
+      "canonicalName": "Trophy Room",
+      "region": "Wizard",
+      "coords": { "x": 2, "y": 12 },
       "aliases": ["trophy room"],
-      "x": 2,
-      "y": 12,
       "exits": { "n": "wizards-workshop" }
     },
     "kennel": {
-      "name": "Kennel",
+      "canonicalName": "Kennel",
+      "region": "Lower Right",
+      "coords": { "x": 4, "y": 10 },
       "aliases": ["kennel"],
-      "x": 4,
-      "y": 10,
       "exits": {}
     },
     "low-room": {
-      "name": "Low Room",
+      "canonicalName": "Low Room",
+      "region": "Lower Right",
+      "coords": { "x": 6, "y": 10 },
       "aliases": ["low room"],
-      "x": 6,
-      "y": 10,
       "exits": { "e": "machine-room", "s": "tea-room" }
     },
     "machine-room": {
-      "name": "Machine Room",
+      "canonicalName": "Machine Room",
+      "region": "Lower Right",
+      "coords": { "x": 8, "y": 10 },
       "aliases": ["machine room"],
-      "x": 8,
-      "y": 10,
       "exits": { "w": "low-room", "s": "dingy-closet" }
     },
     "dingy-closet": {
-      "name": "Dingy Closet",
+      "canonicalName": "Dingy Closet",
+      "region": "Lower Right",
+      "coords": { "x": 8, "y": 11 },
       "aliases": ["dingy closet"],
-      "x": 8,
-      "y": 11,
       "exits": { "n": "machine-room" }
     },
     "pearl-room": {
-      "name": "Pearl Room",
+      "canonicalName": "Pearl Room",
+      "region": "Lower Right",
+      "coords": { "x": 5, "y": 11 },
       "aliases": ["pearl room"],
-      "x": 5,
-      "y": 11,
       "exits": { "e": "top-of-circular-well" }
     },
     "top-of-circular-well": {
-      "name": "Top of Circular Well",
+      "canonicalName": "Top of Circular Well",
+      "region": "Lower Right",
+      "coords": { "x": 6, "y": 11 },
       "aliases": ["top of circular well", "circular well"],
-      "x": 6,
-      "y": 11,
       "exits": { "w": "pearl-room", "e": "tea-room" }
     },
     "tea-room": {
-      "name": "Tea Room",
+      "canonicalName": "Tea Room",
+      "region": "Lower Right",
+      "coords": { "x": 7, "y": 11 },
       "aliases": ["tea room"],
-      "x": 7,
-      "y": 11,
       "exits": { "w": "top-of-circular-well", "n": "low-room", "s": "posts-room" }
     },
     "posts-room": {
-      "name": "Posts Room",
+      "canonicalName": "Posts Room",
+      "region": "Lower Right",
+      "coords": { "x": 7, "y": 12 },
       "aliases": ["posts room"],
-      "x": 7,
-      "y": 12,
       "exits": { "n": "tea-room", "e": "pool-room" }
     },
     "pool-room": {
-      "name": "Pool Room",
+      "canonicalName": "Pool Room",
+      "region": "Lower Right",
+      "coords": { "x": 8, "y": 12 },
       "aliases": ["pool room"],
-      "x": 8,
-      "y": 12,
       "exits": { "w": "posts-room" }
     },
     "stairway": {
-      "name": "Stairway",
+      "canonicalName": "Stairway",
+      "region": "Crypt",
+      "coords": { "x": 5, "y": 13 },
       "aliases": ["stairway"],
-      "x": 5,
-      "y": 13,
       "exits": { "s": "cerberus-room" }
     },
     "cerberus-room": {
-      "name": "Cerberus Room",
+      "canonicalName": "Cerberus Room",
+      "region": "Crypt",
+      "coords": { "x": 5, "y": 14 },
       "aliases": ["cerberus room"],
-      "x": 5,
-      "y": 14,
       "exits": { "n": "stairway", "s": "crypt-anteroom" }
     },
     "crypt-anteroom": {
-      "name": "Crypt Anteroom",
+      "canonicalName": "Crypt Anteroom",
+      "region": "Crypt",
+      "coords": { "x": 6, "y": 15 },
       "aliases": ["crypt anteroom"],
-      "x": 6,
-      "y": 15,
       "exits": { "n": "cerberus-room", "s": "crypt" }
     },
     "crypt": {
-      "name": "Crypt",
+      "canonicalName": "Crypt",
+      "region": "Crypt",
+      "coords": { "x": 6, "y": 16 },
       "aliases": ["crypt"],
-      "x": 6,
-      "y": 16,
       "exits": { "n": "crypt-anteroom", "s": "landing" }
     },
     "landing": {
-      "name": "Landing",
+      "canonicalName": "Landing",
+      "region": "Crypt",
+      "coords": { "x": 6, "y": 17 },
       "aliases": ["landing"],
-      "x": 6,
-      "y": 17,
       "exits": { "n": "crypt" }
     }
   }

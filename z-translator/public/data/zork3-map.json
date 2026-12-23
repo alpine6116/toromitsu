@@ -1,398 +1,404 @@
 {
-  "game": "Zork III: The Dungeon Master",
+  "meta": {
+    "game": "Zork III: The Dungeon Master",
+    "defaultGridStep": 1,
+    "fogOfWar": true
+  },
   "startRoomId": "endless-stair",
   "rooms": {
     "endless-stair": {
-      "name": "Endless Stair",
+      "canonicalName": "Endless Stair",
+      "region": "Stair",
+      "coords": { "x": 4, "y": 5 },
       "aliases": ["endless stair"],
-      "x": 4,
-      "y": 5,
       "exits": { "s": "junction" },
-      "artHint": { "subject": "A vast shadowy stone staircase descending endlessly into blackness, ancient flickering brass lamp on a cold step." }
+      "artHint": {
+        "subject": "A vast shadowy stone staircase descending endlessly into blackness, ancient flickering brass lamp on a cold step."
+      }
     },
     "junction": {
-      "name": "Junction",
+      "canonicalName": "Junction",
+      "region": "Stair",
+      "coords": { "x": 4, "y": 6 },
       "aliases": ["junction"],
-      "x": 4,
-      "y": 6,
       "exits": { "n": "endless-stair", "w": "barren-area", "s": "creepy-crawl", "e": "damp-passage" }
     },
     "barren-area": {
-      "name": "Barren Area",
+      "canonicalName": "Barren Area",
+      "region": "Cliff",
+      "coords": { "x": 3, "y": 6 },
       "aliases": ["barren area"],
-      "x": 3,
-      "y": 6,
       "exits": { "e": "junction", "w": "cliff" }
     },
     "cliff": {
-      "name": "Cliff",
+      "canonicalName": "Cliff",
+      "region": "Cliff",
+      "coords": { "x": 2, "y": 6 },
       "aliases": ["cliff"],
-      "x": 2,
-      "y": 6,
       "exits": { "e": "barren-area", "w": "cliff-ledge", "n": "hairpin-loop" }
     },
     "cliff-ledge": {
-      "name": "Cliff Ledge",
+      "canonicalName": "Cliff Ledge",
+      "region": "Cliff",
+      "coords": { "x": 1, "y": 6 },
       "aliases": ["cliff ledge"],
-      "x": 1,
-      "y": 6,
       "exits": { "e": "cliff", "w": "cliff-base", "n": "hairpin-loop" }
     },
     "cliff-base": {
-      "name": "Cliff Base",
+      "canonicalName": "Cliff Base",
+      "region": "Cliff",
+      "coords": { "x": 0, "y": 6 },
       "aliases": ["cliff base"],
-      "x": 0,
-      "y": 6,
       "exits": { "e": "cliff-ledge", "n": "hairpin-loop" }
     },
     "hairpin-loop": {
-      "name": "Hairpin Loop",
+      "canonicalName": "Hairpin Loop",
+      "region": "Cliff",
+      "coords": { "x": 1, "y": 5 },
       "aliases": ["hairpin loop"],
-      "x": 1,
-      "y": 5,
       "exits": { "s": "cliff-ledge", "sw": "cliff-base", "se": "cliff" }
     },
     "creepy-crawl": {
-      "name": "Creepy Crawl",
+      "canonicalName": "Creepy Crawl",
+      "region": "Lake",
+      "coords": { "x": 4, "y": 7 },
       "aliases": ["creepy crawl"],
-      "x": 4,
-      "y": 7,
       "exits": { "n": "junction", "e": "tight-squeeze", "s": "foggy-room" }
     },
     "tight-squeeze": {
-      "name": "Tight Squeeze",
+      "canonicalName": "Tight Squeeze",
+      "region": "Lake",
+      "coords": { "x": 5, "y": 7 },
       "aliases": ["tight squeeze"],
-      "x": 5,
-      "y": 7,
       "exits": { "w": "creepy-crawl" }
     },
     "foggy-room": {
-      "name": "Foggy Room",
+      "canonicalName": "Foggy Room",
+      "region": "Lake",
+      "coords": { "x": 4, "y": 8 },
       "aliases": ["foggy room"],
-      "x": 4,
-      "y": 8,
       "exits": { "n": "creepy-crawl", "s": "lake-shore" }
     },
     "lake-shore": {
-      "name": "Lake Shore",
+      "canonicalName": "Lake Shore",
+      "region": "Lake",
+      "coords": { "x": 4, "y": 9 },
       "aliases": ["lake shore"],
-      "x": 4,
-      "y": 9,
       "exits": { "n": "foggy-room", "s": "on-the-lake", "se": "aqueduct-view" }
     },
     "on-the-lake": {
-      "name": "On the Lake",
+      "canonicalName": "On the Lake",
+      "region": "Lake",
+      "coords": { "x": 4, "y": 10 },
       "aliases": ["on the lake"],
-      "x": 4,
-      "y": 10,
       "exits": { "n": "lake-shore", "w": "western-shore", "s": "southern-shore", "e": "underwater" }
     },
     "western-shore": {
-      "name": "Western Shore",
+      "canonicalName": "Western Shore",
+      "region": "Lake",
+      "coords": { "x": 3, "y": 10 },
       "aliases": ["western shore"],
-      "x": 3,
-      "y": 10,
       "exits": { "e": "on-the-lake", "s": "scenic-vista" }
     },
     "scenic-vista": {
-      "name": "Scenic Vista",
+      "canonicalName": "Scenic Vista",
+      "region": "Lake",
+      "coords": { "x": 3, "y": 11 },
       "aliases": ["scenic vista"],
-      "x": 3,
-      "y": 11,
       "exits": { "n": "western-shore" }
     },
     "southern-shore": {
-      "name": "Southern Shore",
+      "canonicalName": "Southern Shore",
+      "region": "Lake",
+      "coords": { "x": 4, "y": 11 },
       "aliases": ["southern shore"],
-      "x": 4,
-      "y": 11,
       "exits": { "n": "on-the-lake", "s": "dark-place" }
     },
     "dark-place": {
-      "name": "Dark Place",
+      "canonicalName": "Dark Place",
+      "region": "Lake",
+      "coords": { "x": 4, "y": 12 },
       "aliases": ["dark place"],
-      "x": 4,
-      "y": 12,
       "exits": { "n": "southern-shore", "e": "key-room" }
     },
     "key-room": {
-      "name": "Key Room",
+      "canonicalName": "Key Room",
+      "region": "Lake",
+      "coords": { "x": 5, "y": 12 },
       "aliases": ["key room"],
-      "x": 5,
-      "y": 12,
       "exits": { "w": "dark-place" }
     },
     "aqueduct-view": {
-      "name": "Aqueduct View",
+      "canonicalName": "Aqueduct View",
+      "region": "Aqueduct",
+      "coords": { "x": 5, "y": 10 },
       "aliases": ["aqueduct view"],
-      "x": 5,
-      "y": 10,
       "exits": { "nw": "lake-shore", "s": "underwater", "e": "high-arch" }
     },
     "underwater": {
-      "name": "Underwater",
+      "canonicalName": "Underwater",
+      "region": "Aqueduct",
+      "coords": { "x": 5, "y": 11 },
       "aliases": ["underwater"],
-      "x": 5,
-      "y": 11,
       "exits": { "w": "on-the-lake", "n": "aqueduct-view" }
     },
     "high-arch": {
-      "name": "High Arch",
+      "canonicalName": "High Arch",
+      "region": "Aqueduct",
+      "coords": { "x": 6, "y": 10 },
       "aliases": ["high arch"],
-      "x": 6,
-      "y": 10,
       "exits": { "w": "aqueduct-view", "s": "aqueduct" }
     },
     "aqueduct": {
-      "name": "Aqueduct",
+      "canonicalName": "Aqueduct",
+      "region": "Aqueduct",
+      "coords": { "x": 6, "y": 12 },
       "aliases": ["aqueduct"],
-      "x": 6,
-      "y": 12,
       "exits": { "n": "high-arch", "e": "side-room" }
     },
     "side-room": {
-      "name": "Side Room",
+      "canonicalName": "Side Room",
+      "region": "Aqueduct",
+      "coords": { "x": 7, "y": 12 },
       "aliases": ["side room"],
-      "x": 7,
-      "y": 12,
       "exits": { "w": "aqueduct" }
     },
     "damp-passage": {
-      "name": "Damp Passage",
+      "canonicalName": "Damp Passage",
+      "region": "Royal",
+      "coords": { "x": 6, "y": 6 },
       "aliases": ["damp passage"],
-      "x": 6,
-      "y": 6,
       "exits": { "w": "junction", "e": "dead-end", "n": "engravings-room", "s": "water-slide" }
     },
     "engravings-room": {
-      "name": "Engravings Room",
+      "canonicalName": "Engravings Room",
+      "region": "Royal",
+      "coords": { "x": 7, "y": 5 },
       "aliases": ["engravings room"],
-      "x": 7,
-      "y": 5,
       "exits": { "s": "damp-passage" }
     },
     "dead-end": {
-      "name": "Dead End",
+      "canonicalName": "Dead End",
+      "region": "Royal",
+      "coords": { "x": 7, "y": 6 },
       "aliases": ["dead end"],
-      "x": 7,
-      "y": 6,
       "exits": { "w": "damp-passage" }
     },
     "water-slide": {
-      "name": "Water Slide",
+      "canonicalName": "Water Slide",
+      "region": "Royal",
+      "coords": { "x": 6, "y": 7 },
       "aliases": ["water slide"],
-      "x": 6,
-      "y": 7,
       "exits": { "n": "damp-passage", "e": "royal-hall" }
     },
     "crystal-grotto": {
-      "name": "Crystal Grotto",
+      "canonicalName": "Crystal Grotto",
+      "region": "Royal",
+      "coords": { "x": 7, "y": 7 },
       "aliases": ["crystal grotto"],
-      "x": 7,
-      "y": 7,
       "exits": { "s": "royal-hall" }
     },
     "royal-hall": {
-      "name": "Royal Hall",
+      "canonicalName": "Royal Hall",
+      "region": "Royal",
+      "coords": { "x": 7, "y": 8 },
       "aliases": ["royal hall"],
-      "x": 7,
-      "y": 8,
       "exits": { "w": "water-slide", "n": "crystal-grotto", "s": "great-door" }
     },
     "great-door": {
-      "name": "Great Door",
+      "canonicalName": "Great Door",
+      "region": "Museum",
+      "coords": { "x": 7, "y": 9 },
       "aliases": ["great door"],
-      "x": 7,
-      "y": 9,
       "exits": { "n": "royal-hall", "e": "museum-entrance" }
     },
     "museum-entrance": {
-      "name": "Museum Entrance",
+      "canonicalName": "Museum Entrance",
+      "region": "Museum",
+      "coords": { "x": 8, "y": 9 },
       "aliases": ["museum entrance"],
-      "x": 8,
-      "y": 9,
       "exits": { "w": "great-door", "n": "technology-museum", "e": "jewel-room", "s": "royal-puzzle-entrance" }
     },
     "technology-museum": {
-      "name": "Technology Museum",
+      "canonicalName": "Technology Museum",
+      "region": "Museum",
+      "coords": { "x": 8, "y": 8 },
       "aliases": ["technology museum"],
-      "x": 8,
-      "y": 8,
       "exits": { "s": "museum-entrance" }
     },
     "jewel-room": {
-      "name": "Jewel Room",
+      "canonicalName": "Jewel Room",
+      "region": "Museum",
+      "coords": { "x": 9, "y": 9 },
       "aliases": ["jewel room"],
-      "x": 9,
-      "y": 9,
       "exits": { "w": "museum-entrance" }
     },
     "royal-puzzle-entrance": {
-      "name": "Royal Puzzle Entrance",
+      "canonicalName": "Royal Puzzle Entrance",
+      "region": "Museum",
+      "coords": { "x": 8, "y": 10 },
       "aliases": ["royal puzzle entrance"],
-      "x": 8,
-      "y": 10,
       "exits": { "n": "museum-entrance" }
     },
     "ladder-top": {
-      "name": "Ladder Top",
+      "canonicalName": "Ladder Top",
+      "region": "Upper",
+      "coords": { "x": 2, "y": 1 },
       "aliases": ["ladder top"],
-      "x": 2,
-      "y": 1,
       "exits": { "d": "ladder-bottom", "w": "timber-room" }
     },
     "ladder-bottom": {
-      "name": "Ladder Bottom",
+      "canonicalName": "Ladder Bottom",
+      "region": "Upper",
+      "coords": { "x": 2, "y": 2 },
       "aliases": ["ladder bottom"],
-      "x": 2,
-      "y": 2,
       "exits": { "u": "ladder-top", "s": "dead-end-coal" }
     },
     "timber-room": {
-      "name": "Timber Room",
+      "canonicalName": "Timber Room",
+      "region": "Upper",
+      "coords": { "x": 1, "y": 2 },
       "aliases": ["timber room"],
-      "x": 1,
-      "y": 2,
       "exits": { "e": "ladder-top", "w": "drafty-room" }
     },
     "drafty-room": {
-      "name": "Drafty Room",
+      "canonicalName": "Drafty Room",
+      "region": "Upper",
+      "coords": { "x": 0, "y": 2 },
       "aliases": ["drafty room"],
-      "x": 0,
-      "y": 2,
       "exits": { "e": "timber-room", "s": "machine-room" }
     },
     "machine-room": {
-      "name": "Machine Room",
+      "canonicalName": "Machine Room",
+      "region": "Upper",
+      "coords": { "x": 0, "y": 3 },
       "aliases": ["machine room"],
-      "x": 0,
-      "y": 3,
       "exits": { "n": "drafty-room" }
     },
     "dead-end-coal": {
-      "name": "Dead End",
+      "canonicalName": "Dead End",
+      "region": "Upper",
+      "coords": { "x": 2, "y": 3 },
       "aliases": ["dead end (coal)"],
-      "x": 2,
-      "y": 3,
       "exits": { "n": "ladder-bottom" }
     },
     "room-8": {
-      "name": "Room 8",
+      "canonicalName": "Room 8",
+      "region": "Upper",
+      "coords": { "x": 4, "y": 1 },
       "aliases": ["room 8"],
-      "x": 4,
-      "y": 1,
       "exits": { "s": "sacrificial-altar" }
     },
     "sacrificial-altar": {
-      "name": "Sacrificial Altar",
+      "canonicalName": "Sacrificial Altar",
+      "region": "Upper",
+      "coords": { "x": 4, "y": 2 },
       "aliases": ["sacrificial altar"],
-      "x": 4,
-      "y": 2,
       "exits": { "n": "room-8" }
     },
     "button-room": {
-      "name": "Button Room",
+      "canonicalName": "Button Room",
+      "region": "Hallway",
+      "coords": { "x": 7, "y": 4 },
       "aliases": ["button room"],
-      "x": 7,
-      "y": 4,
       "exits": { "n": "beam-room" }
     },
     "beam-room": {
-      "name": "Beam Room",
+      "canonicalName": "Beam Room",
+      "region": "Hallway",
+      "coords": { "x": 7, "y": 3 },
       "aliases": ["beam room"],
-      "x": 7,
-      "y": 3,
       "exits": { "s": "button-room", "n": "hallway-1" }
     },
     "hallway-1": {
-      "name": "Hallway (1)",
+      "canonicalName": "Hallway (1)",
+      "region": "Hallway",
+      "coords": { "x": 7, "y": 2 },
       "aliases": ["hallway"],
-      "x": 7,
-      "y": 2,
       "exits": { "s": "beam-room", "n": "hallway-2" }
     },
     "hallway-2": {
-      "name": "Hallway (2)",
+      "canonicalName": "Hallway (2)",
+      "region": "Hallway",
+      "coords": { "x": 7, "y": 1 },
       "aliases": ["hallway (2)"],
-      "x": 7,
-      "y": 1,
       "exits": { "s": "hallway-1", "n": "hallway-3" }
     },
     "hallway-3": {
-      "name": "Hallway (3)",
+      "canonicalName": "Hallway (3)",
+      "region": "Hallway",
+      "coords": { "x": 7, "y": 0 },
       "aliases": ["hallway (3)"],
-      "x": 7,
-      "y": 0,
       "exits": { "s": "hallway-2", "n": "hallway-4" }
     },
     "hallway-4": {
-      "name": "Hallway (4)",
+      "canonicalName": "Hallway (4)",
+      "region": "Hallway",
+      "coords": { "x": 7, "y": -1 },
       "aliases": ["hallway (4)"],
-      "x": 7,
-      "y": -1,
       "exits": { "s": "hallway-3", "n": "hallway-5" }
     },
     "hallway-5": {
-      "name": "Hallway (5)",
+      "canonicalName": "Hallway (5)",
+      "region": "Hallway",
+      "coords": { "x": 7, "y": -2 },
       "aliases": ["hallway (5)"],
-      "x": 7,
-      "y": -2,
       "exits": { "s": "hallway-4", "n": "dungeon-entrance" }
     },
     "dungeon-entrance": {
-      "name": "Dungeon Entrance",
+      "canonicalName": "Dungeon Entrance",
+      "region": "Treasury",
+      "coords": { "x": 7, "y": -3 },
       "aliases": ["dungeon entrance"],
-      "x": 7,
-      "y": -3,
       "exits": { "s": "hallway-5", "n": "narrow-corridor" }
     },
     "narrow-corridor": {
-      "name": "Narrow Corridor",
+      "canonicalName": "Narrow Corridor",
+      "region": "Treasury",
+      "coords": { "x": 7, "y": -4 },
       "aliases": ["narrow corridor"],
-      "x": 7,
-      "y": -4,
       "exits": { "s": "dungeon-entrance", "n": "south-corridor" }
     },
     "south-corridor": {
-      "name": "South Corridor",
+      "canonicalName": "South Corridor",
+      "region": "Treasury",
+      "coords": { "x": 7, "y": -5 },
       "aliases": ["south corridor"],
-      "x": 7,
-      "y": -5,
       "exits": { "s": "narrow-corridor", "n": "treasury-of-zork", "w": "west-corridor", "e": "east-corridor" }
     },
     "west-corridor": {
-      "name": "West Corridor",
+      "canonicalName": "West Corridor",
+      "region": "Treasury",
+      "coords": { "x": 6, "y": -6 },
       "aliases": ["west corridor"],
-      "x": 6,
-      "y": -6,
       "exits": { "e": "south-corridor", "n": "north-corridor" }
     },
     "east-corridor": {
-      "name": "East Corridor",
+      "canonicalName": "East Corridor",
+      "region": "Treasury",
+      "coords": { "x": 8, "y": -6 },
       "aliases": ["east corridor"],
-      "x": 8,
-      "y": -6,
       "exits": { "w": "south-corridor", "n": "north-corridor" }
     },
     "treasury-of-zork": {
-      "name": "Treasury of Zork",
+      "canonicalName": "Treasury of Zork",
+      "region": "Treasury",
+      "coords": { "x": 7, "y": -6 },
       "aliases": ["treasury of zork", "treasury"],
-      "x": 7,
-      "y": -6,
       "exits": { "s": "south-corridor", "n": "prison-cell" }
     },
     "prison-cell": {
-      "name": "Prison Cell(s)",
+      "canonicalName": "Prison Cell(s)",
+      "region": "Treasury",
+      "coords": { "x": 7, "y": -7 },
       "aliases": ["prison cell", "prison cells"],
-      "x": 7,
-      "y": -7,
       "exits": { "s": "treasury-of-zork", "n": "north-corridor" }
     },
     "north-corridor": {
-      "name": "North Corridor",
+      "canonicalName": "North Corridor",
+      "region": "Treasury",
+      "coords": { "x": 7, "y": -8 },
       "aliases": ["north corridor"],
-      "x": 7,
-      "y": -8,
       "exits": { "s": "prison-cell", "w": "west-corridor", "e": "east-corridor" }
     }
   }
