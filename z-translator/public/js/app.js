@@ -12,7 +12,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v10-1bit-dark-512-strict-no-humans";
+const ART_STYLE_VERSION = "v9-1bit-dark-512-nohuman";
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
 const SYNC_NAME_STORAGE = "z_translator_sync_name_v1";
@@ -751,14 +751,11 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
         ? "An abandoned, decaying colonial wooden house looming in deep darkness at midnight, front door heavily boarded shut with nailed planks, a crooked rusty metal mailbox on a rotting wooden post in the foreground, thick dead weeds, dense black forest swallowing the horizon, heavy overcast storm sky with almost no moonlight, oppressive gloom."
         : `${targetRoomName}. ${desc.slice(0, 220)}, low-key dark lighting, mostly black shadows, clear silhouettes and details, atmospheric background.`);
     const prompt = [
-      "A completely unpopulated, vacant, entirely deserted and uninhabited landscape strictly with ZERO human presence, zero people, and zero living beings of any kind. Static inanimate scenery only.",
       "1-bit pure black and white woodcut engraving illustration, low-key dark mood, mostly black shadows, vintage PC-88 / Macintosh HyperCard / dark OSR RPG style.",
       "Strictly two colors only: solid pure black (#000000) and solid pure white (#FFFFFF), heavy stippling, fine dithering, and crisp ink hatching.",
       "No gray tones, no smooth shading, no gradients, no color, no bright white blowouts.",
-      `Deserted inanimate scenery without any human presence: ${subj}`,
-      "Strictly vacant terrain, ancient stone, vegetation, and inanimate objects only.",
-      "CRITICAL NEGATIVE REQUIREMENT: Absolutely NO people, NO humans, NO adventurers, NO travelers, NO hooded figures, NO characters, NO silhouettes of persons, NO human shapes, NO shadows resembling people, NO faces, NO hands, NO standing figures, NO living entities, NO ghosts, NO crowds, NO text, NO border, NO frame.",
-      "The entire scene is completely barren, vacant, deserted, unpopulated, and devoid of any human or humanoid life whatsoever."
+      `Empty abandoned scenery: ${subj}`,
+      "Strictly NO people, NO humans, NO characters, NO silhouettes of persons, NO figures, NO faces, NO hands, NO crowds, NO text, NO border, NO frame."
     ].join(" ");
 
     const res = await fetch("/api/art", {
