@@ -1650,4 +1650,3 @@ form.addEventListener("submit", async (e) => {
 applyUiToDom();
 showSetupCard();
 ensureDynamicUi();
-```[cite: 1]
