@@ -13,9 +13,14 @@ import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
 const ART_STYLE_VERSION = "v9-1bit-dark-512-nohuman";
+const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
 const SYNC_NAME_STORAGE = "z_translator_sync_name_v1";
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 const box = document.getElementById("chat-box");
 const inp = document.getElementById("user-input");
@@ -573,8 +578,22 @@ function add(role, text) {
     const img = document.createElement("img");
     img.className = "scene-art";
     img.src = text;
-    img.onload = () => { box.scrollTop = box.scrollHeight; };
+    const ready = new Promise((resolve) => {
+      if (img.complete) {
+        box.scrollTop = box.scrollHeight;
+        resolve(img);
+        return;
+      }
+      const done = () => {
+        box.scrollTop = box.scrollHeight;
+        resolve(img);
+      };
+      img.addEventListener("load", done, { once: true });
+      img.addEventListener("error", done, { once: true });
+    });
     box.appendChild(img);
+    box.scrollTop = box.scrollHeight;
+    img.ready = ready;
     return img;
   }
   const d = document.createElement("div");
@@ -583,6 +602,17 @@ function add(role, text) {
   box.appendChild(d);
   box.scrollTop = box.scrollHeight;
   return d;
+}
+
+async function showArtWithPause(s, targetRoomId, targetRoomName, opts = {}) {
+  const beforeCount = box.querySelectorAll("img.scene-art").length;
+  await art(s, targetRoomId, targetRoomName, opts);
+  const imgs = box.querySelectorAll("img.scene-art");
+  const latestImg = imgs.length > beforeCount ? imgs[imgs.length - 1] : null;
+  if (latestImg) {
+    if (latestImg.ready) await latestImg.ready;
+    await sleep(ART_REVEAL_DELAY_MS);
+  }
 }
 
 function isMovementCmd(cmd) {
@@ -1159,7 +1189,7 @@ async function autoRestoreFromLatest(bytes) {
     add(hItem.role === "user" ? "user" : "ai", hItem.text);
   }
   if (autoArt && roomId) {
-    await art(scene || "West of House", roomId, roomName);
+    await showArtWithPause(scene || "West of House", roomId, roomName);
   }
   mapEngine.render();
 
@@ -1306,9 +1336,8 @@ function showSetupCard(notice) {
     roomId = initialMove.roomId || startRoomName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     roomName = initialMove.roomName || startRoomName;
 
-    if (autoArt) await art(raw, roomId, roomName);
-
     const formatted = await formatVmMessage(raw, roomName, true);
+    if (autoArt) await showArtWithPause(raw, roomId, roomName);
     add("ai", formatted);
     recentHistory.push({ role: "ai", text: formatted });
 
@@ -1539,12 +1568,12 @@ form.addEventListener("submit", async (e) => {
   }
   if (t === "絵を見る" || t === "그림" || l === "art") {
     add("user", t);
-    await art(scene, roomId, roomName, { forceRegen: false });
+    await showArtWithPause(scene, roomId, roomName, { forceRegen: false });
     return;
   }
   if (t === "絵を再生成" || t === "그림 재생성" || l === "regen art") {
     add("user", t);
-    await art(scene, roomId, roomName, { forceRegen: true });
+    await showArtWithPause(scene, roomId, roomName, { forceRegen: true });
     return;
   }
   if (t === "最初から" || t === "초기화" || l === "reset") {
@@ -1600,7 +1629,7 @@ form.addEventListener("submit", async (e) => {
     ld.remove();
 
     if (autoArt && (movedRoom || isLookCmd(cmd))) {
-      await art(raw, roomId, roomName);
+      await showArtWithPause(raw, roomId, roomName);
     }
 
     add("ai", formatted);
@@ -1621,3 +1650,4 @@ form.addEventListener("submit", async (e) => {
 applyUiToDom();
 showSetupCard();
 ensureDynamicUi();
+```[cite: 1]
