@@ -51,7 +51,7 @@ const mapEngine = new MapEngine({
 
 const prefs = loadGlobalPrefs() || {};
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
-let syncName = (localStorage.getItem(SYNC_NAME_STORAGE) || localStorage.getItem("z_translator_sync_key_v1") || "").trim();
+let syncName = (localStorage.getItem(SYNC_NAME_STORAGE) || "").trim();
 let langOverride = null;
 let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
@@ -80,6 +80,7 @@ let lastSettingsNoticeAt = 0;
 
 let vmSaveBuffer = null;
 let pendingRestoreData = null;
+let silentSaveActive = false;
 
 const BUILTIN_UI = {
   ja: {
@@ -98,13 +99,16 @@ const BUILTIN_UI = {
     resetNo: "キャンセル",
     settingsSaved: "設定を一括保存しました。",
     apiKeyLabel: "Gemini API キー",
+    syncNameLabel: "同期名（データ・マップ区別用 / 4文字以上）",
+    syncNamePlaceholder: "例: kazuhito-zork1",
     romFileLabel: "ROMファイル",
     chooseFile: "ファイルを選択",
     noFileSelected: "選択されていません",
-    setupNotice: "APIキーとROMを選択してください。",
+    setupNotice: "APIキー・同期名（4文字以上）・ROMを選択してください。",
     resumeNotice: (name, savedAt) =>
-      `前回データあり（${name}${savedAt ? ` / ${savedAt}` : ""}）。同じROMを選ぶと自動復元します。`,
+      `前回データあり（${name}${savedAt ? ` / ${savedAt}` : ""}）。同じ同期名とROMを選ぶと自動復元します。`,
     enterApiKeyFirst: "先にAPIキーを入力してください。",
+    enterSyncNameFirst: "先に同期名を4文字以上で入力してください。",
     jszmLoadFailed: "jszm.js読込失敗",
     apiKeyMissing: "Gemini APIキーが未設定です。",
     startingRom: (name) => `${name} を起動中...`,
@@ -114,7 +118,7 @@ const BUILTIN_UI = {
     drawingArt: "Workers AIで描画中...",
     artSkipped: (msg) => `挿絵スキップ: ${msg}`,
     noRom: "ROMが未読込です。",
-    resetDone: "このROMの進行データをRESETしました。ROMを再選択してください。",
+    resetDone: "進行データと同期名をRESETしました。名前とROMを再設定してください。",
     changeRomNotice: "新しいROMを選択してください（他ROMのデータは保持されます）。",
     langChanged: (label) => `翻訳言語を変更しました（現在: ${label}）`,
     origHeader: "【原文】",
@@ -136,13 +140,16 @@ const BUILTIN_UI = {
     resetNo: "취소",
     settingsSaved: "설정을 저장했습니다.",
     apiKeyLabel: "Gemini API 키",
+    syncNameLabel: "동기화 이름 (데이터/지도 구분용 / 4자 이상)",
+    syncNamePlaceholder: "예: kazuhito-zork1",
     romFileLabel: "ROM 파일",
     chooseFile: "파일 선택",
     noFileSelected: "선택된 파일 없음",
-    setupNotice: "API 키와 ROM 파일을 선택하세요.",
+    setupNotice: "API 키, 동기화 이름(4자 이상), ROM 파일을 선택하세요.",
     resumeNotice: (name, savedAt) =>
-      `이전 저장 데이터 있음 (${name}${savedAt ? ` / ${savedAt}` : ""}). 같은 ROM을 선택하면 자동 복원됩니다.`,
+      `이전 저장 데이터 있음 (${name}${savedAt ? ` / ${savedAt}` : ""}). 같은 이름과 ROM을 선택하면 자동 복원됩니다.`,
     enterApiKeyFirst: "먼저 API 키를 입력하세요.",
+    enterSyncNameFirst: "먼저 동기화 이름을 4자 이상 입력하세요.",
     jszmLoadFailed: "jszm.js 로드 실패",
     apiKeyMissing: "Gemini API 키가 설정되지 않았습니다.",
     startingRom: (name) => `${name} 실행 중...`,
@@ -152,7 +159,7 @@ const BUILTIN_UI = {
     drawingArt: "삽화 생성 중...",
     artSkipped: (msg) => `삽화 건너뜀: ${msg}`,
     noRom: "ROM이 로드되지 않았습니다.",
-    resetDone: "이 ROM의 진행 데이터를 초기화했습니다. ROM을 다시 선택하세요.",
+    resetDone: "진행 데이터와 동기화 이름을 초기화했습니다. 이름과 ROM을 다시 설정하세요.",
     changeRomNotice: "새 ROM을 선택하세요 (다른 ROM 데이터는 유지됩니다).",
     langChanged: (label) => `번역 언어가 변경되었습니다 (현재: ${label})`,
     origHeader: "[원문]",
@@ -174,13 +181,16 @@ const BUILTIN_UI = {
     resetNo: "取消",
     settingsSaved: "已保存设置。",
     apiKeyLabel: "Gemini API 密钥",
+    syncNameLabel: "同步名称（区分数据与地图 / 至少4个字符）",
+    syncNamePlaceholder: "例: kazuhito-zork1",
     romFileLabel: "ROM 文件",
     chooseFile: "选择文件",
     noFileSelected: "未选择文件",
-    setupNotice: "请输入 API 密钥并选择 ROM 文件。",
+    setupNotice: "请输入 API 密钥、同步名称（至少4个字符）并选择 ROM 文件。",
     resumeNotice: (name, savedAt) =>
-      `发现上次存档（${name}${savedAt ? ` / ${savedAt}` : ""}）。选择同一 ROM 即可自动恢复。`,
+      `发现上次存档（${name}${savedAt ? ` / ${savedAt}` : ""}）。选择同一名称与 ROM 即可自动恢复。`,
     enterApiKeyFirst: "请先输入 API 密钥。",
+    enterSyncNameFirst: "请先输入至少4个字符的同步名称。",
     jszmLoadFailed: "jszm.js 加载失败",
     apiKeyMissing: "未设置 Gemini API 密钥。",
     startingRom: (name) => `正在启动 ${name}...`,
@@ -190,7 +200,7 @@ const BUILTIN_UI = {
     drawingArt: "正在生成插图...",
     artSkipped: (msg) => `跳过插图: ${msg}`,
     noRom: "尚未加载 ROM。",
-    resetDone: "已重置此 ROM 的进度数据，请重新选择 ROM。",
+    resetDone: "已重置进度数据与同步名称，请重新输入名称并选择 ROM。",
     changeRomNotice: "请选择新的 ROM 文件（其他 ROM 数据将保留）。",
     langChanged: (label) => `语言已更改（当前: ${label}）`,
     origHeader: "[原文]",
@@ -212,13 +222,16 @@ const BUILTIN_UI = {
     resetNo: "Cancel",
     settingsSaved: "Settings saved.",
     apiKeyLabel: "Gemini API Key",
+    syncNameLabel: "Sync Name (separates save & map / 4+ chars)",
+    syncNamePlaceholder: "e.g. kazuhito-zork1",
     romFileLabel: "ROM File",
     chooseFile: "Choose File",
     noFileSelected: "No file selected",
-    setupNotice: "Enter your API key and select a ROM file.",
+    setupNotice: "Enter your API key, a sync name (4+ chars), and select a ROM file.",
     resumeNotice: (name, savedAt) =>
-      `Previous save found (${name}${savedAt ? ` / ${savedAt}` : ""}). Auto-restores on ROM select.`,
+      `Previous save found (${name}${savedAt ? ` / ${savedAt}` : ""}). Auto-restores with the same name & ROM.`,
     enterApiKeyFirst: "Please enter your API key first.",
+    enterSyncNameFirst: "Please enter a sync name (at least 4 characters).",
     jszmLoadFailed: "Failed to load jszm.js",
     apiKeyMissing: "Gemini API key is not set.",
     startingRom: (name) => `Starting ${name}...`,
@@ -228,7 +241,7 @@ const BUILTIN_UI = {
     drawingArt: "Generating illustration...",
     artSkipped: (msg) => `Art skipped: ${msg}`,
     noRom: "No ROM loaded.",
-    resetDone: "Progress for this ROM has been reset. Please select a ROM again.",
+    resetDone: "Progress and sync name reset. Please enter a name and select a ROM again.",
     changeRomNotice: "Select a new ROM file (other ROM data is preserved).",
     langChanged: (label) => `Language changed (current: ${label})`,
     origHeader: "[Original]",
@@ -357,7 +370,10 @@ function applyUiToDom() {
   if (sc) {
     const labels = sc.querySelectorAll(".field label");
     if (labels[0]) labels[0].textContent = ui.apiKeyLabel;
-    if (labels[1]) labels[1].textContent = ui.romFileLabel;
+    if (labels[1]) labels[1].textContent = ui.syncNameLabel;
+    if (labels[2]) labels[2].textContent = ui.romFileLabel;
+    const snInput = sc.querySelector("#sn");
+    if (snInput) snInput.placeholder = ui.syncNamePlaceholder;
     const fileBtn = sc.querySelector("#f-btn");
     const fileName = sc.querySelector("#f-name");
     const noticeEl = sc.querySelector("#h");
@@ -415,6 +431,8 @@ async function ensureDynamicUi() {
         resetYes: BUILTIN_UI.en.resetYes,
         resetNo: BUILTIN_UI.en.resetNo,
         apiKeyLabel: BUILTIN_UI.en.apiKeyLabel,
+        syncNameLabel: BUILTIN_UI.en.syncNameLabel,
+        syncNamePlaceholder: BUILTIN_UI.en.syncNamePlaceholder,
         romFileLabel: BUILTIN_UI.en.romFileLabel,
         chooseFile: BUILTIN_UI.en.chooseFile,
         noFileSelected: BUILTIN_UI.en.noFileSelected,
@@ -525,7 +543,7 @@ async function buildHelpText() {
     "【表示・操作コマンド】",
     "・右下の歯車ボタン / 設定（setting / settings / config）：設定パネルを開く",
     "・ヘルプ（help / ?）：この案内を表示",
-    "・同期 [名前] / 同期 解除（sync [name] / sync off）：同期名の設定・解除（自動保存/復元）",
+    "・同期 [名前] / 同期 解除（sync [name] / sync off）：同期名の設定・解除（データとマップを完全分離）",
     "・ジェミニ [質問]：VMを進めずにGeminiへ相談・雑談",
     "・言語 [言語名/auto]：翻訳言語を変更（現在: " + langLabel + "）",
     "・地図 / 地図を隠す（map / hide map）：探索マップの表示切替",
@@ -757,7 +775,13 @@ async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
   return parts.join("\n\n").trim();
 }
 
-// --- マップ スナップショット & 部屋数優先マージ ---
+// --- 同期名ごとの完全分離スコープキー ---
+function getSyncScopeKey(targetRomId) {
+  const safeName = encodeURIComponent(syncName || "default");
+  return `${targetRomId}__name_${safeName}`;
+}
+
+// --- マップ スナップショット & 分離保存 ---
 function captureMapSnapshot() {
   return {
     visited: structuredClone(mapEngine.visited || {}),
@@ -816,7 +840,7 @@ async function applyMapSnapshot(snap) {
   mapEngine.mismatches = Array.isArray(snap.mismatches) ? snap.mismatches : [];
   mapEngine.currentRoomId = snap.currentRoomId || null;
   if (romId) {
-    await saveMapRun(romId, {
+    await saveMapRun(getSyncScopeKey(romId), {
       visited: mapEngine.visited,
       edges: mapEngine.edges,
       mismatches: mapEngine.mismatches,
@@ -827,11 +851,6 @@ async function applyMapSnapshot(snap) {
 }
 
 // --- Cloudflare KV 同期（同期名 name で区別） ---
-function getSyncScopeKey(targetRomId) {
-  const safeName = encodeURIComponent(syncName || "default");
-  return `${targetRomId}__name_${safeName}`;
-}
-
 async function cloudPushSlot(targetRomId, slotName, payload) {
   if (!syncName || !targetRomId) return false;
   try {
@@ -870,7 +889,7 @@ async function cloudPullSlot(targetRomId, slotName) {
   }
 }
 
-// --- Z-machine セーブバイト列（JSZM.prototype.serialize は内部引数 (ds,cs,pc) 必須のため zorkSave を使用） ---
+// --- Z-machine セーブバイト列（zorkSave） ---
 function bytesToBase64(bytes) {
   if (!bytes) return null;
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -906,7 +925,7 @@ function createAndWireVm(bytes) {
     try {
       if (data instanceof Uint8Array) {
         vmSaveBuffer = new Uint8Array(data);
-        if (romId) {
+        if (romId && !silentSaveActive) {
           persistRomSlotAsync(romId, "auto_save", {
             romName,
             roomId,
@@ -943,9 +962,9 @@ function normalizeSlotData(raw) {
 }
 
 async function persistRomSlotAsync(targetRomId, slotName, payload) {
-  if (!targetRomId) return false;
+  if (!targetRomId || !syncName) return false;
   const scopeKey = getSyncScopeKey(targetRomId);
-  const enriched = { ...payload, syncName: syncName || null, updatedAt: Date.now() };
+  const enriched = { ...payload, syncName, updatedAt: Date.now() };
   try {
     const res = await saveRomSlot(scopeKey, slotName, enriched);
     try {
@@ -965,7 +984,7 @@ async function persistRomSlotAsync(targetRomId, slotName, payload) {
 }
 
 async function loadRomSlotAsync(targetRomId, slotName) {
-  if (!targetRomId) return null;
+  if (!targetRomId || !syncName) return null;
   const scopeKey = getSyncScopeKey(targetRomId);
   let localData = null;
   try {
@@ -1034,6 +1053,7 @@ function resetSessionState({ keepBox = false } = {}) {
   buf = "";
   vmSaveBuffer = null;
   pendingRestoreData = null;
+  silentSaveActive = false;
   roomId = "west-of-house";
   roomName = "West of House";
   scene = "";
@@ -1042,8 +1062,25 @@ function resetSessionState({ keepBox = false } = {}) {
   if (!keepBox) box.innerHTML = "";
 }
 
-async function autoPersistCurrentState() {
-  if (!romId) return;
+// 画面に Ok. を出さずに VM 内で save を実行して vmSaveBuffer を更新する
+function triggerSilentVmSave() {
+  if (!vm || !gen || !wait || ended) return;
+  try {
+    silentSaveActive = true;
+    wait = false;
+    advanceVm("save");
+  } catch {
+    // ignore
+  } finally {
+    silentSaveActive = false;
+  }
+}
+
+async function autoPersistCurrentState({ captureVm = true } = {}) {
+  if (!romId || !syncName) return;
+  if (captureVm) {
+    triggerSilentVmSave();
+  }
   const savedAt = new Date().toLocaleString();
   const payload = {
     romName,
@@ -1060,8 +1097,7 @@ async function autoPersistCurrentState() {
 }
 
 async function autoRestoreFromLatest(bytes) {
-  const savedAuto = await loadRomSlotAsync(romId, "auto_save");
-  const resumeData = savedAuto;
+  const resumeData = await loadRomSlotAsync(romId, "auto_save");
   if (!resumeData || !Array.isArray(resumeData.recentHistory) || resumeData.recentHistory.length === 0) {
     return false;
   }
@@ -1116,7 +1152,7 @@ function showSetupCard(notice) {
     return;
   }
   const ui = getActiveUi();
-  const lastMeta = !currentSetupNotice ? loadLastRomMeta() : null;
+  const lastMeta = !currentSetupNotice && syncName ? loadLastRomMeta() : null;
   const msg = currentSetupNotice
     || (lastMeta?.romName ? ui.resumeNotice(lastMeta.romName, lastMeta.savedAt) : ui.setupNotice);
 
@@ -1127,6 +1163,10 @@ function showSetupCard(notice) {
     <div class="field">
       <label>${ui.apiKeyLabel}</label>
       <input id="k" type="password" autocomplete="new-password" placeholder="AIza...">
+    </div>
+    <div class="field">
+      <label>${ui.syncNameLabel}</label>
+      <input id="sn" type="text" autocomplete="off" placeholder="${ui.syncNamePlaceholder}">
     </div>
     <div class="field">
       <label>${ui.romFileLabel}</label>
@@ -1141,29 +1181,68 @@ function showSetupCard(notice) {
   box.appendChild(c);
 
   const k = c.querySelector("#k");
+  const sn = c.querySelector("#sn");
   const f = c.querySelector("#f");
   const fBtn = c.querySelector("#f-btn");
   const fName = c.querySelector("#f-name");
   const h = c.querySelector("#h");
+
   k.value = apiKey;
+  sn.value = syncName;
+
   k.addEventListener("input", () => {
     apiKey = k.value.trim();
     persistPrefs();
     ensureDynamicUi();
   });
 
-  fBtn.addEventListener("click", () => f.click());
+  sn.addEventListener("input", () => {
+    const val = sn.value.trim();
+    syncName = val;
+    if (val.length >= 4) {
+      localStorage.setItem(SYNC_NAME_STORAGE, val);
+    } else {
+      localStorage.removeItem(SYNC_NAME_STORAGE);
+    }
+  });
+
+  fBtn.addEventListener("click", () => {
+    apiKey = k.value.trim();
+    const nextName = sn.value.trim();
+    if (!apiKey) {
+      h.textContent = getActiveUi().enterApiKeyFirst;
+      k.focus();
+      return;
+    }
+    if (nextName.length < 4) {
+      h.textContent = getActiveUi().enterSyncNameFirst;
+      sn.focus();
+      return;
+    }
+    syncName = nextName;
+    localStorage.setItem(SYNC_NAME_STORAGE, syncName);
+    f.click();
+  });
 
   f.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     fName.textContent = file.name;
     apiKey = k.value.trim();
+    const nextName = sn.value.trim();
     persistPrefs();
     if (!apiKey) {
       h.textContent = getActiveUi().enterApiKeyFirst;
       return;
     }
+    if (nextName.length < 4) {
+      h.textContent = getActiveUi().enterSyncNameFirst;
+      sn.focus();
+      return;
+    }
+    syncName = nextName;
+    localStorage.setItem(SYNC_NAME_STORAGE, syncName);
+
     if (typeof JSZM === "undefined") {
       h.textContent = getActiveUi().jszmLoadFailed;
       return;
@@ -1178,7 +1257,7 @@ function showSetupCard(notice) {
     romBytes = bytes;
 
     const isZork1 = /zork\s*1|zork1/i.test(romName) || romId.includes("840726");
-    await mapEngine.initForRom(romId, "./data/zork1-map.json", isZork1);
+    await mapEngine.initForRom(getSyncScopeKey(romId), "./data/zork1-map.json", isZork1);
 
     loaded = true;
     const restored = await autoRestoreFromLatest(bytes);
@@ -1207,7 +1286,7 @@ function showSetupCard(notice) {
     add("ai", formatted);
     recentHistory.push({ role: "ai", text: formatted });
 
-    await autoPersistCurrentState();
+    await autoPersistCurrentState({ captureVm: true });
 
     if (!b.done) {
       inp.disabled = false;
@@ -1219,21 +1298,21 @@ function showSetupCard(notice) {
 async function handleResetConfirmed() {
   const ui = getActiveUi();
   setSettingsOpen(false);
-  if (!romId) {
-    resetSessionState({ keepBox: false });
-    showSetupCard();
-    return;
+  if (romId) {
+    const scopeKey = getSyncScopeKey(romId);
+    await clearAllForRom(scopeKey);
+    try {
+      localStorage.removeItem(`z_slot_${scopeKey}_auto_save`);
+    } catch {}
   }
-  const scopeKey = getSyncScopeKey(romId);
-  await clearAllForRom(scopeKey);
   try {
-    localStorage.removeItem(`z_slot_${scopeKey}_auto_save`);
     localStorage.removeItem(LAST_ROM_META_KEY);
+    localStorage.removeItem(SYNC_NAME_STORAGE);
   } catch {}
-  const currentRomId = romId;
+  syncName = "";
   resetSessionState({ keepBox: false });
-  await mapEngine.initForRom(currentRomId, "./data/zork1-map.json", true);
-  romId = currentRomId;
+  romId = null;
+  romName = "";
   showSetupCard(ui.resetDone);
 }
 
@@ -1289,11 +1368,16 @@ syncSaveBtn?.addEventListener("click", async () => {
   }
   syncName = nextName;
   localStorage.setItem(SYNC_NAME_STORAGE, syncName);
-  add("system", `同期名を「${syncName}」に設定しました。この名前で自動保存・自動復元します。`);
+  add("system", `同期名を「${syncName}」に設定しました。データとマップをこの名前で読み込みます。`);
   if (romId && romBytes) {
-    await autoPersistCurrentState();
+    const isZork1 = /zork\s*1|zork1/i.test(romName) || romId.includes("840726");
+    await mapEngine.initForRom(getSyncScopeKey(romId), "./data/zork1-map.json", isZork1);
     box.innerHTML = "";
-    await autoRestoreFromLatest(romBytes);
+    const restored = await autoRestoreFromLatest(romBytes);
+    if (!restored) {
+      await autoPersistCurrentState({ captureVm: true });
+      add("system", "この同期名には既存データがないため、現在の状態で新規保存しました。");
+    }
   }
   setSettingsOpen(false);
 });
@@ -1346,11 +1430,16 @@ form.addEventListener("submit", async (e) => {
     } else {
       syncName = nextName;
       localStorage.setItem(SYNC_NAME_STORAGE, syncName);
-      add("system", `同期名を「${syncName}」に設定しました。この名前で自動保存・自動復元します。`);
+      add("system", `同期名を「${syncName}」に設定しました。データとマップをこの名前で読み込みます。`);
       if (romId && romBytes) {
-        await autoPersistCurrentState();
+        const isZork1 = /zork\s*1|zork1/i.test(romName) || romId.includes("840726");
+        await mapEngine.initForRom(getSyncScopeKey(romId), "./data/zork1-map.json", isZork1);
         box.innerHTML = "";
-        await autoRestoreFromLatest(romBytes);
+        const restored = await autoRestoreFromLatest(romBytes);
+        if (!restored) {
+          await autoPersistCurrentState({ captureVm: true });
+          add("system", "この同期名には既存データがないため、現在の状態で新規保存しました。");
+        }
       }
     }
     return;
@@ -1372,7 +1461,7 @@ form.addEventListener("submit", async (e) => {
       ld.remove();
       add("ai", ans);
       recentHistory.push({ role: "user", text: q }, { role: "ai", text: ans });
-      await autoPersistCurrentState();
+      await autoPersistCurrentState({ captureVm: false });
     } catch (err) {
       ld.remove();
       add("system", `Error: ${err.message}`);
@@ -1481,7 +1570,8 @@ form.addEventListener("submit", async (e) => {
     add("ai", formatted);
     recentHistory.push({ role: "user", text: t }, { role: "ai", text: formatted });
 
-    await autoPersistCurrentState();
+    // Zork のリアクション毎にサイレントで save を実行して vmSnapshot を完全自動保存
+    await autoPersistCurrentState({ captureVm: true });
   } catch (err) {
     ld.remove();
     add("system", `Error: ${err.message}`);
