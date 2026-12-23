@@ -5,8 +5,8 @@
   --border: #2c3240;
   --text: #e8eaed;
   --muted: #9aa0a6;
-  --accent: #d4d7dd;
-  --danger: #b8bcc4;
+  --accent: #e8eaed;
+  --danger: #9aa0a6;
   color-scheme: dark;
 }
 
@@ -163,7 +163,8 @@ body {
   color: var(--muted);
 }
 
-.setup-card input[type="password"] {
+.setup-card input[type="password"],
+.setup-card input[type="text"] {
   background: var(--card);
   color: var(--text);
   border: 1px solid var(--border);
@@ -241,10 +242,11 @@ body {
   margin-left: auto;
   max-height: calc(100% - 92px);
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 14px;
+  padding: 14px calc(14px + env(safe-area-inset-bottom, 0px));
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
   z-index: 30;
 }
@@ -306,9 +308,62 @@ button:hover {
   border-color: #9aa0a6;
 }
 
-button.danger {
-  color: #cfd3da;
-  border-color: #555b66;
+button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* 「設定を保存」を白黒反転で強調 */
+#save-settings-btn {
+  background: #e8eaed;
+  color: #0f1115;
+  border: 1px solid #ffffff;
+  font-weight: 700;
+}
+
+#save-settings-btn:hover {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+/* 「RESET」は控えめな枠線・薄文字表示 */
+button.danger,
+#reset-btn {
+  background: transparent;
+  color: var(--muted);
+  border: 1px dashed #3e4554;
+  font-weight: 400;
+}
+
+button.danger:hover,
+#reset-btn:hover {
+  color: var(--text);
+  border-color: #6b7280;
+}
+
+.sync-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.sync-panel input[type="text"] {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.92rem;
+}
+
+.sync-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .reset-confirm {
@@ -318,9 +373,39 @@ button.danger {
   gap: 8px;
   padding: 10px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid #4a505c;
   font-size: 0.86rem;
+}
+
+#reset-confirm span {
+  flex: 1 1 100%;
+  color: var(--muted);
+}
+
+/* 確認ダイアログは「キャンセル」を目立たせ、「はい」は控えめ */
+#reset-yes-btn {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid #3e4554;
+  font-weight: 400;
+}
+
+#reset-yes-btn:hover {
+  color: var(--text);
+  border-color: #6b7280;
+}
+
+#reset-no-btn {
+  background: #e8eaed;
+  color: #0f1115;
+  border: 1px solid #ffffff;
+  font-weight: 700;
+}
+
+#reset-no-btn:hover {
+  background: #ffffff;
+  border-color: #ffffff;
 }
 
 /* マップ：スマホ・PCともにチャット欄の上＆同じ最大幅 */
