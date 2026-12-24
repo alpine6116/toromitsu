@@ -12,7 +12,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v11-1bit-dark-512-safe";
+const ART_STYLE_VERSION = "v12-1bit-crosshatch-512";
 const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
@@ -890,17 +890,32 @@ function binarizeTo1Bit(dataUrl) {
 
       const imageData = ctx.getImageData(0, 0, w, h);
       const d = imageData.data;
-      const gray = new Float32Array(w * h);
+      const baseGray = new Float32Array(w * h);
 
-      // 重厚な暗部寄り1-bit調整（白飛びを抑えつつ黒インクを増やす）
-      const darknessScale = 0.62;
-      const threshold = 148;
+      const darknessScale = 0.92;
+      const threshold = 132;
 
       for (let i = 0; i < w * h; i++) {
         const idx = i * 4;
-        gray[i] = (0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]) * darknessScale;
+        baseGray[i] = (0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]) * darknessScale;
       }
 
+      // 軽いエッジ強調（ハッチング線と石積みの輪郭を潰さない）
+      const gray = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (x === 0 || y === 0 || x === w - 1 || y === h - 1) {
+            gray[i] = baseGray[i];
+            continue;
+          }
+          const blur =
+            (baseGray[i - 1] + baseGray[i + 1] + baseGray[i - w] + baseGray[i + w]) * 0.25;
+          gray[i] = Math.max(0, Math.min(255, baseGray[i] + (baseGray[i] - blur) * 0.65));
+        }
+      }
+
+      // Floyd-Steinberg系誤差拡散で1-bit化
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const i = y * w + x;
@@ -939,7 +954,7 @@ function binarizeTo1Bit(dataUrl) {
 
 function sanitizeArtSubject(rawSubject) {
   return String(rawSubject || "")
-    .replace(/\b(?:forbidding|decaying|abandoned|ruined|corpse|blood|gore|nude|naked|erotic|nsfw)\b/gi, "quiet")
+    .replace(/\b(?:forbidding|decaying|abandoned|ruined|corpse|blood|gore|nude|naked|erotic|nsfw)\b/gi, "ancient")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -973,13 +988,13 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     const hint = mapEngine.getArtHint(targetRoomId);
     const rawSubj = hint?.subject
       || (/west of house/i.test(targetRoomName)
-        ? "A weathered wooden house with a boarded front door and a small mailbox near a shadowed forest path under overcast skies."
-        : `${targetRoomName}. ${desc.slice(0, 160)}, architectural and geological scenery, heavy stone textures.`);
+        ? "An ancient stone-arched wooden house entrance with heavy pillars and a small mailbox along a perspective path."
+        : `${targetRoomName}. ${desc.slice(0, 140)}, stone arches, columns, perspective corridor.`);
     const subj = sanitizeArtSubject(rawSubj);
     const primaryPrompt = [
-      "Monochrome woodcut engraving landscape illustration, vintage retro computer art style.",
-      "High-contrast black and white, low-key lighting, deep shadows, dense ink hatching, stippling, and heavy black shadow areas.",
-      `Environment scene: ${subj}`
+      "Medieval dungeon crosshatching engraving, traditional pen and ink drawing on white paper.",
+      "Crisp black parallel hatching and crosshatching, stone masonry texture, symmetrical arched perspective fading into deep pitch-black shadows in the distance.",
+      `Scene: ${subj}`
     ].join(" ");
 
     let dataUrl;
@@ -989,8 +1004,8 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
       const msg = String(firstErr?.message || "");
       if (!/8007|NSFW/i.test(msg)) throw firstErr;
       const fallbackPrompt = [
-        "Monochrome woodcut engraving landscape illustration, low-key lighting, deep shadows, dense ink hatching.",
-        `Architecture and terrain of ${targetRoomName}, stone walls, cavern or forest scenery.`
+        "Medieval crosshatching engraving, black and white ink drawing.",
+        `Stone arches and columns of ${targetRoomName}, deep perspective shadows.`
       ].join(" ");
       dataUrl = await requestArtDataUrl(fallbackPrompt);
     }
