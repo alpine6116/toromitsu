@@ -12,7 +12,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v9-1bit-dark-512-nohuman";
+const ART_STYLE_VERSION = "v10-1bit-dark-512-safe";
 const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
@@ -936,6 +936,26 @@ function binarizeTo1Bit(dataUrl) {
   });
 }
 
+function sanitizeArtSubject(rawSubject) {
+  return String(rawSubject || "")
+    .replace(/\b(?:forbidding|decaying|abandoned|ruined|corpse|blood|gore|nude|naked|erotic|nsfw)\b/gi, "quiet")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function requestArtDataUrl(prompt) {
+  const res = await fetch("/api/art", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt })
+  });
+  const j = await res.json();
+  if (!res.ok || !j.dataUrl) {
+    throw new Error(j.error || `HTTP ${res.status}`);
+  }
+  return j.dataUrl;
+}
+
 async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {}) {
   if (!forceRegen && romId && targetRoomId) {
     const cached = await getCachedArt(romId, targetRoomId, ART_STYLE_VERSION);
@@ -950,28 +970,33 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
   try {
     const desc = (s || "").replace(/\s+/g, " ").trim();
     const hint = mapEngine.getArtHint(targetRoomId);
-    const subj = hint?.subject
+    const rawSubj = hint?.subject
       || (/west of house/i.test(targetRoomName)
-        ? "An abandoned, decaying colonial wooden house looming in deep darkness at midnight, front door heavily boarded shut with nailed planks, a crooked rusty metal mailbox on a rotting wooden post in the foreground, thick dead weeds, dense black forest swallowing the horizon, heavy overcast storm sky with almost no moonlight, oppressive gloom."
-        : `${targetRoomName}. ${desc.slice(0, 220)}, low-key dark lighting, mostly black shadows, clear silhouettes and details, atmospheric background.`);
-    const prompt = [
-      "1-bit pure black and white woodcut engraving illustration, low-key dark mood, mostly black shadows, vintage PC-88 / Macintosh HyperCard / dark OSR RPG style.",
-      "Strictly two colors only: solid pure black (#000000) and solid pure white (#FFFFFF), heavy stippling, fine dithering, and crisp ink hatching.",
-      "No gray tones, no smooth shading, no gradients, no color, no bright white blowouts.",
-      `Empty abandoned scenery: ${subj}`,
-      "Strictly NO people, NO humans, NO characters, NO silhouettes of persons, NO figures, NO faces, NO hands, NO crowds, NO text, NO border, NO frame."
+        ? "A quiet old wooden house with a front door and a small mailbox near a forest path under overcast skies."
+        : `${targetRoomName}. ${desc.slice(0, 160)}, architectural and geological landscape, crisp ink linework.`);
+    const subj = sanitizeArtSubject(rawSubj);
+    const primaryPrompt = [
+      "Monochrome woodcut engraving landscape illustration, vintage retro computer art style.",
+      "High-contrast black and white ink hatching, stippling, and stone textures.",
+      `Environment scene: ${subj}`
     ].join(" ");
 
-    const res = await fetch("/api/art", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt })
-    });
-    const j = await res.json();
-    ld.remove();
-    if (!res.ok || !j.dataUrl) throw new Error(j.error || `HTTP ${res.status}`);
+    let dataUrl;
+    try {
+      dataUrl = await requestArtDataUrl(primaryPrompt);
+    } catch (firstErr) {
+      const msg = String(firstErr?.message || "");
+      if (!/8007|NSFW/i.test(msg)) throw firstErr;
+      const fallbackPrompt = [
+        "Monochrome woodcut engraving landscape illustration.",
+        `Architecture and terrain of ${targetRoomName}, stone walls, cavern or forest scenery, crisp ink lines.`
+      ].join(" ");
+      dataUrl = await requestArtDataUrl(fallbackPrompt);
+    }
 
-    const bwDataUrl = await binarizeTo1Bit(j.dataUrl);
+    ld.remove();
+
+    const bwDataUrl = await binarizeTo1Bit(dataUrl);
     if (romId && targetRoomId) {
       await setCachedArt(romId, targetRoomId, bwDataUrl, ART_STYLE_VERSION);
     }
