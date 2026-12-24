@@ -892,8 +892,8 @@ function binarizeTo1Bit(dataUrl) {
       const d = imageData.data;
       const gray = new Float32Array(w * h);
 
-      const darknessScale = 0.78;
-      const threshold = 128;
+      const darknessScale = 0.6;
+      const threshold = 160;
 
       for (let i = 0; i < w * h; i++) {
         const idx = i * 4;
