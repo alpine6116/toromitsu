@@ -1,7 +1,3 @@
-
-app-v3.js
-
-100%
 import {
   computeRomId,
   loadGlobalPrefs,
@@ -58,11 +54,10 @@ const mapEngine = new MapEngine({
   statusEl: document.getElementById("map-status")
 });
 
-/* --- マップの拡大縮小（PC: ホイール / スマホ: ピンチ）＋右上リセットアイコン --- */
+/* --- マップの拡大縮小（スマホ: ピンチ / PC: ホイール・トラックパッドピンチ）＋右上リセットアイコン --- */
 let mapZoom = 1;
 const MAP_ZOOM_MIN = 0.4;
 const MAP_ZOOM_MAX = 3.0;
-const MAP_WHEEL_STEP = 0.12;
 let pinchStartDist = null;
 let pinchStartZoom = 1;
 
@@ -70,11 +65,30 @@ function clampZoom(z) {
   return Math.min(MAP_ZOOM_MAX, Math.max(MAP_ZOOM_MIN, Math.round(z * 100) / 100));
 }
 
+function getMapViewport() {
+  return document.getElementById("map-viewport") || mp;
+}
+
 function applyMapZoom() {
-  const canvas = document.getElementById("map-canvas");
-  if (!canvas) return;
-  canvas.style.transformOrigin = "top left";
-  canvas.style.transform = `scale(${mapZoom.toFixed(2)})`;
+  const stage = document.getElementById("map-stage");
+  const t = `scale(${mapZoom.toFixed(2)})`;
+  if (stage) {
+    stage.style.transformOrigin = "top left";
+    stage.style.transform = t;
+  } else {
+    const canvas = document.getElementById("map-canvas");
+    const svg = document.getElementById("map-lines");
+    if (canvas) {
+      canvas.style.transformOrigin = "top left";
+      canvas.style.transform = t;
+    }
+    if (svg) {
+      svg.style.transformOrigin = "top left";
+      svg.style.transform = t;
+    }
+  }
+  mapEngine.zoom = mapZoom;
+
   const resetBtnIcon = document.getElementById("map-zoom-reset-btn");
   if (resetBtnIcon) {
     resetBtnIcon.title = `倍率リセット (${Math.round(mapZoom * 100)}%)`;
@@ -84,28 +98,28 @@ function applyMapZoom() {
 function resetMapZoom() {
   mapZoom = 1;
   applyMapZoom();
-  if (mp) {
-    mp.scrollTop = 0;
-    mp.scrollLeft = 0;
+  const vp = getMapViewport();
+  if (vp) {
+    vp.scrollTop = 0;
+    vp.scrollLeft = 0;
   }
 }
 
 function getTouchDistance(t1, t2) {
-  const dx = t1.clientX - t2.clientX;
-  const dy = t1.clientY - t2.clientY;
-  return Math.hypot(dx, dy);
+  return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
 }
 
 function ensureMapZoomControls() {
-  if (!mp || mp.dataset.zoomBound === "1") return;
-  mp.dataset.zoomBound = "1";
+  if (!mp) return;
 
-  // 右上リセットアイコンを絶対配置できるよう relative を確保
+  // 旧 + / - / % バーが残っていれば必ず撤去
+  document.getElementById("map-zoom-controls")?.remove();
+
   if (getComputedStyle(mp).position === "static") {
     mp.style.position = "relative";
   }
 
-  // 右上のリセットアイコンボタン
+  // マップ画面内の右上にリセットアイコンを配置
   if (!document.getElementById("map-zoom-reset-btn")) {
     const btn = document.createElement("button");
     btn.id = "map-zoom-reset-btn";
@@ -117,7 +131,7 @@ function ensureMapZoomControls() {
       "position:absolute",
       "top:8px",
       "right:8px",
-      "z-index:20",
+      "z-index:30",
       "width:34px",
       "height:34px",
       "display:flex",
@@ -125,8 +139,8 @@ function ensureMapZoomControls() {
       "justify-content:center",
       "padding:0",
       "border-radius:8px",
-      "border:1px solid rgba(255,255,255,0.28)",
-      "background:rgba(15,15,15,0.82)",
+      "border:1px solid rgba(255,255,255,0.3)",
+      "background:rgba(15,15,15,0.85)",
       "color:#fff",
       "cursor:pointer",
       "backdrop-filter:blur(4px)"
@@ -138,20 +152,51 @@ function ensureMapZoomControls() {
     mp.appendChild(btn);
   }
 
-  // PC: マウスホイール操作で拡大縮小
-  mp.addEventListener(
+  const target = getMapViewport();
+  if (!target || target.dataset.zoomBound === "1") return;
+  target.dataset.zoomBound = "1";
+
+  // PC: マウスホイール＆トラックパッドのピンチ（ctrlKey 付き wheel）で拡大縮小
+  target.addEventListener(
     "wheel",
     (e) => {
       e.preventDefault();
-      const delta = e.deltaY < 0 ? MAP_WHEEL_STEP : -MAP_WHEEL_STEP;
-      mapZoom = clampZoom(mapZoom + delta);
+      if (e.ctrlKey) {
+        const factor = Math.exp(-e.deltaY * 0.01);
+        mapZoom = clampZoom(mapZoom * factor);
+      } else {
+        const step = e.deltaY < 0 ? 0.12 : -0.12;
+        mapZoom = clampZoom(mapZoom + step);
+      }
       applyMapZoom();
     },
     { passive: false }
   );
 
+  // Safari / 一部ブラウザ向け GestureEvent ピンチ対応
+  let gestureStartZoom = 1;
+  target.addEventListener(
+    "gesturestart",
+    (e) => {
+      e.preventDefault();
+      gestureStartZoom = mapZoom;
+    },
+    { passive: false }
+  );
+  target.addEventListener(
+    "gesturechange",
+    (e) => {
+      e.preventDefault();
+      if (typeof e.scale === "number") {
+        mapZoom = clampZoom(gestureStartZoom * e.scale);
+        applyMapZoom();
+      }
+    },
+    { passive: false }
+  );
+
   // スマホ: 2本指ピンチイン・ピンチアウトで拡大縮小
-  mp.addEventListener(
+  target.addEventListener(
     "touchstart",
     (e) => {
       if (e.touches.length === 2) {
@@ -162,13 +207,12 @@ function ensureMapZoomControls() {
     { passive: true }
   );
 
-  mp.addEventListener(
+  target.addEventListener(
     "touchmove",
     (e) => {
       if (e.touches.length === 2 && pinchStartDist && pinchStartDist > 0) {
         e.preventDefault();
-        const currentDist = getTouchDistance(e.touches[0], e.touches[1]);
-        const ratio = currentDist / pinchStartDist;
+        const ratio = getTouchDistance(e.touches[0], e.touches[1]) / pinchStartDist;
         mapZoom = clampZoom(pinchStartZoom * ratio);
         applyMapZoom();
       }
@@ -181,8 +225,8 @@ function ensureMapZoomControls() {
       pinchStartDist = null;
     }
   };
-  mp.addEventListener("touchend", endPinch, { passive: true });
-  mp.addEventListener("touchcancel", endPinch, { passive: true });
+  target.addEventListener("touchend", endPinch, { passive: true });
+  target.addEventListener("touchcancel", endPinch, { passive: true });
 }
 
 const prefs = loadGlobalPrefs() || {};
@@ -1796,4 +1840,3 @@ ensureMapZoomControls();
 applyUiToDom();
 showSetupCard();
 ensureDynamicUi();
-app-v3.js を表示しています。
