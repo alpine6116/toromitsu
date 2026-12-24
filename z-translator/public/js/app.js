@@ -69,7 +69,7 @@ function getMapViewport() {
   return document.getElementById("map-viewport") || mp;
 }
 
-function applyMapZoom() {
+function applyMapZoom(centerCurrent = true) {
   const stage = document.getElementById("map-stage");
   const t = `scale(${mapZoom.toFixed(2)})`;
   if (stage) {
@@ -93,16 +93,15 @@ function applyMapZoom() {
   if (resetBtnIcon) {
     resetBtnIcon.title = `倍率リセット (${Math.round(mapZoom * 100)}%)`;
   }
+
+  if (centerCurrent) {
+    mapEngine.focusRoom(roomId, mapZoom);
+  }
 }
 
 function resetMapZoom() {
   mapZoom = 1;
-  applyMapZoom();
-  const vp = getMapViewport();
-  if (vp) {
-    vp.scrollTop = 0;
-    vp.scrollLeft = 0;
-  }
+  applyMapZoom(true);
 }
 
 function getTouchDistance(t1, t2) {
@@ -168,7 +167,7 @@ function ensureMapZoomControls() {
         const step = e.deltaY < 0 ? 0.12 : -0.12;
         mapZoom = clampZoom(mapZoom + step);
       }
-      applyMapZoom();
+      applyMapZoom(true);
     },
     { passive: false }
   );
@@ -189,7 +188,7 @@ function ensureMapZoomControls() {
       e.preventDefault();
       if (typeof e.scale === "number") {
         mapZoom = clampZoom(gestureStartZoom * e.scale);
-        applyMapZoom();
+        applyMapZoom(true);
       }
     },
     { passive: false }
@@ -214,7 +213,7 @@ function ensureMapZoomControls() {
         e.preventDefault();
         const ratio = getTouchDistance(e.touches[0], e.touches[1]) / pinchStartDist;
         mapZoom = clampZoom(pinchStartZoom * ratio);
-        applyMapZoom();
+        applyMapZoom(true);
       }
     },
     { passive: false }
@@ -1081,7 +1080,7 @@ async function applyMapSnapshot(snap) {
     });
   }
   mapEngine.render();
-  applyMapZoom();
+  applyMapZoom(true);
 }
 
 async function cloudPushSlot(targetRomId, slotName, payload) {
@@ -1368,7 +1367,7 @@ async function autoRestoreFromLatest(bytes) {
     await showArtWithPause(scene || "West of House", roomId, roomName);
   }
   mapEngine.render();
-  applyMapZoom();
+  applyMapZoom(true);
 
   if (!b.done) {
     inp.disabled = false;
@@ -1562,7 +1561,7 @@ saveSettingsBtn?.addEventListener("click", () => {
     if (optMap?.checked) {
       mp.classList.remove("hidden");
       mapEngine.render();
-      applyMapZoom();
+      applyMapZoom(true);
     } else {
       mp.classList.add("hidden");
     }
@@ -1737,7 +1736,7 @@ form.addEventListener("submit", async (e) => {
     add("user", t);
     mp?.classList.remove("hidden");
     mapEngine.render();
-    applyMapZoom();
+    applyMapZoom(true);
     return;
   }
   if (t === "地図を隠す" || t === "지도 숨기기" || l === "hide map") {
