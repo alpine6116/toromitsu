@@ -12,7 +12,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v14-1bit-reverted-512";
+const ART_STYLE_VERSION = "v12-1bit-crosshatch-512";
 const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
@@ -111,12 +111,14 @@ function getTouchDistance(t1, t2) {
 function ensureMapZoomControls() {
   if (!mp) return;
 
+  // 旧 + / - / % バーが残っていれば必ず撤去
   document.getElementById("map-zoom-controls")?.remove();
 
   if (getComputedStyle(mp).position === "static") {
     mp.style.position = "relative";
   }
 
+  // マップ画面内の右上にリセットアイコンを配置
   if (!document.getElementById("map-zoom-reset-btn")) {
     const btn = document.createElement("button");
     btn.id = "map-zoom-reset-btn";
@@ -153,6 +155,7 @@ function ensureMapZoomControls() {
   if (!target || target.dataset.zoomBound === "1") return;
   target.dataset.zoomBound = "1";
 
+  // PC: マウスホイール＆トラックパッドのピンチ（ctrlKey 付き wheel）で拡大縮小
   target.addEventListener(
     "wheel",
     (e) => {
@@ -169,6 +172,7 @@ function ensureMapZoomControls() {
     { passive: false }
   );
 
+  // Safari / 一部ブラウザ向け GestureEvent ピンチ対応
   let gestureStartZoom = 1;
   target.addEventListener(
     "gesturestart",
@@ -190,6 +194,7 @@ function ensureMapZoomControls() {
     { passive: false }
   );
 
+  // スマホ: 2本指ピンチイン・ピンチアウトで拡大縮小
   target.addEventListener(
     "touchstart",
     (e) => {
@@ -885,17 +890,32 @@ function binarizeTo1Bit(dataUrl) {
 
       const imageData = ctx.getImageData(0, 0, w, h);
       const d = imageData.data;
-      const gray = new Float32Array(w * h);
+      const baseGray = new Float32Array(w * h);
 
-      const darknessScale = 0.85;
+      const darknessScale = 0.92;
       const threshold = 132;
 
       for (let i = 0; i < w * h; i++) {
         const idx = i * 4;
-        gray[i] = (0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]) * darknessScale;
+        baseGray[i] = (0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]) * darknessScale;
       }
 
-      // 元の誤差拡散（エッジ強調なし）
+      // 軽いエッジ強調（ハッチング線と石積みの輪郭を潰さない）
+      const gray = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (x === 0 || y === 0 || x === w - 1 || y === h - 1) {
+            gray[i] = baseGray[i];
+            continue;
+          }
+          const blur =
+            (baseGray[i - 1] + baseGray[i + 1] + baseGray[i - w] + baseGray[i + w]) * 0.25;
+          gray[i] = Math.max(0, Math.min(255, baseGray[i] + (baseGray[i] - blur) * 0.65));
+        }
+      }
+
+      // Floyd-Steinberg系誤差拡散で1-bit化
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const i = y * w + x;
@@ -967,11 +987,13 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     const desc = (s || "").replace(/\s+/g, " ").trim();
     const hint = mapEngine.getArtHint(targetRoomId);
     const rawSubj = hint?.subject
-      || `${targetRoomName}. ${desc.slice(0, 180)}`;
+      || (/west of house/i.test(targetRoomName)
+        ? "An ancient stone-arched wooden house entrance with heavy pillars and a small mailbox along a perspective path."
+        : `${targetRoomName}. ${desc.slice(0, 140)}, stone arches, columns, perspective corridor.`);
     const subj = sanitizeArtSubject(rawSubj);
-
     const primaryPrompt = [
-      "Monochrome ink illustration, classic text adventure scene art, high-contrast black and white.",
+      "Medieval dungeon crosshatching engraving, traditional pen and ink drawing on white paper.",
+      "Crisp black parallel hatching and crosshatching, stone masonry texture, symmetrical arched perspective fading into deep pitch-black shadows in the distance.",
       `Scene: ${subj}`
     ].join(" ");
 
@@ -982,8 +1004,8 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
       const msg = String(firstErr?.message || "");
       if (!/8007|NSFW/i.test(msg)) throw firstErr;
       const fallbackPrompt = [
-        "Monochrome ink illustration, black and white.",
-        targetRoomName
+        "Medieval crosshatching engraving, black and white ink drawing.",
+        `Stone arches and columns of ${targetRoomName}, deep perspective shadows.`
       ].join(" ");
       dataUrl = await requestArtDataUrl(fallbackPrompt);
     }
@@ -1832,6 +1854,7 @@ form.addEventListener("submit", async (e) => {
     const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
     ld.remove();
 
+    // ルール: Look では必ず画像を表示 / 移動時は初訪問のみ表示（既訪は非表示）
     const shouldShowArt = autoArt && (isLookCmd(cmd) || (movedRoom && isFirstVisit));
     if (shouldShowArt) {
       await showArtWithPause(raw, roomId, roomName);
