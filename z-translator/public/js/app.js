@@ -12,7 +12,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v10-1bit-dark-512-safe";
+const ART_STYLE_VERSION = "v11-1bit-dark-512-safe";
 const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
@@ -892,8 +892,9 @@ function binarizeTo1Bit(dataUrl) {
       const d = imageData.data;
       const gray = new Float32Array(w * h);
 
-      const darknessScale = 0.6;
-      const threshold = 165;
+      // 重厚な暗部寄り1-bit調整（白飛びを抑えつつ黒インクを増やす）
+      const darknessScale = 0.62;
+      const threshold = 148;
 
       for (let i = 0; i < w * h; i++) {
         const idx = i * 4;
@@ -972,12 +973,12 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     const hint = mapEngine.getArtHint(targetRoomId);
     const rawSubj = hint?.subject
       || (/west of house/i.test(targetRoomName)
-        ? "A quiet old wooden house with a front door and a small mailbox near a forest path under overcast skies."
-        : `${targetRoomName}. ${desc.slice(0, 160)}, architectural and geological landscape, crisp ink linework.`);
+        ? "A weathered wooden house with a boarded front door and a small mailbox near a shadowed forest path under overcast skies."
+        : `${targetRoomName}. ${desc.slice(0, 160)}, architectural and geological scenery, heavy stone textures.`);
     const subj = sanitizeArtSubject(rawSubj);
     const primaryPrompt = [
       "Monochrome woodcut engraving landscape illustration, vintage retro computer art style.",
-      "High-contrast black and white ink hatching, stippling, and stone textures.",
+      "High-contrast black and white, low-key lighting, deep shadows, dense ink hatching, stippling, and heavy black shadow areas.",
       `Environment scene: ${subj}`
     ].join(" ");
 
@@ -988,8 +989,8 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
       const msg = String(firstErr?.message || "");
       if (!/8007|NSFW/i.test(msg)) throw firstErr;
       const fallbackPrompt = [
-        "Monochrome woodcut engraving landscape illustration.",
-        `Architecture and terrain of ${targetRoomName}, stone walls, cavern or forest scenery, crisp ink lines.`
+        "Monochrome woodcut engraving landscape illustration, low-key lighting, deep shadows, dense ink hatching.",
+        `Architecture and terrain of ${targetRoomName}, stone walls, cavern or forest scenery.`
       ].join(" ");
       dataUrl = await requestArtDataUrl(fallbackPrompt);
     }
@@ -1493,7 +1494,6 @@ function showSetupCard(notice) {
     }
     if (nextName.length < 4) {
       h.textContent = getActiveUi().enterSyncNameFirst;
-      sn.focus();
       return;
     }
     syncName = nextName;
