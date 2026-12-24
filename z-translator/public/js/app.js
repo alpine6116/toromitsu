@@ -12,7 +12,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v11-1bit-dark-512-safe";
+const ART_STYLE_VERSION = "v16-1bit-osr-trilogy-512";
 const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
@@ -111,14 +111,12 @@ function getTouchDistance(t1, t2) {
 function ensureMapZoomControls() {
   if (!mp) return;
 
-  // 旧 + / - / % バーが残っていれば必ず撤去
   document.getElementById("map-zoom-controls")?.remove();
 
   if (getComputedStyle(mp).position === "static") {
     mp.style.position = "relative";
   }
 
-  // マップ画面内の右上にリセットアイコンを配置
   if (!document.getElementById("map-zoom-reset-btn")) {
     const btn = document.createElement("button");
     btn.id = "map-zoom-reset-btn";
@@ -155,7 +153,6 @@ function ensureMapZoomControls() {
   if (!target || target.dataset.zoomBound === "1") return;
   target.dataset.zoomBound = "1";
 
-  // PC: マウスホイール＆トラックパッドのピンチ（ctrlKey 付き wheel）で拡大縮小
   target.addEventListener(
     "wheel",
     (e) => {
@@ -172,7 +169,6 @@ function ensureMapZoomControls() {
     { passive: false }
   );
 
-  // Safari / 一部ブラウザ向け GestureEvent ピンチ対応
   let gestureStartZoom = 1;
   target.addEventListener(
     "gesturestart",
@@ -194,7 +190,6 @@ function ensureMapZoomControls() {
     { passive: false }
   );
 
-  // スマホ: 2本指ピンチイン・ピンチアウトで拡大縮小
   target.addEventListener(
     "touchstart",
     (e) => {
@@ -244,8 +239,8 @@ saveGlobalPrefs({
 let romId = null;
 let romName = "";
 let romBytes = null;
-let roomId = "west-of-house";
-let roomName = "West of House";
+let roomId = "start";
+let roomName = "Start";
 let scene = "";
 let recentHistory = [];
 
@@ -817,7 +812,7 @@ function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
   return firstLine;
 }
 
-function extractInitialRoomName(raw, fallback = "West of House") {
+function extractInitialRoomName(raw, fallback = "Start") {
   const lines = String(raw || "")
     .replace(/^>\s*/gm, "")
     .split(/\r?\n/)
@@ -892,9 +887,8 @@ function binarizeTo1Bit(dataUrl) {
       const d = imageData.data;
       const gray = new Float32Array(w * h);
 
-      // 重厚な暗部寄り1-bit調整（白飛びを抑えつつ黒インクを増やす）
-      const darknessScale = 0.62;
-      const threshold = 148;
+      const darknessScale = 0.80;
+      const threshold = 132;
 
       for (let i = 0; i < w * h; i++) {
         const idx = i * 4;
@@ -939,7 +933,7 @@ function binarizeTo1Bit(dataUrl) {
 
 function sanitizeArtSubject(rawSubject) {
   return String(rawSubject || "")
-    .replace(/\b(?:forbidding|decaying|abandoned|ruined|corpse|blood|gore|nude|naked|erotic|nsfw)\b/gi, "quiet")
+    .replace(/\b(?:forbidding|decaying|abandoned|ruined|corpse|blood|gore|nude|naked|erotic|nsfw)\b/gi, "ancient")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -971,16 +965,26 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
   try {
     const desc = (s || "").replace(/\s+/g, " ").trim();
     const hint = mapEngine.getArtHint(targetRoomId);
-    const rawSubj = hint?.subject
-      || (/west of house/i.test(targetRoomName)
-        ? "A weathered wooden house with a boarded front door and a small mailbox near a shadowed forest path under overcast skies."
-        : `${targetRoomName}. ${desc.slice(0, 160)}, architectural and geological scenery, heavy stone textures.`);
+    const rawSubj = hint?.subject || `${targetRoomName}. ${desc.slice(0, 180)}`;
     const subj = sanitizeArtSubject(rawSubj);
-    const primaryPrompt = [
-      "Monochrome woodcut engraving landscape illustration, vintage retro computer art style.",
-      "High-contrast black and white, low-key lighting, deep shadows, dense ink hatching, stippling, and heavy black shadow areas.",
-      `Environment scene: ${subj}`
-    ].join(" ");
+
+    // ZORK1 / ZORK2 / ZORK3 共通の屋外・広空間判定
+    const isOutdoor =
+      /\b(?:west of house|north of house|south of house|behind house|barrow|gazebo|garden|lawn|meadow|forest|clearing|woods|trees|path|trail|canyon|cliff|ledge|ridge|volcano|crater|ocean|sea|shore|beach|coast|lake|river|stream|waterfall|bridge|chasm|vista|sky|sunlight|moonlight|outdoor)\b/i.test(
+        `${targetRoomName} ${desc}`
+      );
+
+    const stylePrompt = isOutdoor
+      ? [
+          "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows, bold crosshatching, high-contrast chiaroscuro, stark ink on aged paper.",
+          "Outdoor scene at dusk, heavy dark crosshatched sky, dense black tree silhouettes framing the edges, deep cast shadows on the ground, rough hand-inked textures."
+        ].join(" ")
+      : [
+          "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows, bold crosshatching, high-contrast chiaroscuro, stark ink on aged paper.",
+          "Enclosed subterranean indoor scene, solid pitch-black background shadows, dramatic contrast, rough hand-inked textures."
+        ].join(" ");
+
+    const primaryPrompt = `${stylePrompt} Scene: ${subj}`;
 
     let dataUrl;
     try {
@@ -989,8 +993,8 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
       const msg = String(firstErr?.message || "");
       if (!/8007|NSFW/i.test(msg)) throw firstErr;
       const fallbackPrompt = [
-        "Monochrome woodcut engraving landscape illustration, low-key lighting, deep shadows, dense ink hatching.",
-        `Architecture and terrain of ${targetRoomName}, stone walls, cavern or forest scenery.`
+        "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows.",
+        targetRoomName
       ].join(" ");
       dataUrl = await requestArtDataUrl(fallbackPrompt);
     }
@@ -1311,8 +1315,8 @@ function resetSessionState({ keepBox = false } = {}) {
   vmSaveBuffer = null;
   pendingRestoreData = null;
   silentSaveActive = false;
-  roomId = "west-of-house";
-  roomName = "West of House";
+  roomId = "start";
+  roomName = "Start";
   scene = "";
   recentHistory = [];
   inp.disabled = true;
@@ -1361,8 +1365,8 @@ async function autoRestoreFromLatest(bytes) {
   const uiNow = getActiveUi();
   add("system", uiNow.resumingRom(romName, resumeData.savedAt));
 
-  roomId = resumeData.roomId || "west-of-house";
-  roomName = resumeData.roomName || "West of House";
+  roomId = resumeData.roomId || "start";
+  roomName = resumeData.roomName || "Start";
   scene = resumeData.scene || "";
   recentHistory = resumeData.recentHistory.slice(-20);
 
@@ -1390,7 +1394,7 @@ async function autoRestoreFromLatest(bytes) {
     add(hItem.role === "user" ? "user" : "ai", hItem.text);
   }
   if (autoArt && roomId) {
-    await showArtWithPause(scene || "West of House", roomId, roomName);
+    await showArtWithPause(scene || roomName, roomId, roomName);
   }
   mapEngine.render();
   applyMapZoom(true);
@@ -1525,10 +1529,10 @@ function showSetupCard(notice) {
     gen = vm.run();
 
     const b = advanceVm();
-    const raw = (b.output || "West of House").trim();
+    const raw = (b.output || "Start").trim();
     scene = raw;
 
-    const startRoomName = extractInitialRoomName(raw, "West of House");
+    const startRoomName = extractInitialRoomName(raw, "Start");
     const initialMove = await mapEngine.recordMove({
       rawRoomName: startRoomName,
       prevRoomId: null,
@@ -1799,9 +1803,9 @@ form.addEventListener("submit", async (e) => {
       ? t
       : (await gem(
           [
-            "Convert the user's input into ONE valid Zork I (Infocom) parser command in lowercase English.",
+            "Convert the user's input into ONE valid Infocom Zork trilogy (Zork I / II / III) parser command in lowercase English.",
             "Output ONLY the command text (no quotes, no explanations, no punctuation).",
-            "Follow Zork I parser rules strictly:",
+            "Follow Infocom Zork parser rules strictly:",
             "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
             "- To look inside an object, use 'look in <object>'.",
             "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
@@ -1839,7 +1843,6 @@ form.addEventListener("submit", async (e) => {
     const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
     ld.remove();
 
-    // ルール: Look では必ず画像を表示 / 移動時は初訪問のみ表示（既訪は非表示）
     const shouldShowArt = autoArt && (isLookCmd(cmd) || (movedRoom && isFirstVisit));
     if (shouldShowArt) {
       await showArtWithPause(raw, roomId, roomName);
