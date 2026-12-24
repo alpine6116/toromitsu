@@ -13,7 +13,7 @@ import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
 const ART_STYLE_VERSION = "v9-1bit-dark-512-nohuman";
-const ART_REVEAL_DELAY_MS = 1000;
+const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
 const SYNC_NAME_STORAGE = "z_translator_sync_name_v1";
@@ -53,6 +53,66 @@ const mapEngine = new MapEngine({
   svgEl: document.getElementById("map-lines"),
   statusEl: document.getElementById("map-status")
 });
+
+/* --- マップの拡大縮小・リセット制御（既存 map.js を書き換えずに動作） --- */
+let mapZoom = 1;
+const MAP_ZOOM_STEP = 0.2;
+const MAP_ZOOM_MIN = 0.4;
+const MAP_ZOOM_MAX = 2.6;
+
+function applyMapZoom() {
+  const canvas = document.getElementById("map-canvas");
+  if (!canvas) return;
+  canvas.style.transformOrigin = "top left";
+  canvas.style.transform = `scale(${mapZoom.toFixed(2)})`;
+}
+
+function ensureMapZoomControls() {
+  if (!mp || document.getElementById("map-zoom-controls")) return;
+  const bar = document.createElement("div");
+  bar.id = "map-zoom-controls";
+  bar.style.cssText =
+    "display:flex;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.12);background:rgba(0,0,0,0.6);position:sticky;top:0;z-index:10;";
+
+  const makeBtn = (label, title) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.title = title;
+    b.style.cssText =
+      "padding:2px 8px;font-size:0.85rem;cursor:pointer;background:#111;color:#fff;border:1px solid #555;border-radius:4px;";
+    return b;
+  };
+
+  const btnOut = makeBtn("－", "縮小");
+  const btnReset = makeBtn("100%", "リセット");
+  const btnIn = makeBtn("＋", "拡大");
+
+  const updateLabel = () => {
+    btnReset.textContent = `${Math.round(mapZoom * 100)}%`;
+  };
+
+  btnIn.addEventListener("click", () => {
+    mapZoom = Math.min(MAP_ZOOM_MAX, Math.round((mapZoom + MAP_ZOOM_STEP) * 100) / 100);
+    applyMapZoom();
+    updateLabel();
+  });
+
+  btnOut.addEventListener("click", () => {
+    mapZoom = Math.max(MAP_ZOOM_MIN, Math.round((mapZoom - MAP_ZOOM_STEP) * 100) / 100);
+    applyMapZoom();
+    updateLabel();
+  });
+
+  btnReset.addEventListener("click", () => {
+    mapZoom = 1;
+    applyMapZoom();
+    updateLabel();
+  });
+
+  bar.append(btnOut, btnReset, btnIn);
+  mp.prepend(bar);
+}
 
 const prefs = loadGlobalPrefs() || {};
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
@@ -95,7 +155,7 @@ const BUILTIN_UI = {
     displaySection: "表示設定（一括変更）",
     romSection: "ROM・同期操作",
     optRaw: "【原文】を表示",
-    optArt: "移動時・Look時の自動挿絵",
+    optArt: "初訪問・Look時の自動挿絵",
     optMap: "探索マップを表示",
     saveSettings: "設定を保存",
     changeRom: "ROMの変更",
@@ -136,7 +196,7 @@ const BUILTIN_UI = {
     displaySection: "표시 설정 (일괄 변경)",
     romSection: "ROM 및 동기화",
     optRaw: "[원문] 표시",
-    optArt: "이동/Look 시 자동 삽화",
+    optArt: "첫 방문/Look 시 자동 삽화",
     optMap: "탐험 지도 표시",
     saveSettings: "설정 저장",
     changeRom: "ROM 변경",
@@ -177,7 +237,7 @@ const BUILTIN_UI = {
     displaySection: "显示设置（批量）",
     romSection: "ROM 与同步",
     optRaw: "显示【原文】",
-    optArt: "移动/Look 时自动插图",
+    optArt: "首次访问/Look 时自动插图",
     optMap: "显示探索地图",
     saveSettings: "保存设置",
     changeRom: "更换 ROM",
@@ -218,7 +278,7 @@ const BUILTIN_UI = {
     displaySection: "Display Settings (Batch)",
     romSection: "ROM & Sync",
     optRaw: "Show Original Text",
-    optArt: "Auto illustration on move / look",
+    optArt: "Auto illustration on first visit / look",
     optMap: "Show Map",
     saveSettings: "Save Settings",
     changeRom: "Change ROM",
@@ -906,6 +966,7 @@ async function applyMapSnapshot(snap) {
     });
   }
   mapEngine.render();
+  applyMapZoom();
 }
 
 async function cloudPushSlot(targetRomId, slotName, payload) {
@@ -1192,6 +1253,7 @@ async function autoRestoreFromLatest(bytes) {
     await showArtWithPause(scene || "West of House", roomId, roomName);
   }
   mapEngine.render();
+  applyMapZoom();
 
   if (!b.done) {
     inp.disabled = false;
@@ -1385,6 +1447,7 @@ saveSettingsBtn?.addEventListener("click", () => {
     if (optMap?.checked) {
       mp.classList.remove("hidden");
       mapEngine.render();
+      applyMapZoom();
     } else {
       mp.classList.add("hidden");
     }
@@ -1559,6 +1622,7 @@ form.addEventListener("submit", async (e) => {
     add("user", t);
     mp?.classList.remove("hidden");
     mapEngine.render();
+    applyMapZoom();
     return;
   }
   if (t === "地図を隠す" || t === "지도 숨기기" || l === "hide map") {
@@ -1615,6 +1679,11 @@ form.addEventListener("submit", async (e) => {
 
     const prevRoomId = roomId;
     const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
+    const prevVisitCount = mapEngine.visited?.[candidateRoom?.toLowerCase().replace(/[^a-z0-9]+/g, "-")]?.visitCount || 0;
+    const wasVisitedBefore = Boolean(mapEngine.visited) && Object.values(mapEngine.visited).some(
+      (r) => r && r.name && r.name.toLowerCase() === String(candidateRoom || "").toLowerCase() && (r.visitCount || 0) >= 1
+    );
+
     const moveRes = await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
 
     if (moveRes.roomId) {
@@ -1623,12 +1692,17 @@ form.addEventListener("submit", async (e) => {
     }
     scene = raw;
 
+    const currentVisitCount = mapEngine.visited?.[roomId]?.visitCount || prevVisitCount;
+    const isFirstVisit = !wasVisitedBefore && currentVisitCount <= 1;
+
     const movedRoom = Boolean(moveRes.moved) || (isMovementCmd(cmd) && roomId !== prevRoomId);
     const showRoomHeader = movedRoom || isLookCmd(cmd);
     const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
     ld.remove();
 
-    if (autoArt && (movedRoom || isLookCmd(cmd))) {
+    // ルール: Look では必ず画像を表示 / 移動時は初訪問のみ表示（既訪は非表示）
+    const shouldShowArt = autoArt && (isLookCmd(cmd) || (movedRoom && isFirstVisit));
+    if (shouldShowArt) {
       await showArtWithPause(raw, roomId, roomName);
     }
 
@@ -1647,6 +1721,7 @@ form.addEventListener("submit", async (e) => {
   }
 });
 
+ensureMapZoomControls();
 applyUiToDom();
 showSetupCard();
 ensureDynamicUi();
