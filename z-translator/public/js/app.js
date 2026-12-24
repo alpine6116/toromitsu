@@ -12,7 +12,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v13-1bit-zork-gallery-512";
+const ART_STYLE_VERSION = "v14-1bit-reverted-512";
 const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
@@ -111,14 +111,12 @@ function getTouchDistance(t1, t2) {
 function ensureMapZoomControls() {
   if (!mp) return;
 
-  // 旧 + / - / % バーが残っていれば必ず撤去
   document.getElementById("map-zoom-controls")?.remove();
 
   if (getComputedStyle(mp).position === "static") {
     mp.style.position = "relative";
   }
 
-  // マップ画面内の右上にリセットアイコンを配置
   if (!document.getElementById("map-zoom-reset-btn")) {
     const btn = document.createElement("button");
     btn.id = "map-zoom-reset-btn";
@@ -155,7 +153,6 @@ function ensureMapZoomControls() {
   if (!target || target.dataset.zoomBound === "1") return;
   target.dataset.zoomBound = "1";
 
-  // PC: マウスホイール＆トラックパッドのピンチ（ctrlKey 付き wheel）で拡大縮小
   target.addEventListener(
     "wheel",
     (e) => {
@@ -172,7 +169,6 @@ function ensureMapZoomControls() {
     { passive: false }
   );
 
-  // Safari / 一部ブラウザ向け GestureEvent ピンチ対応
   let gestureStartZoom = 1;
   target.addEventListener(
     "gesturestart",
@@ -194,7 +190,6 @@ function ensureMapZoomControls() {
     { passive: false }
   );
 
-  // スマホ: 2本指ピンチイン・ピンチアウトで拡大縮小
   target.addEventListener(
     "touchstart",
     (e) => {
@@ -454,7 +449,7 @@ function normalizeLangInput(raw) {
   if (/^(繁体字|zh-tw|cht|taiwan)$/.test(low)) return "zh-TW";
   if (/^(フランス語|fr|fra|fre|french|프랑스어)$/.test(low)) return "fr-FR";
   if (/^(ドイツ語|de|deu|ger|german|독일어|ge)$/.test(low)) return "de-DE";
-  if (/^(スペイン語|es|spa|spanish|스ペ인어)$/.test(low)) return "es-ES";
+  if (/^(スペイン語|es|spa|spanish|스페인어)$/.test(low)) return "es-ES";
   return v;
 }
 
@@ -890,32 +885,17 @@ function binarizeTo1Bit(dataUrl) {
 
       const imageData = ctx.getImageData(0, 0, w, h);
       const d = imageData.data;
-      const baseGray = new Float32Array(w * h);
+      const gray = new Float32Array(w * h);
 
-      const darknessScale = 0.92;
+      const darknessScale = 0.85;
       const threshold = 132;
 
       for (let i = 0; i < w * h; i++) {
         const idx = i * 4;
-        baseGray[i] = (0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]) * darknessScale;
+        gray[i] = (0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]) * darknessScale;
       }
 
-      // エッジ強調で細部のハッチング線を保護
-      const gray = new Float32Array(w * h);
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const i = y * w + x;
-          if (x === 0 || y === 0 || x === w - 1 || y === h - 1) {
-            gray[i] = baseGray[i];
-            continue;
-          }
-          const blur =
-            (baseGray[i - 1] + baseGray[i + 1] + baseGray[i - w] + baseGray[i + w]) * 0.25;
-          gray[i] = Math.max(0, Math.min(255, baseGray[i] + (baseGray[i] - blur) * 0.65));
-        }
-      }
-
-      // Floyd-Steinberg誤差拡散
+      // 元の誤差拡散（エッジ強調なし）
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const i = y * w + x;
@@ -986,21 +966,13 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
   try {
     const desc = (s || "").replace(/\s+/g, " ").trim();
     const hint = mapEngine.getArtHint(targetRoomId);
-    
-    // 地下空間の徹底規定（Cavern / Dungeon / Underground stone vaulted room）
     const rawSubj = hint?.subject
-      || (/gallery/i.test(targetRoomName)
-        ? "An underground subterranean art gallery chamber carved from solid rock, completely indoor, enclosed by a heavy stone vaulted ceiling with rock stalactites and stone arches. No sky, no clouds, completely subterranean. Along the rough stone walls hang many empty, broken picture frames where paintings have been ripped away. On the distant stone wall in the deep shadows, illuminated by a flickering wall torch, is a single remaining masterpiece painting in an ornate gilded gothic frame. Rough cobblestone and flagstone floor, dark arched exits leading to passages."
-        : /west of house|house/i.test(targetRoomName)
-        ? "An ancient stone-arched wooden house entrance with heavy pillars and a small mailbox along a perspective path."
-        : `${targetRoomName}. ${desc.slice(0, 140)}, subterranean indoor chamber, heavy carved rock ceiling, stone masonry arches, enclosed underground cave architecture.`);
+      || `${targetRoomName}. ${desc.slice(0, 180)}`;
     const subj = sanitizeArtSubject(rawSubj);
 
     const primaryPrompt = [
-      "Strictly enclosed subterranean underground chamber indoor scene, completely indoors inside solid rock cave and stone architecture, no sky, no clouds, no outdoor natural landscape.",
-      "Medieval dungeon crosshatching engraving, traditional pen and ink drawing on vintage paper.",
-      "Crisp black parallel hatching, crosshatching, stone masonry, heavy chiseled texture, subterranean vaulted stone ceiling with arches, stalactites, stone pillars, deep perspective shadows receding into dark indoor corridors.",
-      `Subterranean indoor scene: ${subj}`
+      "Monochrome ink illustration, classic text adventure scene art, high-contrast black and white.",
+      `Scene: ${subj}`
     ].join(" ");
 
     let dataUrl;
@@ -1010,8 +982,8 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
       const msg = String(firstErr?.message || "");
       if (!/8007|NSFW/i.test(msg)) throw firstErr;
       const fallbackPrompt = [
-        "Medieval crosshatching engraving, black and white ink drawing, indoor subterranean stone chamber.",
-        `Stone vaulted indoor chamber of ${targetRoomName}, underground columns, cavern ceiling, enclosed room perspective.`
+        "Monochrome ink illustration, black and white.",
+        targetRoomName
       ].join(" ");
       dataUrl = await requestArtDataUrl(fallbackPrompt);
     }
@@ -1860,7 +1832,6 @@ form.addEventListener("submit", async (e) => {
     const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
     ld.remove();
 
-    // ルール: Look では必ず画像を表示 / 移動時は初訪問のみ表示（既訪は非表示）
     const shouldShowArt = autoArt && (isLookCmd(cmd) || (movedRoom && isFirstVisit));
     if (shouldShowArt) {
       await showArtWithPause(raw, roomId, roomName);
