@@ -131,6 +131,7 @@ export class MapEngine {
     this.edges = [];
     this.mismatches = [];
     this.currentRoomId = null;
+    this.zoom = 1;
   }
 
   async initForRom(romId, refJsonUrl = "./data/zork1-map.json", useRef = true) {
@@ -290,7 +291,8 @@ export class MapEngine {
     this.svgEl.style.zIndex = "1";
 
     const nodes = Object.values(this.visited);
-    const viewport = this.canvasEl.parentElement;
+    const viewport = this.canvasEl.closest("#map-viewport") || this.canvasEl.parentElement;
+    const stage = this.canvasEl.closest("#map-stage");
     const viewW = viewport?.clientWidth || 920;
     const viewH = viewport?.clientHeight || 300;
 
@@ -322,6 +324,10 @@ export class MapEngine {
       return { x: offsetX + p.x, y: offsetY + p.y };
     };
 
+    if (stage) {
+      stage.style.width = `${totalW}px`;
+      stage.style.height = `${totalH}px`;
+    }
     this.canvasEl.style.width = `${totalW}px`;
     this.canvasEl.style.height = `${totalH}px`;
     this.svgEl.setAttribute("width", String(totalW));
@@ -375,11 +381,12 @@ export class MapEngine {
 
     if (viewport && this.currentRoomId && this.visited[this.currentRoomId]) {
       const p = toPx(this.currentRoomId);
+      const z = this.zoom || 1;
       requestAnimationFrame(() => {
-        const maxScrollLeft = Math.max(0, this.canvasEl.scrollWidth - viewport.clientWidth);
-        const maxScrollTop = Math.max(0, this.canvasEl.scrollHeight - viewport.clientHeight);
-        const targetLeft = Math.min(maxScrollLeft, Math.max(0, p.x - viewport.clientWidth / 2));
-        const targetTop = Math.min(maxScrollTop, Math.max(0, p.y - viewport.clientHeight / 2));
+        const maxScrollLeft = Math.max(0, totalW * z - viewport.clientWidth);
+        const maxScrollTop = Math.max(0, totalH * z - viewport.clientHeight);
+        const targetLeft = Math.min(maxScrollLeft, Math.max(0, p.x * z - viewport.clientWidth / 2));
+        const targetTop = Math.min(maxScrollTop, Math.max(0, p.y * z - viewport.clientHeight / 2));
         viewport.scrollTo({ left: targetLeft, top: targetTop, behavior: "instant" });
       });
     }
