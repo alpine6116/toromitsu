@@ -55,7 +55,6 @@ function buildCollisionFreeCoords(nodes, step, nodeW = 148, nodeH = 38) {
   const coordsById = {};
   const placedBoxes = [];
 
-  // 現在地を優先して基準座標を決め、重なる場合は近傍の空き座標へ退避
   const sorted = [...nodes].sort((a, b) => {
     const ay = a.coords?.y ?? 0;
     const by = b.coords?.y ?? 0;
@@ -132,6 +131,7 @@ export class MapEngine {
     this.mismatches = [];
     this.currentRoomId = null;
     this.zoom = 1;
+    this.lastLayout = null;
   }
 
   async initForRom(romId, refJsonUrl = "./data/zork1-map.json", useRef = true) {
@@ -283,6 +283,23 @@ export class MapEngine {
     ].join("\n");
   }
 
+  focusRoom(roomId = this.currentRoomId, zoom = this.zoom) {
+    const viewport = this.canvasEl?.closest("#map-viewport") || this.canvasEl?.parentElement;
+    if (!viewport || !this.lastLayout || !roomId || !this.visited?.[roomId]) return;
+
+    const { toPx, totalW, totalH } = this.lastLayout;
+    const p = toPx(roomId);
+    const z = zoom || 1;
+
+    requestAnimationFrame(() => {
+      const maxScrollLeft = Math.max(0, totalW * z - viewport.clientWidth);
+      const maxScrollTop = Math.max(0, totalH * z - viewport.clientHeight);
+      const targetLeft = Math.min(maxScrollLeft, Math.max(0, p.x * z - viewport.clientWidth / 2));
+      const targetTop = Math.min(maxScrollTop, Math.max(0, p.y * z - viewport.clientHeight / 2));
+      viewport.scrollTo({ left: targetLeft, top: targetTop, behavior: "instant" });
+    });
+  }
+
   render() {
     if (!this.canvasEl || !this.svgEl) return;
 
@@ -336,6 +353,8 @@ export class MapEngine {
     this.svgEl.style.width = `${totalW}px`;
     this.svgEl.style.height = `${totalH}px`;
 
+    this.lastLayout = { toPx, totalW, totalH };
+
     for (const edge of this.edges) {
       const fromNode = this.visited[edge.from];
       const toNode = this.visited[edge.to];
@@ -379,17 +398,7 @@ export class MapEngine {
       this.canvasEl.appendChild(el);
     }
 
-    if (viewport && this.currentRoomId && this.visited[this.currentRoomId]) {
-      const p = toPx(this.currentRoomId);
-      const z = this.zoom || 1;
-      requestAnimationFrame(() => {
-        const maxScrollLeft = Math.max(0, totalW * z - viewport.clientWidth);
-        const maxScrollTop = Math.max(0, totalH * z - viewport.clientHeight);
-        const targetLeft = Math.min(maxScrollLeft, Math.max(0, p.x * z - viewport.clientWidth / 2));
-        const targetTop = Math.min(maxScrollTop, Math.max(0, p.y * z - viewport.clientHeight / 2));
-        viewport.scrollTo({ left: targetLeft, top: targetTop, behavior: "instant" });
-      });
-    }
+    this.focusRoom(this.currentRoomId, this.zoom);
 
     if (this.statusEl) {
       const cur = this.currentRoomId
