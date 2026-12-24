@@ -1,3 +1,7 @@
+
+app-v3.js
+
+100%
 import {
   computeRomId,
   loadGlobalPrefs,
@@ -54,64 +58,131 @@ const mapEngine = new MapEngine({
   statusEl: document.getElementById("map-status")
 });
 
-/* --- マップの拡大縮小・リセット制御（既存 map.js を書き換えずに動作） --- */
+/* --- マップの拡大縮小（PC: ホイール / スマホ: ピンチ）＋右上リセットアイコン --- */
 let mapZoom = 1;
-const MAP_ZOOM_STEP = 0.2;
 const MAP_ZOOM_MIN = 0.4;
-const MAP_ZOOM_MAX = 2.6;
+const MAP_ZOOM_MAX = 3.0;
+const MAP_WHEEL_STEP = 0.12;
+let pinchStartDist = null;
+let pinchStartZoom = 1;
+
+function clampZoom(z) {
+  return Math.min(MAP_ZOOM_MAX, Math.max(MAP_ZOOM_MIN, Math.round(z * 100) / 100));
+}
 
 function applyMapZoom() {
   const canvas = document.getElementById("map-canvas");
   if (!canvas) return;
   canvas.style.transformOrigin = "top left";
   canvas.style.transform = `scale(${mapZoom.toFixed(2)})`;
+  const resetBtnIcon = document.getElementById("map-zoom-reset-btn");
+  if (resetBtnIcon) {
+    resetBtnIcon.title = `倍率リセット (${Math.round(mapZoom * 100)}%)`;
+  }
+}
+
+function resetMapZoom() {
+  mapZoom = 1;
+  applyMapZoom();
+  if (mp) {
+    mp.scrollTop = 0;
+    mp.scrollLeft = 0;
+  }
+}
+
+function getTouchDistance(t1, t2) {
+  const dx = t1.clientX - t2.clientX;
+  const dy = t1.clientY - t2.clientY;
+  return Math.hypot(dx, dy);
 }
 
 function ensureMapZoomControls() {
-  if (!mp || document.getElementById("map-zoom-controls")) return;
-  const bar = document.createElement("div");
-  bar.id = "map-zoom-controls";
-  bar.style.cssText =
-    "display:flex;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.12);background:rgba(0,0,0,0.6);position:sticky;top:0;z-index:10;";
+  if (!mp || mp.dataset.zoomBound === "1") return;
+  mp.dataset.zoomBound = "1";
 
-  const makeBtn = (label, title) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = label;
-    b.title = title;
-    b.style.cssText =
-      "padding:2px 8px;font-size:0.85rem;cursor:pointer;background:#111;color:#fff;border:1px solid #555;border-radius:4px;";
-    return b;
+  // 右上リセットアイコンを絶対配置できるよう relative を確保
+  if (getComputedStyle(mp).position === "static") {
+    mp.style.position = "relative";
+  }
+
+  // 右上のリセットアイコンボタン
+  if (!document.getElementById("map-zoom-reset-btn")) {
+    const btn = document.createElement("button");
+    btn.id = "map-zoom-reset-btn";
+    btn.type = "button";
+    btn.title = "倍率リセット (100%)";
+    btn.setAttribute("aria-label", "マップ倍率をリセット");
+    btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
+    btn.style.cssText = [
+      "position:absolute",
+      "top:8px",
+      "right:8px",
+      "z-index:20",
+      "width:34px",
+      "height:34px",
+      "display:flex",
+      "align-items:center",
+      "justify-content:center",
+      "padding:0",
+      "border-radius:8px",
+      "border:1px solid rgba(255,255,255,0.28)",
+      "background:rgba(15,15,15,0.82)",
+      "color:#fff",
+      "cursor:pointer",
+      "backdrop-filter:blur(4px)"
+    ].join(";");
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      resetMapZoom();
+    });
+    mp.appendChild(btn);
+  }
+
+  // PC: マウスホイール操作で拡大縮小
+  mp.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? MAP_WHEEL_STEP : -MAP_WHEEL_STEP;
+      mapZoom = clampZoom(mapZoom + delta);
+      applyMapZoom();
+    },
+    { passive: false }
+  );
+
+  // スマホ: 2本指ピンチイン・ピンチアウトで拡大縮小
+  mp.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length === 2) {
+        pinchStartDist = getTouchDistance(e.touches[0], e.touches[1]);
+        pinchStartZoom = mapZoom;
+      }
+    },
+    { passive: true }
+  );
+
+  mp.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.touches.length === 2 && pinchStartDist && pinchStartDist > 0) {
+        e.preventDefault();
+        const currentDist = getTouchDistance(e.touches[0], e.touches[1]);
+        const ratio = currentDist / pinchStartDist;
+        mapZoom = clampZoom(pinchStartZoom * ratio);
+        applyMapZoom();
+      }
+    },
+    { passive: false }
+  );
+
+  const endPinch = (e) => {
+    if (!e.touches || e.touches.length < 2) {
+      pinchStartDist = null;
+    }
   };
-
-  const btnOut = makeBtn("－", "縮小");
-  const btnReset = makeBtn("100%", "リセット");
-  const btnIn = makeBtn("＋", "拡大");
-
-  const updateLabel = () => {
-    btnReset.textContent = `${Math.round(mapZoom * 100)}%`;
-  };
-
-  btnIn.addEventListener("click", () => {
-    mapZoom = Math.min(MAP_ZOOM_MAX, Math.round((mapZoom + MAP_ZOOM_STEP) * 100) / 100);
-    applyMapZoom();
-    updateLabel();
-  });
-
-  btnOut.addEventListener("click", () => {
-    mapZoom = Math.max(MAP_ZOOM_MIN, Math.round((mapZoom - MAP_ZOOM_STEP) * 100) / 100);
-    applyMapZoom();
-    updateLabel();
-  });
-
-  btnReset.addEventListener("click", () => {
-    mapZoom = 1;
-    applyMapZoom();
-    updateLabel();
-  });
-
-  bar.append(btnOut, btnReset, btnIn);
-  mp.prepend(bar);
+  mp.addEventListener("touchend", endPinch, { passive: true });
+  mp.addEventListener("touchcancel", endPinch, { passive: true });
 }
 
 const prefs = loadGlobalPrefs() || {};
@@ -1725,3 +1796,4 @@ ensureMapZoomControls();
 applyUiToDom();
 showSetupCard();
 ensureDynamicUi();
+app-v3.js を表示しています。
