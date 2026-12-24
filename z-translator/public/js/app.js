@@ -893,7 +893,7 @@ function binarizeTo1Bit(dataUrl) {
       const gray = new Float32Array(w * h);
 
       const darknessScale = 0.6;
-      const threshold = 160;
+      const threshold = 165;
 
       for (let i = 0; i < w * h; i++) {
         const idx = i * 4;
