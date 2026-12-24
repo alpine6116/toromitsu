@@ -12,7 +12,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v16-1bit-osr-trilogy-512";
+const ART_STYLE_VERSION = "v17-1bit-osr-trilogy-no-people-512";
 const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
@@ -934,6 +934,10 @@ function binarizeTo1Bit(dataUrl) {
 function sanitizeArtSubject(rawSubject) {
   return String(rawSubject || "")
     .replace(/\b(?:forbidding|decaying|abandoned|ruined|corpse|blood|gore|nude|naked|erotic|nsfw)\b/gi, "ancient")
+    .replace(
+      /\b(?:people|person|humans?|adventurers?|travelers?|explorers?|figures?|characters?|silhouettes? of (?:people|men|women|humans?)|thief|wizard|npc|portrait)\b/gi,
+      ""
+    )
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -974,14 +978,19 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
         `${targetRoomName} ${desc}`
       );
 
+    const noPeopleClause =
+      "Uninhabited scene, strictly no people, no humans, no figures, no silhouettes of people, no adventurer, empty environment.";
+
     const stylePrompt = isOutdoor
       ? [
           "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows, bold crosshatching, high-contrast chiaroscuro, stark ink on aged paper.",
-          "Outdoor scene at dusk, heavy dark crosshatched sky, dense black tree silhouettes framing the edges, deep cast shadows on the ground, rough hand-inked textures."
+          "Outdoor scene at dusk, heavy dark crosshatched sky, dense black tree silhouettes framing the edges, deep cast shadows on the ground, rough hand-inked textures.",
+          noPeopleClause
         ].join(" ")
       : [
           "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows, bold crosshatching, high-contrast chiaroscuro, stark ink on aged paper.",
-          "Enclosed subterranean indoor scene, solid pitch-black background shadows, dramatic contrast, rough hand-inked textures."
+          "Enclosed subterranean indoor scene, solid pitch-black background shadows, dramatic contrast, rough hand-inked textures.",
+          noPeopleClause
         ].join(" ");
 
     const primaryPrompt = `${stylePrompt} Scene: ${subj}`;
@@ -994,6 +1003,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
       if (!/8007|NSFW/i.test(msg)) throw firstErr;
       const fallbackPrompt = [
         "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows.",
+        noPeopleClause,
         targetRoomName
       ].join(" ");
       dataUrl = await requestArtDataUrl(fallbackPrompt);
