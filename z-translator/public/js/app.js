@@ -12,7 +12,7 @@ import {
 import { MapEngine } from "./map.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const ART_STYLE_VERSION = "v17-1bit-osr-trilogy-no-people-512";
+const ART_STYLE_VERSION = "v18-1bit-osr-darksky-512";
 const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
@@ -887,7 +887,7 @@ function binarizeTo1Bit(dataUrl) {
       const d = imageData.data;
       const gray = new Float32Array(w * h);
 
-      const darknessScale = 0.80;
+      const darknessScale = 0.76;
       const threshold = 132;
 
       for (let i = 0; i < w * h; i++) {
@@ -984,7 +984,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     const stylePrompt = isOutdoor
       ? [
           "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows, bold crosshatching, high-contrast chiaroscuro, stark ink on aged paper.",
-          "Outdoor scene at dusk, heavy dark crosshatched sky, dense black tree silhouettes framing the edges, deep cast shadows on the ground, rough hand-inked textures.",
+          "Outdoor nighttime scene, pitch-black sky filled with dense dark crosshatching and heavy black storm clouds, no bright white sky, dense black tree silhouettes framing the edges, deep cast shadows on the ground, rough hand-inked textures.",
           noPeopleClause
         ].join(" ")
       : [
