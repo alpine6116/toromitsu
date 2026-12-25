@@ -1963,10 +1963,17 @@ form.addEventListener("submit", async (e) => {
     add("ai", formatted);
     recentHistory.push({ role: "user", text: t }, { role: "ai", text: formatted });
 
-    if (autoLook && movedRoom && !ended && wait && !isConfirmPrompt(scene)) {
+    if (autoLook && movedRoom && !isFirstVisit && !ended && wait && !isConfirmPrompt(scene)) {
       const lookTr = advanceVm("look");
       const lookRaw = (lookTr.output || "").trim();
-      if (lookRaw) {
+      const normalizeForCompare = (s) =>
+        String(s || "")
+          .replace(/^>\s*/gm, "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .toLowerCase();
+
+      if (lookRaw && normalizeForCompare(lookRaw) !== normalizeForCompare(raw)) {
         scene = lookRaw;
         const lookFormatted = await formatVmMessage(lookRaw, roomName, true);
         add("cmd", "> look");
