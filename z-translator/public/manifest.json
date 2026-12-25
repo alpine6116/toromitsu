@@ -3,7 +3,7 @@
   "short_name": "Z-translator",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#0f1115",
   "theme_color": "#0f1115",
   "icons": [
