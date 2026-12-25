@@ -31,11 +31,6 @@ const mp = document.getElementById("map-panel");
 
 const settingsPanel = document.getElementById("settings-panel");
 const closeSettingsBtn = document.getElementById("close-settings-btn");
-const saveSettingsBtn = document.getElementById("save-settings-btn");
-
-const optRaw = document.getElementById("opt-raw");
-const optArt = document.getElementById("opt-art");
-const optMap = document.getElementById("opt-map");
 
 const syncBtn = document.getElementById("sync-btn");
 const syncPanel = document.getElementById("sync-panel");
@@ -226,8 +221,13 @@ const prefs = loadGlobalPrefs() || {};
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
 let syncName = (localStorage.getItem(SYNC_NAME_STORAGE) || "").trim();
 let langOverride = null;
-let autoArt = prefs.autoArt !== undefined ? prefs.autoArt : true;
+let artMode = prefs.artMode || (prefs.autoArt === false ? "off" : "auto"); // "auto" | "on" | "off"
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
+
+// 起動時に保存済みのマップ表示設定を反映
+if (mp && prefs.showMap !== undefined) {
+  mp.classList.toggle("hidden", !prefs.showMap);
+}
 
 saveGlobalPrefs({
   ...prefs,
@@ -249,7 +249,6 @@ let gen = null;
 let ended = false;
 let wait = false;
 let buf = "";
-let lastSettingsNoticeAt = 0;
 
 let vmSaveBuffer = null;
 let pendingRestoreData = null;
@@ -261,17 +260,18 @@ const BUILTIN_UI = {
     placeholder: "例：ヘルプ / ジェミニ～ / 設定",
     settingsTitle: "設定",
     close: "閉じる",
-    displaySection: "表示設定（一括変更）",
-    romSection: "ROM・同期操作",
-    optRaw: "【原文】を表示",
-    optArt: "初訪問・Look時の自動挿絵",
-    optMap: "探索マップを表示",
-    saveSettings: "設定を保存",
+    rawSection: "原文",
+    mapSection: "マップ",
+    artSection: "挿絵",
+    optArtAuto: "初訪問・Look時の自動挿絵",
+    optArtOn: "挿絵ON",
+    optArtOff: "常時OFF",
+    syncBtn: "同期",
     changeRom: "ROMの変更",
+    resetBtn: "RESET",
     resetConfirm: "このROMの進行データを消去しますか？",
     resetYes: "はい",
     resetNo: "キャンセル",
-    settingsSaved: "設定を一括保存しました。",
     apiKeyLabel: "Gemini API キー",
     syncNameLabel: "同期名（データ・マップ区別用 / 4文字以上）",
     syncNamePlaceholder: "例: kazuhito-zork1",
@@ -302,17 +302,18 @@ const BUILTIN_UI = {
     placeholder: "예: 도움말 / 제미나이~ / 설정",
     settingsTitle: "설정",
     close: "닫기",
-    displaySection: "표시 설정 (일괄 변경)",
-    romSection: "ROM 및 동기화",
-    optRaw: "[원문] 표시",
-    optArt: "첫 방문/Look 시 자동 삽화",
-    optMap: "탐험 지도 표시",
-    saveSettings: "설정 저장",
+    rawSection: "원문",
+    mapSection: "지도",
+    artSection: "삽화",
+    optArtAuto: "첫 방문/Look 시 자동 삽화",
+    optArtOn: "삽화 ON",
+    optArtOff: "항상 OFF",
+    syncBtn: "동기화",
     changeRom: "ROM 변경",
+    resetBtn: "RESET",
     resetConfirm: "이 ROM의 진행 데이터를 삭제하시겠습니까?",
     resetYes: "예",
     resetNo: "취소",
-    settingsSaved: "설정을 저장했습니다.",
     apiKeyLabel: "Gemini API 키",
     syncNameLabel: "동기화 이름 (데이터/지도 구분용 / 4자 이상)",
     syncNamePlaceholder: "예: kazuhito-zork1",
@@ -343,17 +344,18 @@ const BUILTIN_UI = {
     placeholder: "例：帮助 / Gemini～ / 设置",
     settingsTitle: "设置",
     close: "关闭",
-    displaySection: "显示设置（批量）",
-    romSection: "ROM 与同步",
-    optRaw: "显示【原文】",
-    optArt: "首次访问/Look 时自动插图",
-    optMap: "显示探索地图",
-    saveSettings: "保存设置",
+    rawSection: "原文",
+    mapSection: "地图",
+    artSection: "插图",
+    optArtAuto: "首次访问/Look 时自动插图",
+    optArtOn: "插图 ON",
+    optArtOff: "始终 OFF",
+    syncBtn: "同步",
     changeRom: "更换 ROM",
+    resetBtn: "RESET",
     resetConfirm: "要清除此 ROM 的进度数据吗？",
     resetYes: "是",
     resetNo: "取消",
-    settingsSaved: "已保存设置。",
     apiKeyLabel: "Gemini API 密钥",
     syncNameLabel: "同步名称（区分数据与地图 / 至少4个字符）",
     syncNamePlaceholder: "例: kazuhito-zork1",
@@ -384,17 +386,18 @@ const BUILTIN_UI = {
     placeholder: "e.g. help / gemini~ / setting",
     settingsTitle: "Settings",
     close: "Close",
-    displaySection: "Display Settings (Batch)",
-    romSection: "ROM & Sync",
-    optRaw: "Show Original Text",
-    optArt: "Auto illustration on first visit / look",
-    optMap: "Show Map",
-    saveSettings: "Save Settings",
+    rawSection: "Original Text",
+    mapSection: "Map",
+    artSection: "Illustration",
+    optArtAuto: "Auto on first visit / look",
+    optArtOn: "Art ON",
+    optArtOff: "Always OFF",
+    syncBtn: "Sync",
     changeRom: "Change ROM",
+    resetBtn: "RESET",
     resetConfirm: "Delete all progress for this ROM?",
     resetYes: "Yes",
     resetNo: "Cancel",
-    settingsSaved: "Settings saved.",
     apiKeyLabel: "Gemini API Key",
     syncNameLabel: "Sync Name (separates save & map / 4+ chars)",
     syncNamePlaceholder: "e.g. kazuhito-zork1",
@@ -489,13 +492,26 @@ function persistPrefs() {
   saveGlobalPrefs({
     geminiApiKey: apiKey,
     langOverride,
-    autoArt,
-    showRaw
+    artMode,
+    autoArt: artMode !== "off",
+    showRaw,
+    showMap: mp ? !mp.classList.contains("hidden") : true
   });
   if (apiKey) localStorage.setItem("gemini_zork_api_key", apiKey);
 }
 
-function setCheckboxText(inputEl, text) {
+function setRadioValue(name, value) {
+  document.querySelectorAll(`input[type="radio"][name="${name}"]`).forEach((el) => {
+    el.checked = el.value === value;
+  });
+}
+
+function getRadioValue(name, fallback) {
+  const checked = document.querySelector(`input[type="radio"][name="${name}"]:checked`);
+  return checked ? checked.value : fallback;
+}
+
+function setRadioLabelText(inputEl, text) {
   const label = inputEl?.closest("label");
   if (!label) return;
   for (const node of [...label.childNodes]) {
@@ -536,15 +552,20 @@ function applyUiToDom() {
   if (closeSettingsBtn) closeSettingsBtn.textContent = ui.close;
 
   const titles = settingsPanel?.querySelectorAll(".settings-title");
-  if (titles?.[0]) titles[0].textContent = ui.displaySection;
-  if (titles?.[1]) titles[1].textContent = ui.romSection;
+  if (titles?.[0]) titles[0].textContent = ui.rawSection;
+  if (titles?.[1]) titles[1].textContent = ui.mapSection;
+  if (titles?.[2]) titles[2].textContent = ui.artSection;
 
-  setCheckboxText(optRaw, ui.optRaw);
-  setCheckboxText(optArt, ui.optArt);
-  setCheckboxText(optMap, ui.optMap);
+  const artAutoEl = document.querySelector('input[type="radio"][name="opt-art"][value="auto"]');
+  const artOnEl = document.querySelector('input[type="radio"][name="opt-art"][value="on"]');
+  const artOffEl = document.querySelector('input[type="radio"][name="opt-art"][value="off"]');
+  setRadioLabelText(artAutoEl, ui.optArtAuto);
+  setRadioLabelText(artOnEl, ui.optArtOn);
+  setRadioLabelText(artOffEl, ui.optArtOff);
 
-  if (saveSettingsBtn) saveSettingsBtn.textContent = ui.saveSettings;
+  if (syncBtn) syncBtn.textContent = ui.syncBtn;
   if (changeRomBtn) changeRomBtn.textContent = ui.changeRom;
+  if (resetBtn) resetBtn.textContent = ui.resetBtn;
 
   const resetSpan = resetConfirm?.querySelector("span");
   if (resetSpan) resetSpan.textContent = ui.resetConfirm;
@@ -605,13 +626,15 @@ async function ensureDynamicUi() {
         placeholder: BUILTIN_UI.en.placeholder,
         settingsTitle: BUILTIN_UI.en.settingsTitle,
         close: BUILTIN_UI.en.close,
-        displaySection: BUILTIN_UI.en.displaySection,
-        romSection: BUILTIN_UI.en.romSection,
-        optRaw: BUILTIN_UI.en.optRaw,
-        optArt: BUILTIN_UI.en.optArt,
-        optMap: BUILTIN_UI.en.optMap,
-        saveSettings: BUILTIN_UI.en.saveSettings,
+        rawSection: BUILTIN_UI.en.rawSection,
+        mapSection: BUILTIN_UI.en.mapSection,
+        artSection: BUILTIN_UI.en.artSection,
+        optArtAuto: BUILTIN_UI.en.optArtAuto,
+        optArtOn: BUILTIN_UI.en.optArtOn,
+        optArtOff: BUILTIN_UI.en.optArtOff,
+        syncBtn: BUILTIN_UI.en.syncBtn,
         changeRom: BUILTIN_UI.en.changeRom,
+        resetBtn: BUILTIN_UI.en.resetBtn,
         resetConfirm: BUILTIN_UI.en.resetConfirm,
         resetYes: BUILTIN_UI.en.resetYes,
         resetNo: BUILTIN_UI.en.resetNo,
@@ -654,12 +677,42 @@ async function ensureDynamicUi() {
 
 function syncSettingsUi() {
   applyUiToDom();
-  if (optRaw) optRaw.checked = showRaw;
-  if (optArt) optArt.checked = autoArt;
-  if (optMap && mp) optMap.checked = !mp.classList.contains("hidden");
+  setRadioValue("opt-raw", showRaw ? "on" : "off");
+  setRadioValue("opt-map", mp && !mp.classList.contains("hidden") ? "on" : "off");
+  setRadioValue("opt-art", artMode);
   if (resetConfirm) resetConfirm.classList.add("hidden");
   if (syncNameInput) syncNameInput.value = syncName || "";
   ensureDynamicUi();
+}
+
+function bindInstantSettingsRadios() {
+  document.querySelectorAll('input[type="radio"][name="opt-raw"]').forEach((el) => {
+    el.addEventListener("change", () => {
+      showRaw = getRadioValue("opt-raw", "on") === "on";
+      persistPrefs();
+    });
+  });
+
+  document.querySelectorAll('input[type="radio"][name="opt-map"]').forEach((el) => {
+    el.addEventListener("change", () => {
+      const visible = getRadioValue("opt-map", "off") === "on";
+      if (mp) {
+        mp.classList.toggle("hidden", !visible);
+        if (visible) {
+          mapEngine.render();
+          applyMapZoom(true);
+        }
+      }
+      persistPrefs();
+    });
+  });
+
+  document.querySelectorAll('input[type="radio"][name="opt-art"]').forEach((el) => {
+    el.addEventListener("change", () => {
+      artMode = getRadioValue("opt-art", "auto");
+      persistPrefs();
+    });
+  });
 }
 
 function setSettingsOpen(open) {
@@ -1412,7 +1465,7 @@ async function autoRestoreFromLatest(bytes) {
     if (!hItem || !hItem.text) continue;
     add(hItem.role === "user" ? "user" : "ai", hItem.text);
   }
-  if (autoArt && roomId) {
+  if (artMode !== "off" && roomId) {
     await showArtWithPause(scene || roomName, roomId, roomName);
   }
   mapEngine.render();
@@ -1565,7 +1618,7 @@ function showSetupCard(notice) {
     roomName = initialMove.roomName || startRoomName;
 
     const formatted = await formatVmMessage(raw, roomName, true);
-    if (autoArt) await showArtWithPause(raw, roomId, roomName);
+    if (artMode !== "off") await showArtWithPause(raw, roomId, roomName);
     add("ai", formatted);
     recentHistory.push({ role: "ai", text: formatted });
 
@@ -1616,28 +1669,6 @@ settingsBtn?.addEventListener("click", () => {
 });
 
 closeSettingsBtn?.addEventListener("click", () => setSettingsOpen(false));
-
-saveSettingsBtn?.addEventListener("click", () => {
-  showRaw = Boolean(optRaw?.checked);
-  autoArt = Boolean(optArt?.checked);
-  if (mp) {
-    if (optMap?.checked) {
-      mp.classList.remove("hidden");
-      mapEngine.render();
-      applyMapZoom(true);
-    } else {
-      mp.classList.add("hidden");
-    }
-  }
-  persistPrefs();
-  setSettingsOpen(false);
-
-  const now = Date.now();
-  if (now - lastSettingsNoticeAt > 500) {
-    lastSettingsNoticeAt = now;
-    add("system", getActiveUi().settingsSaved);
-  }
-});
 
 syncBtn?.addEventListener("click", () => {
   if (!syncPanel || !syncNameInput) return;
@@ -1798,6 +1829,7 @@ form.addEventListener("submit", async (e) => {
   if (t === "地図" || t === "地図を見る" || t === "지도" || l === "map") {
     add("user", t);
     mp?.classList.remove("hidden");
+    persistPrefs();
     mapEngine.render();
     applyMapZoom(true);
     return;
@@ -1805,6 +1837,7 @@ form.addEventListener("submit", async (e) => {
   if (t === "地図を隠す" || t === "지도 숨기기" || l === "hide map") {
     add("user", t);
     mp?.classList.add("hidden");
+    persistPrefs();
     return;
   }
   if (t === "絵を見る" || t === "그림" || l === "art") {
@@ -1876,7 +1909,7 @@ form.addEventListener("submit", async (e) => {
 
       const formatted = await formatVmMessage(raw, roomName, true);
       ld.remove();
-      if (autoArt) await showArtWithPause(raw, roomId, roomName);
+      if (artMode !== "off") await showArtWithPause(raw, roomId, roomName);
       add("ai", formatted);
       recentHistory.push({ role: "ai", text: formatted });
       await autoPersistCurrentState({ captureVm: true });
@@ -1906,7 +1939,9 @@ form.addEventListener("submit", async (e) => {
     const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
     ld.remove();
 
-    const shouldShowArt = autoArt && (isLookCmd(cmd) || (movedRoom && isFirstVisit));
+    const shouldShowArt =
+      artMode === "on" ||
+      (artMode === "auto" && (isLookCmd(cmd) || (movedRoom && isFirstVisit)));
     if (shouldShowArt) {
       await showArtWithPause(raw, roomId, roomName);
     }
@@ -1927,6 +1962,7 @@ form.addEventListener("submit", async (e) => {
 });
 
 ensureMapZoomControls();
+bindInstantSettingsRadios();
 applyUiToDom();
 showSetupCard();
 ensureDynamicUi();
