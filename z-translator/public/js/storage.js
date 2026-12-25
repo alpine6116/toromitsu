@@ -146,23 +146,86 @@ export async function setCachedArt(romId, roomId, dataUrl, styleVersion = "v1") 
   });
 }
 
-/** 特定ROMのデータを完全消去（「最初から」用。他ROMには影響しない） */
-export async function clearAllForRom(romId) {
-  if (!romId) return;
-  clearRomSlot(romId, "auto_save");
-  clearRomSlot(romId, "manual_save");
+/** クラウド同期（/api/sync）側のリセット・削除（DELETE優先、未対応時は上書きクリア） */
+export async function deleteCloudSyncForRom(romId, syncName, slots = ["auto_save", "manual_save"]) {
+  if (!romId || !syncName) return false;
+  let okAny = false;
+  for (const slot of slots) {
+    const qs = new URLSearchParams({
+      key: syncName,
+      name: syncName,
+      romId,
+      slot
+    });
+    try {
+      const delRes = await fetch(`/api/sync?${qs}`, { method: "DELETE" });
+      if (delRes.ok) {
+        okAny = true;
+        continue;
+      }
+    } catch {}
+
+    try {
+      const postRes = await fetch(`/api/sync?${qs}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          syncName,
+          reset: true,
+          deleted: true,
+          updatedAt: Date.now(),
+          data: null
+        })
+      });
+      if (postRes.ok) okAny = true;
+    } catch {}
+  }
+  return okAny;
+}
+
+/** 特定ROM/スコープのローカルデータを完全消去（「最初から」用。他ROMには影響しない） */
+export async function clearAllForRom(scopeOrRomId) {
+  if (!scopeOrRomId) return;
+  clearRomSlot(scopeOrRomId, "auto_save");
+  clearRomSlot(scopeOrRomId, "manual_save");
+
+  const baseRomId = String(scopeOrRomId).split("__name_")[0];
+  if (baseRomId && baseRomId !== scopeOrRomId) {
+    clearRomSlot(baseRomId, "auto_save");
+    clearRomSlot(baseRomId, "manual_save");
+  }
+
+  try {
+    const prefix1 = `z_slot_${scopeOrRomId}_`;
+    const prefix2 = `zork_rom:${scopeOrRomId}:`;
+    const toRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.startsWith(prefix1) || k.startsWith(prefix2)) {
+        toRemove.push(k);
+      }
+    }
+    for (const k of toRemove) localStorage.removeItem(k);
+  } catch {}
 
   const db = await openDb();
   await new Promise((resolve, reject) => {
     const tx = db.transaction(["map_runs", "art_cache"], "readwrite");
-    tx.objectStore("map_runs").delete(romId);
+    tx.objectStore("map_runs").delete(scopeOrRomId);
+    if (baseRomId && baseRomId !== scopeOrRomId) {
+      tx.objectStore("map_runs").delete(baseRomId);
+    }
 
     const artStore = tx.objectStore("art_cache");
     const cursorReq = artStore.openCursor();
     cursorReq.onsuccess = (e) => {
       const cursor = e.target.result;
       if (cursor) {
-        if (cursor.value.romId === romId) cursor.delete();
+        const valRomId = cursor.value?.romId || "";
+        if (valRomId === scopeOrRomId || (baseRomId && valRomId === baseRomId)) {
+          cursor.delete();
+        }
         cursor.continue();
       }
     };
