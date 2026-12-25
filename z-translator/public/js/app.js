@@ -784,6 +784,12 @@ async function showArtWithPause(s, targetRoomId, targetRoomName, opts = {}) {
   }
 }
 
+function isConfirmPrompt(text) {
+  return /\b(?:do you wish to|are you sure|affirmative)\b|\(Y\s+is\s+affirmative\)|再起動しますか|再挑戦しますか/i.test(
+    String(text || "")
+  );
+}
+
 function isMovementCmd(cmd) {
   return /^(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|northeast|northwest|southeast|southwest|up|down|enter(?:\s+.+)?|exit(?:\s+.+)?|go\s+(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|up|down|through\s+.+)|climb\s+.+)$/i.test(
     (cmd || "").trim()
@@ -1335,6 +1341,7 @@ function resetSessionState({ keepBox = false } = {}) {
 
 function triggerSilentVmSave() {
   if (!vm || !gen || !wait || ended) return;
+  if (isConfirmPrompt(scene)) return;
   try {
     silentSaveActive = true;
     wait = false;
@@ -1809,26 +1816,55 @@ form.addEventListener("submit", async (e) => {
   add("user", t);
   const ld = add("system", getActiveUi().running);
   try {
-    const cmd = /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) && !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t)
-      ? t
-      : (await gem(
-          [
-            "Convert the user's input into ONE valid Infocom Zork trilogy (Zork I / II / III) parser command in lowercase English.",
-            "Output ONLY the command text (no quotes, no explanations, no punctuation).",
-            "Follow Infocom Zork parser rules strictly:",
-            "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
-            "- To look inside an object, use 'look in <object>'.",
-            "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
-            "- For movement, use short directions: n, s, e, w, ne, nw, se, sw, u, d."
-          ].join("\n"),
-          t
-        )).replace(/["'`]/g, "").trim();
+    const waitingConfirm = isConfirmPrompt(scene);
+    const cmd = waitingConfirm && /^(?:y|yes|n|no|はい|いいえ)$/i.test(t)
+      ? (/^(?:n|no|いいえ)$/i.test(t) ? "n" : "y")
+      : /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) && !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t)
+        ? t
+        : (await gem(
+            [
+              "Convert the user's input into ONE valid Infocom Zork trilogy (Zork I / II / III) parser command in lowercase English.",
+              "Output ONLY the command text (no quotes, no explanations, no punctuation).",
+              "Follow Infocom Zork parser rules strictly:",
+              "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
+              "- To look inside an object, use 'look in <object>'.",
+              "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
+              "- For movement, use short directions: n, s, e, w, ne, nw, se, sw, u, d."
+            ].join("\n"),
+            t
+          )).replace(/["'`]/g, "").trim();
 
     add("cmd", `> ${cmd}`);
 
     wait = false;
     const tr = advanceVm(cmd);
     const raw = (tr.output || "(No output)").trim();
+
+    const restartedNow =
+      waitingConfirm &&
+      cmd === "y" &&
+      /\b(?:ZORK|Copyright|Infocom)\b/i.test(raw);
+
+    if (restartedNow) {
+      scene = raw;
+      recentHistory = [];
+      const startRoomName = extractInitialRoomName(raw, "Start");
+      const initialMove = await mapEngine.recordMove({
+        rawRoomName: startRoomName,
+        prevRoomId: null,
+        cmd: null
+      });
+      roomId = initialMove.roomId || startRoomName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      roomName = initialMove.roomName || startRoomName;
+
+      const formatted = await formatVmMessage(raw, roomName, true);
+      ld.remove();
+      if (autoArt) await showArtWithPause(raw, roomId, roomName);
+      add("ai", formatted);
+      recentHistory.push({ role: "ai", text: formatted });
+      await autoPersistCurrentState({ captureVm: true });
+      return;
+    }
 
     const prevRoomId = roomId;
     const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
