@@ -77,6 +77,11 @@ export default {
         return Response.json({ ok: true, updatedAt: payload.updatedAt });
       }
 
+      if (request.method === "DELETE") {
+        await env.Z_SYNC.delete(kvKey);
+        return Response.json({ ok: true, deleted: true });
+      }
+
       return new Response("Method Not Allowed", { status: 405 });
     }
 
