@@ -55,7 +55,7 @@ const mapEngine = new MapEngine({
   statusEl: document.getElementById("map-status")
 });
 
-/* --- マップの拡大縮小（スマホ: ピンチ / PC: ホイール・トラックパッドピンチ）＋右上リセットアイコン --- */
+/* --- マップの拡大縮小（スマホ: ピンチ / PC: トラックパッドピンチ・Ctrl+ホイール）＋右上リセットアイコン --- */
 let mapZoom = 1;
 const MAP_ZOOM_MIN = 0.4;
 const MAP_ZOOM_MAX = 3.0;
@@ -157,15 +157,13 @@ function ensureMapZoomControls() {
   target.addEventListener(
     "wheel",
     (e) => {
-      e.preventDefault();
       if (e.ctrlKey) {
+        e.preventDefault();
         const factor = Math.exp(-e.deltaY * 0.01);
         mapZoom = clampZoom(mapZoom * factor);
-      } else {
-        const step = e.deltaY < 0 ? 0.12 : -0.12;
-        mapZoom = clampZoom(mapZoom + step);
+        applyMapZoom(true);
       }
-      applyMapZoom(true);
+      // 通常の2本指スワイプはブラウザ標準のスクロール（パン）に任せる
     },
     { passive: false }
   );
