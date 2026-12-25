@@ -6,6 +6,7 @@ import {
   loadRomSlot,
   saveMapRun,
   clearAllForRom,
+  deleteCloudSyncForRom,
   getCachedArt,
   setCachedArt
 } from "./storage.js";
@@ -255,6 +256,7 @@ let lastSettingsNoticeAt = 0;
 let vmSaveBuffer = null;
 let pendingRestoreData = null;
 let silentSaveActive = false;
+let resetJustDone = false;
 
 const BUILTIN_UI = {
   ja: {
@@ -978,7 +980,6 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
     const rawSubj = hint?.subject || `${targetRoomName}. ${desc.slice(0, 180)}`;
     const subj = sanitizeArtSubject(rawSubj);
 
-    // ZORK1 / ZORK2 / ZORK3 共通の屋外・広空間判定
     const isOutdoor =
       /\b(?:west of house|north of house|south of house|behind house|barrow|gazebo|garden|lawn|meadow|forest|clearing|woods|trees|path|trail|canyon|cliff|ledge|ridge|volcano|crater|ocean|sea|shore|beach|coast|lake|river|stream|waterfall|bridge|chasm|vista|sky|sunlight|moonlight|outdoor)\b/i.test(
         `${targetRoomName} ${desc}`
@@ -1234,6 +1235,7 @@ function createAndWireVm(bytes) {
 
 function normalizeSlotData(raw) {
   if (!raw) return null;
+  if (raw.reset || raw.deleted || raw.data === null) return null;
   if (raw.data && typeof raw.data === "object") return raw.data;
   return raw;
 }
@@ -1277,6 +1279,8 @@ async function loadRomSlotAsync(targetRomId, slotName) {
   const cloudData = await cloudPullSlot(targetRomId, slotName);
   const localNorm = normalizeSlotData(localData);
   const cloudNorm = normalizeSlotData(cloudData);
+
+  if (!localNorm && !cloudNorm) return null;
 
   const mergedMapSnapshot = mergeMapSnapshots(localNorm?.mapSnapshot, cloudNorm?.mapSnapshot);
 
@@ -1537,8 +1541,12 @@ function showSetupCard(notice) {
     await mapEngine.initForRom(getSyncScopeKey(romId), mapCfg.path, mapCfg.enable);
 
     loaded = true;
-    const restored = await autoRestoreFromLatest(bytes);
-    if (restored) return;
+    if (resetJustDone) {
+      resetJustDone = false;
+    } else {
+      const restored = await autoRestoreFromLatest(bytes);
+      if (restored) return;
+    }
 
     add("system", getActiveUi().startingRom(romName));
 
@@ -1575,18 +1583,29 @@ function showSetupCard(notice) {
 async function handleResetConfirmed() {
   const ui = getActiveUi();
   setSettingsOpen(false);
-  if (romId) {
-    const scopeKey = getSyncScopeKey(romId);
-    await clearAllForRom(scopeKey);
-    try {
-      localStorage.removeItem(`z_slot_${scopeKey}_auto_save`);
-    } catch {}
+
+  const prevRomId = romId;
+  const prevSyncName = syncName;
+  const scopeKey = prevRomId ? getSyncScopeKey(prevRomId) : null;
+
+  if (prevRomId && prevSyncName) {
+    await deleteCloudSyncForRom(prevRomId, prevSyncName);
   }
+
+  if (scopeKey) {
+    await clearAllForRom(scopeKey);
+  }
+  if (prevRomId && prevRomId !== scopeKey) {
+    await clearAllForRom(prevRomId);
+  }
+
   try {
     localStorage.removeItem(LAST_ROM_META_KEY);
     localStorage.removeItem(SYNC_NAME_STORAGE);
   } catch {}
+
   syncName = "";
+  resetJustDone = true;
   resetSessionState({ keepBox: false });
   romId = null;
   romName = "";
