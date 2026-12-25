@@ -158,7 +158,6 @@ function ensureMapZoomControls() {
         mapZoom = clampZoom(mapZoom * factor);
         applyMapZoom(true);
       }
-      // 通常の2本指スワイプはブラウザ標準のスクロール（パン）に任せる
     },
     { passive: false }
   );
@@ -221,10 +220,10 @@ const prefs = loadGlobalPrefs() || {};
 let apiKey = (prefs.geminiApiKey || localStorage.getItem("gemini_zork_api_key") || "").trim();
 let syncName = (localStorage.getItem(SYNC_NAME_STORAGE) || "").trim();
 let langOverride = null;
-let artMode = prefs.artMode || (prefs.autoArt === false ? "off" : "auto"); // "auto" | "on" | "off"
+let artMode = prefs.artMode || (prefs.autoArt === false ? "off" : "auto");
+let autoLook = prefs.autoLook !== undefined ? Boolean(prefs.autoLook) : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
 
-// 起動時に保存済みのマップ表示設定を反映
 if (mp && prefs.showMap !== undefined) {
   mp.classList.toggle("hidden", !prefs.showMap);
 }
@@ -263,6 +262,7 @@ const BUILTIN_UI = {
     rawSection: "原文",
     mapSection: "マップ",
     artSection: "挿絵",
+    autoLookSection: "移動後自動Look",
     optArtAuto: "初訪問・Look時の自動挿絵",
     optArtOn: "挿絵ON",
     optArtOff: "常時OFF",
@@ -305,6 +305,7 @@ const BUILTIN_UI = {
     rawSection: "원문",
     mapSection: "지도",
     artSection: "삽화",
+    autoLookSection: "이동 후 자동 Look",
     optArtAuto: "첫 방문/Look 시 자동 삽화",
     optArtOn: "삽화 ON",
     optArtOff: "항상 OFF",
@@ -347,6 +348,7 @@ const BUILTIN_UI = {
     rawSection: "原文",
     mapSection: "地图",
     artSection: "插图",
+    autoLookSection: "移动后自动 Look",
     optArtAuto: "首次访问/Look 时自动插图",
     optArtOn: "插图 ON",
     optArtOff: "始终 OFF",
@@ -389,6 +391,7 @@ const BUILTIN_UI = {
     rawSection: "Original Text",
     mapSection: "Map",
     artSection: "Illustration",
+    autoLookSection: "Auto Look after Move",
     optArtAuto: "Auto on first visit / look",
     optArtOn: "Art ON",
     optArtOff: "Always OFF",
@@ -494,6 +497,7 @@ function persistPrefs() {
     langOverride,
     artMode,
     autoArt: artMode !== "off",
+    autoLook,
     showRaw,
     showMap: mp ? !mp.classList.contains("hidden") : true
   });
@@ -555,6 +559,7 @@ function applyUiToDom() {
   if (titles?.[0]) titles[0].textContent = ui.rawSection;
   if (titles?.[1]) titles[1].textContent = ui.mapSection;
   if (titles?.[2]) titles[2].textContent = ui.artSection;
+  if (titles?.[3]) titles[3].textContent = ui.autoLookSection;
 
   const artAutoEl = document.querySelector('input[type="radio"][name="opt-art"][value="auto"]');
   const artOnEl = document.querySelector('input[type="radio"][name="opt-art"][value="on"]');
@@ -629,6 +634,7 @@ async function ensureDynamicUi() {
         rawSection: BUILTIN_UI.en.rawSection,
         mapSection: BUILTIN_UI.en.mapSection,
         artSection: BUILTIN_UI.en.artSection,
+        autoLookSection: BUILTIN_UI.en.autoLookSection,
         optArtAuto: BUILTIN_UI.en.optArtAuto,
         optArtOn: BUILTIN_UI.en.optArtOn,
         optArtOff: BUILTIN_UI.en.optArtOff,
@@ -680,6 +686,7 @@ function syncSettingsUi() {
   setRadioValue("opt-raw", showRaw ? "on" : "off");
   setRadioValue("opt-map", mp && !mp.classList.contains("hidden") ? "on" : "off");
   setRadioValue("opt-art", artMode);
+  setRadioValue("opt-auto-look", autoLook ? "on" : "off");
   if (resetConfirm) resetConfirm.classList.add("hidden");
   if (syncNameInput) syncNameInput.value = syncName || "";
   ensureDynamicUi();
@@ -710,6 +717,13 @@ function bindInstantSettingsRadios() {
   document.querySelectorAll('input[type="radio"][name="opt-art"]').forEach((el) => {
     el.addEventListener("change", () => {
       artMode = getRadioValue("opt-art", "auto");
+      persistPrefs();
+    });
+  });
+
+  document.querySelectorAll('input[type="radio"][name="opt-auto-look"]').forEach((el) => {
+    el.addEventListener("change", () => {
+      autoLook = getRadioValue("opt-auto-look", "on") === "on";
       persistPrefs();
     });
   });
@@ -1948,6 +1962,18 @@ form.addEventListener("submit", async (e) => {
 
     add("ai", formatted);
     recentHistory.push({ role: "user", text: t }, { role: "ai", text: formatted });
+
+    if (autoLook && movedRoom && !ended && wait && !isConfirmPrompt(scene)) {
+      const lookTr = advanceVm("look");
+      const lookRaw = (lookTr.output || "").trim();
+      if (lookRaw) {
+        scene = lookRaw;
+        const lookFormatted = await formatVmMessage(lookRaw, roomName, true);
+        add("cmd", "> look");
+        add("ai", lookFormatted);
+        recentHistory.push({ role: "cmd", text: "> look" }, { role: "ai", text: lookFormatted });
+      }
+    }
 
     await autoPersistCurrentState({ captureVm: true });
   } catch (err) {
