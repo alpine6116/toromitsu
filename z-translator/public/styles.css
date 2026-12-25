@@ -261,7 +261,7 @@ body {
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   padding-top: 10px;
   margin-top: 10px;
   border-top: 1px solid var(--border);
@@ -273,17 +273,41 @@ body {
   padding-top: 0;
 }
 
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .settings-title {
   font-size: 0.82rem;
   color: var(--muted);
 }
 
-.settings-section label {
+.radio-row {
   display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.radio-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-section label {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  font-size: 0.92rem;
+  gap: 6px;
+  min-height: 34px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.settings-section input[type="radio"] {
+  accent-color: #e8eaed;
+  margin: 0;
   cursor: pointer;
 }
 
@@ -291,6 +315,10 @@ body {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
+}
+
+.settings-actions-3 {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 button {
@@ -311,19 +339,6 @@ button:hover {
 button:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px;
-}
-
-/* 「設定を保存」を白黒反転で強調 */
-#save-settings-btn {
-  background: #e8eaed;
-  color: #0f1115;
-  border: 1px solid #ffffff;
-  font-weight: 700;
-}
-
-#save-settings-btn:hover {
-  background: #ffffff;
-  border-color: #ffffff;
 }
 
 /* 「RESET」は控えめな実線枠・薄文字表示 */
@@ -489,3 +504,4 @@ button.danger:hover,
     padding: 10px 20px;
   }
 }
+```[cite: 1, 2]
