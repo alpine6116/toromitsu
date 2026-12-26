@@ -1754,8 +1754,7 @@ function ensureSaveLoadControls() {
     saveLoadBtn.className = syncBtn.className || "";
     saveLoadBtn.textContent = "SAVE & LOAD";
     const wrap = document.createElement("div");
-    wrap.className = "settings-actions settings-actions-center";
-    wrap.style.cssText = "display:flex;justify-content:center;";
+    wrap.className = "settings-actions settings-actions-3";
     wrap.appendChild(saveLoadBtn);
     syncBtn.parentNode.insertBefore(wrap, syncBtn);
   }
