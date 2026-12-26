@@ -18,6 +18,7 @@ const ART_REVEAL_DELAY_MS = 300;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
 const SYNC_NAME_STORAGE = "z_translator_sync_name_v1";
+const MANUAL_SLOTS = ["manual_save_1", "manual_save_2", "manual_save_3"];
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -47,6 +48,13 @@ const resetBtn = document.getElementById("reset-btn");
 const resetConfirm = document.getElementById("reset-confirm");
 const resetYesBtn = document.getElementById("reset-yes-btn");
 const resetNoBtn = document.getElementById("reset-no-btn");
+
+let saveLoadBtn = document.getElementById("save-load-btn");
+let saveLoadPanel = document.getElementById("save-load-panel");
+let saveSlotSelect = document.getElementById("save-slot-select");
+let saveSlotMeta = document.getElementById("save-slot-meta");
+let manualSaveBtn = document.getElementById("manual-save-btn");
+let manualLoadBtn = document.getElementById("manual-load-btn");
 
 const mapEngine = new MapEngine({
   canvasEl: document.getElementById("map-canvas"),
@@ -352,6 +360,9 @@ const BUILTIN_UI = {
     optArtAuto: "初訪問・Look時の自動挿絵",
     optArtOn: "挿絵ON",
     optArtOff: "常時OFF",
+    saveLoadBtn: "SAVE LOAD",
+    saveBtn: "SAVE",
+    loadBtn: "LOAD",
     syncBtn: "同期",
     changeRom: "ROMの変更",
     resetBtn: "RESET",
@@ -385,7 +396,7 @@ const BUILTIN_UI = {
     transHeader: "【訳文】"
   },
   ko: {
-    placeholder: "예: 도움말 / 제미나이~ / 설정",
+    placeholder: "예: 도움말 / 제미나이～ / 설정",
     settingsTitle: "설정",
     close: "닫기",
     rawSection: "원문",
@@ -395,6 +406,9 @@ const BUILTIN_UI = {
     optArtAuto: "첫 방문/Look 시 자동 삽화",
     optArtOn: "삽화 ON",
     optArtOff: "항상 OFF",
+    saveLoadBtn: "SAVE LOAD",
+    saveBtn: "SAVE",
+    loadBtn: "LOAD",
     syncBtn: "동기화",
     changeRom: "ROM 변경",
     resetBtn: "RESET",
@@ -438,6 +452,9 @@ const BUILTIN_UI = {
     optArtAuto: "首次访问/Look 时自动插图",
     optArtOn: "插图 ON",
     optArtOff: "始终 OFF",
+    saveLoadBtn: "SAVE LOAD",
+    saveBtn: "SAVE",
+    loadBtn: "LOAD",
     syncBtn: "同步",
     changeRom: "更换 ROM",
     resetBtn: "RESET",
@@ -481,6 +498,9 @@ const BUILTIN_UI = {
     optArtAuto: "Auto on first visit / look",
     optArtOn: "Art ON",
     optArtOff: "Always OFF",
+    saveLoadBtn: "SAVE LOAD",
+    saveBtn: "SAVE",
+    loadBtn: "LOAD",
     syncBtn: "Sync",
     changeRom: "Change ROM",
     resetBtn: "RESET",
@@ -654,6 +674,9 @@ function applyUiToDom() {
   setRadioLabelText(artOnEl, ui.optArtOn);
   setRadioLabelText(artOffEl, ui.optArtOff);
 
+  if (saveLoadBtn) saveLoadBtn.textContent = ui.saveLoadBtn;
+  if (manualSaveBtn) manualSaveBtn.textContent = ui.saveBtn;
+  if (manualLoadBtn) manualLoadBtn.textContent = ui.loadBtn;
   if (syncBtn) syncBtn.textContent = ui.syncBtn;
   if (changeRomBtn) changeRomBtn.textContent = ui.changeRom;
   if (resetBtn) resetBtn.textContent = ui.resetBtn;
@@ -724,6 +747,9 @@ async function ensureDynamicUi() {
         optArtAuto: BUILTIN_UI.en.optArtAuto,
         optArtOn: BUILTIN_UI.en.optArtOn,
         optArtOff: BUILTIN_UI.en.optArtOff,
+        saveLoadBtn: BUILTIN_UI.en.saveLoadBtn,
+        saveBtn: BUILTIN_UI.en.saveBtn,
+        loadBtn: BUILTIN_UI.en.loadBtn,
         syncBtn: BUILTIN_UI.en.syncBtn,
         changeRom: BUILTIN_UI.en.changeRom,
         resetBtn: BUILTIN_UI.en.resetBtn,
@@ -775,7 +801,9 @@ function syncSettingsUi() {
   setRadioValue("opt-auto-look", autoLook ? "on" : "off");
   if (resetConfirm) resetConfirm.classList.add("hidden");
   if (syncDeleteConfirm) syncDeleteConfirm.classList.add("hidden");
+  if (saveLoadPanel) saveLoadPanel.classList.add("hidden");
   if (syncNameInput) syncNameInput.value = syncName || "";
+  refreshSaveSlotMeta();
   ensureDynamicUi();
 }
 
@@ -825,6 +853,7 @@ function setSettingsOpen(open) {
     if (resetConfirm) resetConfirm.classList.add("hidden");
     if (syncDeleteConfirm) syncDeleteConfirm.classList.add("hidden");
     if (syncPanel) syncPanel.classList.add("hidden");
+    if (saveLoadPanel) saveLoadPanel.classList.add("hidden");
     settingsPanel.classList.add("hidden");
   }
 }
@@ -1530,6 +1559,68 @@ async function autoPersistCurrentState({ captureVm = true } = {}) {
   saveLastRomMeta({ romId, romName, savedAt });
 }
 
+async function restoreFromSlotData(bytes, slotData, label = "手動セーブ") {
+  if (!slotData || !Array.isArray(slotData.recentHistory) || slotData.recentHistory.length === 0) {
+    return false;
+  }
+
+  const uiNow = getActiveUi();
+  box.innerHTML = "";
+  add("system", `${romName} の${label}（${slotData.savedAt || "保存済"}）を復元中...`);
+
+  roomId = slotData.roomId || "start";
+  roomName = slotData.roomName || "Start";
+  scene = slotData.scene || "";
+  recentHistory = slotData.recentHistory.slice(-20);
+
+  const mapSnap = slotData.mergedMapSnapshot || slotData.mapSnapshot;
+  if (mapSnap) {
+    await applyMapSnapshot(mapSnap);
+  }
+  if (!mapEngine.visited[roomId]) {
+    await mapEngine.recordMove({ rawRoomName: roomName, prevRoomId: roomId, cmd: null });
+  }
+
+  vm = createAndWireVm(bytes);
+  gen = vm.run();
+  let b = advanceVm();
+
+  if (slotData.vmSnapshot?.kind === "zorkSave" && slotData.vmSnapshot.payload) {
+    pendingRestoreData = base64ToBytes(slotData.vmSnapshot.payload);
+    vmSaveBuffer = pendingRestoreData;
+    wait = false;
+    b = advanceVm("restore");
+  }
+
+  const lastAiIndex = recentHistory.findLastIndex(
+    (hItem) => hItem && hItem.text && hItem.role !== "user" && hItem.role !== "cmd"
+  );
+
+  for (let i = 0; i < recentHistory.length; i++) {
+    const hItem = recentHistory[i];
+    if (!hItem || !hItem.text) continue;
+    if (i === lastAiIndex && artMode !== "off" && roomId) {
+      await showArtWithPause(scene || roomName, roomId, roomName);
+    }
+    add(hItem.role === "user" ? "user" : hItem.role === "cmd" ? "cmd" : "ai", hItem.text);
+  }
+
+  if (lastAiIndex === -1 && artMode !== "off" && roomId) {
+    await showArtWithPause(scene || roomName, roomId, roomName);
+  }
+
+  mapEngine.render();
+  applyMapZoom(true);
+
+  loaded = true;
+  ended = Boolean(b.done);
+  if (!b.done) {
+    inp.disabled = false;
+    inp.focus();
+  }
+  return true;
+}
+
 async function autoRestoreFromLatest(bytes) {
   const resumeData = await loadRomSlotAsync(romId, "auto_save");
   if (!resumeData || !Array.isArray(resumeData.recentHistory) || resumeData.recentHistory.length === 0) {
@@ -1588,6 +1679,143 @@ async function autoRestoreFromLatest(bytes) {
     inp.focus();
   }
   return true;
+}
+
+async function refreshSaveSlotMeta() {
+  if (!saveSlotMeta) return;
+  const slotName = saveSlotSelect?.value || MANUAL_SLOTS[0];
+  if (!romId || !syncName) {
+    saveSlotMeta.textContent = "ROMと同期名（4文字以上）を設定してください。";
+    return;
+  }
+  const data = await loadRomSlotAsync(romId, slotName);
+  if (!data) {
+    saveSlotMeta.textContent = `${slotName.replace("manual_save_", "Slot ")}: 空き`;
+    return;
+  }
+  saveSlotMeta.textContent = `${data.roomName || "Unknown"} / ${data.savedAt || "保存済"}`;
+}
+
+async function handleManualSave() {
+  if (!loaded || !romId || !romBytes) {
+    add("system", getActiveUi().noRom);
+    return;
+  }
+  if (!syncName || syncName.length < 4) {
+    add("system", getActiveUi().enterSyncNameFirst);
+    return;
+  }
+  const slotName = saveSlotSelect?.value || MANUAL_SLOTS[0];
+  triggerSilentVmSave();
+  const savedAt = new Date().toLocaleString();
+  const payload = {
+    romName,
+    roomId,
+    roomName,
+    scene,
+    recentHistory: recentHistory.slice(-20),
+    vmSnapshot: captureVmSnapshot(),
+    mapSnapshot: captureMapSnapshot(),
+    savedAt
+  };
+  await persistRomSlotAsync(romId, slotName, payload);
+  await refreshSaveSlotMeta();
+  setSettingsOpen(false);
+  add("system", `${slotName.replace("manual_save_", "Slot ")} に保存しました（${roomName} / ${savedAt}）。`);
+}
+
+async function handleManualLoad() {
+  if (!romId || !romBytes) {
+    add("system", getActiveUi().noRom);
+    return;
+  }
+  if (!syncName || syncName.length < 4) {
+    add("system", getActiveUi().enterSyncNameFirst);
+    return;
+  }
+  const slotName = saveSlotSelect?.value || MANUAL_SLOTS[0];
+  const slotData = await loadRomSlotAsync(romId, slotName);
+  if (!slotData) {
+    add("system", `${slotName.replace("manual_save_", "Slot ")} にセーブデータがありません。`);
+    return;
+  }
+  setSettingsOpen(false);
+  const ok = await restoreFromSlotData(romBytes, slotData, slotName.replace("manual_save_", "Slot "));
+  if (ok) {
+    await autoPersistCurrentState({ captureVm: false });
+    add("system", `${slotName.replace("manual_save_", "Slot ")} からロードしました。`);
+  }
+}
+
+function ensureSaveLoadControls() {
+  if (!settingsPanel || !syncBtn) return;
+
+  if (!saveLoadBtn) {
+    saveLoadBtn = document.createElement("button");
+    saveLoadBtn.id = "save-load-btn";
+    saveLoadBtn.type = "button";
+    saveLoadBtn.className = syncBtn.className || "";
+    saveLoadBtn.textContent = "SAVE LOAD";
+    syncBtn.parentNode.insertBefore(saveLoadBtn, syncBtn);
+  }
+
+  if (!saveLoadPanel) {
+    saveLoadPanel = document.createElement("div");
+    saveLoadPanel.id = "save-load-panel";
+    saveLoadPanel.className = "hidden";
+    saveLoadPanel.style.cssText = "display:flex;flex-direction:column;gap:6px;margin:6px 0;";
+    saveLoadPanel.innerHTML = `
+      <select id="save-slot-select" style="padding:6px;border-radius:6px;background:#1b1b1b;color:#fff;border:1px solid rgba(255,255,255,0.25);">
+        <option value="manual_save_1">Slot 1</option>
+        <option value="manual_save_2">Slot 2</option>
+        <option value="manual_save_3">Slot 3</option>
+      </select>
+      <div id="save-slot-meta" style="font-size:0.78rem;color:#aaa;"></div>
+      <div style="display:flex;gap:6px;">
+        <button type="button" id="manual-save-btn" style="flex:1;">SAVE</button>
+        <button type="button" id="manual-load-btn" style="flex:1;">LOAD</button>
+      </div>
+    `;
+    syncBtn.parentNode.insertBefore(saveLoadPanel, syncBtn);
+  }
+
+  saveSlotSelect = document.getElementById("save-slot-select");
+  saveSlotMeta = document.getElementById("save-slot-meta");
+  manualSaveBtn = document.getElementById("manual-save-btn");
+  manualLoadBtn = document.getElementById("manual-load-btn");
+
+  if (!saveLoadBtn.dataset.bound) {
+    saveLoadBtn.dataset.bound = "1";
+    saveLoadBtn.addEventListener("click", async () => {
+      resetConfirm?.classList.add("hidden");
+      syncDeleteConfirm?.classList.add("hidden");
+      syncPanel?.classList.add("hidden");
+      const willOpen = saveLoadPanel.classList.contains("hidden");
+      if (willOpen) {
+        saveLoadPanel.classList.remove("hidden");
+        await refreshSaveSlotMeta();
+      } else {
+        saveLoadPanel.classList.add("hidden");
+      }
+    });
+  }
+
+  if (saveSlotSelect && !saveSlotSelect.dataset.bound) {
+    saveSlotSelect.dataset.bound = "1";
+    saveSlotSelect.addEventListener("change", () => {
+      refreshSaveSlotMeta();
+    });
+  }
+
+  if (manualSaveBtn && !manualSaveBtn.dataset.bound) {
+    manualSaveBtn.dataset.bound = "1";
+    manualSaveBtn.addEventListener("click", handleManualSave);
+  }
+
+  if (manualLoadBtn && !manualLoadBtn.dataset.bound) {
+    manualLoadBtn.dataset.bound = "1";
+    manualLoadBtn.addEventListener("click", handleManualLoad);
+  }
 }
 
 function showSetupCard(notice) {
@@ -1795,6 +2023,9 @@ async function handleDeleteSyncKvConfirmed() {
 
   try {
     localStorage.removeItem(`z_slot_${scopeKey}_auto_save`);
+    for (const s of MANUAL_SLOTS) {
+      localStorage.removeItem(`z_slot_${scopeKey}_${s}`);
+    }
     const lastMetaRaw = localStorage.getItem(LAST_ROM_META_KEY);
     if (lastMetaRaw) {
       const lastMeta = JSON.parse(lastMetaRaw);
@@ -1824,6 +2055,7 @@ syncBtn?.addEventListener("click", () => {
   if (!syncPanel || !syncNameInput) return;
   resetConfirm?.classList.add("hidden");
   syncDeleteConfirm?.classList.add("hidden");
+  saveLoadPanel?.classList.add("hidden");
   const willOpen = syncPanel.classList.contains("hidden");
   if (willOpen) {
     syncNameInput.value = syncName || "";
@@ -1869,6 +2101,7 @@ syncClearBtn?.addEventListener("click", () => {
 
 syncDeleteBtn?.addEventListener("click", () => {
   resetConfirm?.classList.add("hidden");
+  saveLoadPanel?.classList.add("hidden");
   const isNowOpen = !syncDeleteConfirm?.classList.toggle("hidden");
   if (isNowOpen && syncDeleteNoBtn) {
     requestAnimationFrame(() => {
@@ -1897,6 +2130,7 @@ changeRomBtn?.addEventListener("click", () => {
 resetBtn?.addEventListener("click", () => {
   syncPanel?.classList.add("hidden");
   syncDeleteConfirm?.classList.add("hidden");
+  saveLoadPanel?.classList.add("hidden");
   const isNowOpen = !resetConfirm?.classList.toggle("hidden");
   if (isNowOpen && resetNoBtn) {
     requestAnimationFrame(() => {
@@ -2151,6 +2385,7 @@ form.addEventListener("submit", async (e) => {
   }
 });
 
+ensureSaveLoadControls();
 ensureMapZoomControls();
 bindInstantSettingsRadios();
 applyUiToDom();
