@@ -21,5 +21,11 @@
       "binding": "Z_SYNC",
       "id": "14d944c30905498a864dab2259b088d2"
     }
+  ],
+  "routes": [
+    {
+      "pattern": "z-translator.kamitama.com",
+      "custom_domain": true
+    }
   ]
 }
