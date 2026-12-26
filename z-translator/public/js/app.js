@@ -1475,13 +1475,24 @@ async function autoRestoreFromLatest(bytes) {
     b = advanceVm("restore");
   }
 
-  for (const hItem of recentHistory) {
+  const lastAiIndex = recentHistory.findLastIndex(
+    (hItem) => hItem && hItem.text && hItem.role !== "user" && hItem.role !== "cmd"
+  );
+
+  for (let i = 0; i < recentHistory.length; i++) {
+    const hItem = recentHistory[i];
     if (!hItem || !hItem.text) continue;
+
+    if (i === lastAiIndex && artMode !== "off" && roomId) {
+      await showArtWithPause(scene || roomName, roomId, roomName);
+    }
     add(hItem.role === "user" ? "user" : "ai", hItem.text);
   }
-  if (artMode !== "off" && roomId) {
+
+  if (lastAiIndex === -1 && artMode !== "off" && roomId) {
     await showArtWithPause(scene || roomName, roomId, roomName);
   }
+
   mapEngine.render();
   applyMapZoom(true);
 
@@ -1884,19 +1895,19 @@ form.addEventListener("submit", async (e) => {
     const cmd = waitingConfirm && /^(?:y|yes|n|no|はい|いいえ)$/i.test(t)
       ? (/^(?:n|no|いいえ)$/i.test(t) ? "n" : "y")
       : /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) && !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t)
-        ? t
-        : (await gem(
-            [
-              "Convert the user's input into ONE valid Infocom Zork trilogy (Zork I / II / III) parser command in lowercase English.",
-              "Output ONLY the command text (no quotes, no explanations, no punctuation).",
-              "Follow Infocom Zork parser rules strictly:",
-              "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
-              "- To look inside an object, use 'look in <object>'.",
-              "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
-              "- For movement, use short directions: n, s, e, w, ne, nw, se, sw, u, d."
-            ].join("\n"),
-            t
-          )).replace(/["'`]/g, "").trim();
+      ? t
+      : (await gem(
+          [
+            "Convert the user's input into ONE valid Infocom Zork trilogy (Zork I / II / III) parser command in lowercase English.",
+            "Output ONLY the command text (no quotes, no explanations, no punctuation).",
+            "Follow Infocom Zork parser rules strictly:",
+            "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
+            "- To look inside an object, use 'look in <object>'.",
+            "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
+            "- For movement, use short directions: n, s, e, w, ne, nw, se, sw, u, d."
+          ].join("\n"),
+          t
+        )).replace(/["'`]/g, "").trim();
 
     add("cmd", `> ${cmd}`);
 
