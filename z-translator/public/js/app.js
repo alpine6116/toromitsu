@@ -161,7 +161,14 @@ function ensureMapZoomControls() {
   if (!target || target.dataset.zoomBound === "1") return;
   target.dataset.zoomBound = "1";
 
-  // Windowsマウス対応: ホイールで拡大縮小（Ctrl+ホイールもそのまま対応）
+  let isDragging = false;
+  let dragMoved = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let startScrollLeft = 0;
+  let startScrollTop = 0;
+  let suppressClickOnce = false;
+
   target.addEventListener(
     "wheel",
     (e) => {
@@ -184,15 +191,6 @@ function ensureMapZoomControls() {
     },
     { passive: false }
   );
-
-  // Windowsマウス対応: 左/中ボタンドラッグでスクロール（ノードクリックと両立）
-  let isDragging = false;
-  let dragMoved = false;
-  let dragStartX = 0;
-  let dragStartY = 0;
-  let startScrollLeft = 0;
-  let startScrollTop = 0;
-  let suppressClickOnce = false;
 
   target.style.cursor = "grab";
 
@@ -360,7 +358,7 @@ const BUILTIN_UI = {
     optArtAuto: "初訪問・Look時の自動挿絵",
     optArtOn: "挿絵ON",
     optArtOff: "常時OFF",
-    saveLoadBtn: "SAVE LOAD",
+    saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
     syncBtn: "同期",
@@ -406,7 +404,7 @@ const BUILTIN_UI = {
     optArtAuto: "첫 방문/Look 시 자동 삽화",
     optArtOn: "삽화 ON",
     optArtOff: "항상 OFF",
-    saveLoadBtn: "SAVE LOAD",
+    saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
     syncBtn: "동기화",
@@ -452,7 +450,7 @@ const BUILTIN_UI = {
     optArtAuto: "首次访问/Look 时自动插图",
     optArtOn: "插图 ON",
     optArtOff: "始终 OFF",
-    saveLoadBtn: "SAVE LOAD",
+    saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
     syncBtn: "同步",
@@ -498,7 +496,7 @@ const BUILTIN_UI = {
     optArtAuto: "Auto on first visit / look",
     optArtOn: "Art ON",
     optArtOff: "Always OFF",
-    saveLoadBtn: "SAVE LOAD",
+    saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
     syncBtn: "Sync",
@@ -1564,7 +1562,6 @@ async function restoreFromSlotData(bytes, slotData, label = "手動セーブ") {
     return false;
   }
 
-  const uiNow = getActiveUi();
   box.innerHTML = "";
   add("system", `${romName} の${label}（${slotData.savedAt || "保存済"}）を復元中...`);
 
@@ -1755,25 +1752,29 @@ function ensureSaveLoadControls() {
     saveLoadBtn.id = "save-load-btn";
     saveLoadBtn.type = "button";
     saveLoadBtn.className = syncBtn.className || "";
-    saveLoadBtn.textContent = "SAVE LOAD";
-    syncBtn.parentNode.insertBefore(saveLoadBtn, syncBtn);
+    saveLoadBtn.textContent = "SAVE & LOAD";
+    const wrap = document.createElement("div");
+    wrap.className = "settings-actions settings-actions-center";
+    wrap.style.cssText = "display:flex;justify-content:center;";
+    wrap.appendChild(saveLoadBtn);
+    syncBtn.parentNode.insertBefore(wrap, syncBtn);
   }
 
   if (!saveLoadPanel) {
     saveLoadPanel = document.createElement("div");
     saveLoadPanel.id = "save-load-panel";
-    saveLoadPanel.className = "hidden";
-    saveLoadPanel.style.cssText = "display:flex;flex-direction:column;gap:6px;margin:6px 0;";
+    saveLoadPanel.className = "sync-panel hidden";
     saveLoadPanel.innerHTML = `
-      <select id="save-slot-select" style="padding:6px;border-radius:6px;background:#1b1b1b;color:#fff;border:1px solid rgba(255,255,255,0.25);">
+      <label for="save-slot-select">手動セーブスロット</label>
+      <select id="save-slot-select">
         <option value="manual_save_1">Slot 1</option>
         <option value="manual_save_2">Slot 2</option>
         <option value="manual_save_3">Slot 3</option>
       </select>
-      <div id="save-slot-meta" style="font-size:0.78rem;color:#aaa;"></div>
-      <div style="display:flex;gap:6px;">
-        <button type="button" id="manual-save-btn" style="flex:1;">SAVE</button>
-        <button type="button" id="manual-load-btn" style="flex:1;">LOAD</button>
+      <div id="save-slot-meta" class="sync-meta"></div>
+      <div class="sync-actions">
+        <button type="button" id="manual-save-btn">SAVE</button>
+        <button type="button" id="manual-load-btn">LOAD</button>
       </div>
     `;
     syncBtn.parentNode.insertBefore(saveLoadPanel, syncBtn);
