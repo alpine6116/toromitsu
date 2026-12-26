@@ -355,9 +355,9 @@ const BUILTIN_UI = {
     mapSection: "マップ",
     artSection: "挿絵",
     autoLookSection: "移動後自動Look",
-    optArtAuto: "初訪問・Look時の自動挿絵",
-    optArtOn: "挿絵ON",
-    optArtOff: "常時OFF",
+    optArtAuto: "AUTO",
+    optArtOn: "ON",
+    optArtOff: "OFF",
     saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
@@ -401,9 +401,9 @@ const BUILTIN_UI = {
     mapSection: "지도",
     artSection: "삽화",
     autoLookSection: "이동 후 자동 Look",
-    optArtAuto: "첫 방문/Look 시 자동 삽화",
-    optArtOn: "삽화 ON",
-    optArtOff: "항상 OFF",
+    optArtAuto: "AUTO",
+    optArtOn: "ON",
+    optArtOff: "OFF",
     saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
@@ -447,9 +447,9 @@ const BUILTIN_UI = {
     mapSection: "地图",
     artSection: "插图",
     autoLookSection: "移动后自动 Look",
-    optArtAuto: "首次访问/Look 时自动插图",
-    optArtOn: "插图 ON",
-    optArtOff: "始终 OFF",
+    optArtAuto: "AUTO",
+    optArtOn: "ON",
+    optArtOff: "OFF",
     saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
@@ -493,9 +493,9 @@ const BUILTIN_UI = {
     mapSection: "Map",
     artSection: "Illustration",
     autoLookSection: "Auto Look after Move",
-    optArtAuto: "Auto on first visit / look",
-    optArtOn: "Art ON",
-    optArtOff: "Always OFF",
+    optArtAuto: "AUTO",
+    optArtOn: "ON",
+    optArtOff: "OFF",
     saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
@@ -668,9 +668,9 @@ function applyUiToDom() {
   const artAutoEl = document.querySelector('input[type="radio"][name="opt-art"][value="auto"]');
   const artOnEl = document.querySelector('input[type="radio"][name="opt-art"][value="on"]');
   const artOffEl = document.querySelector('input[type="radio"][name="opt-art"][value="off"]');
-  setRadioLabelText(artAutoEl, ui.optArtAuto);
-  setRadioLabelText(artOnEl, ui.optArtOn);
-  setRadioLabelText(artOffEl, ui.optArtOff);
+  setRadioLabelText(artAutoEl, "AUTO");
+  setRadioLabelText(artOnEl, "ON");
+  setRadioLabelText(artOffEl, "OFF");
 
   if (saveLoadBtn) saveLoadBtn.textContent = ui.saveLoadBtn;
   if (manualSaveBtn) manualSaveBtn.textContent = ui.saveBtn;
@@ -742,9 +742,9 @@ async function ensureDynamicUi() {
         mapSection: BUILTIN_UI.en.mapSection,
         artSection: BUILTIN_UI.en.artSection,
         autoLookSection: BUILTIN_UI.en.autoLookSection,
-        optArtAuto: BUILTIN_UI.en.optArtAuto,
-        optArtOn: BUILTIN_UI.en.optArtOn,
-        optArtOff: BUILTIN_UI.en.optArtOff,
+        optArtAuto: "AUTO",
+        optArtOn: "ON",
+        optArtOff: "OFF",
         saveLoadBtn: BUILTIN_UI.en.saveLoadBtn,
         saveBtn: BUILTIN_UI.en.saveBtn,
         loadBtn: BUILTIN_UI.en.loadBtn,
@@ -775,6 +775,9 @@ async function ensureDynamicUi() {
       const merged = {
         ...BUILTIN_UI.en,
         ...parsed,
+        optArtAuto: "AUTO",
+        optArtOn: "ON",
+        optArtOff: "OFF",
         placeholder: parsed.placeholder || BUILTIN_UI.en.placeholder,
         langChanged: (label) =>
           String(parsed.langChangedTemplate || "Language changed (current: {lang})").replace("{lang}", label),
