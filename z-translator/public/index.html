@@ -87,7 +87,7 @@
 
           <div id="sync-panel" class="sync-panel hidden">
             <label for="sync-name-input">同期名（データ区別用・4文字以上）</label>
-            <input id="sync-name-input" type="text" placeholder="例: kazuhito-zork1">
+            <input id="sync-name-input" type="text" placeholder="例: explorer-zork1">
             <div class="sync-actions">
               <button id="sync-save-btn" type="button">名前を保存して同期</button>
               <button id="sync-clear-btn" type="button">解除</button>
@@ -120,24 +120,28 @@
           <button id="settings-btn" type="button" title="設定" aria-label="設定">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="3"></circle>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06-.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0-.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
             </svg>
           </button>
         </div>
       </form>
     </main>
 
-    <aside id="map-panel" class="hidden" aria-label="探索マップ">
+    <section id="map-panel" aria-label="探索マップ">
+      <div class="map-header">
+        <strong>MAP</strong>
+        <span id="map-status">未初期化</span>
+      </div>
       <div id="map-viewport">
-        <div id="map-stage" style="position: relative; transform-origin: top left;">
+        <div id="map-stage">
           <svg id="map-lines"></svg>
           <div id="map-canvas"></div>
         </div>
       </div>
-    </aside>
+    </section>
   </div>
 
-  <script src="./js/jszm.js"></script>
-  <script type="module" src="./js/app.js"></script>
+  <script src="./jszm.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
