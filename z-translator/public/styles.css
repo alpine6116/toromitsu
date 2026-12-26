@@ -207,19 +207,23 @@ body {
   align-items: center;
   justify-content: center;
   width: 44px;
+  min-width: 44px;
   height: 44px;
+  min-height: 44px;
   padding: 0;
-  border: none;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: transparent;
+  background: var(--panel);
   color: var(--muted);
   cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  flex: 0 0 44px;
+  line-height: 1;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 #settings-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--card);
+  border-color: #9aa0a6;
   color: var(--text);
 }
 
@@ -228,8 +232,12 @@ body {
 }
 
 #settings-btn svg {
+  display: block;
   width: 22px;
   height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  flex-shrink: 0;
 }
 
 #settings-panel {
