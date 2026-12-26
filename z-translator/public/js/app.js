@@ -37,6 +37,10 @@ const syncPanel = document.getElementById("sync-panel");
 const syncNameInput = document.getElementById("sync-name-input");
 const syncSaveBtn = document.getElementById("sync-save-btn");
 const syncClearBtn = document.getElementById("sync-clear-btn");
+const syncDeleteBtn = document.getElementById("sync-delete-btn");
+const syncDeleteConfirm = document.getElementById("sync-delete-confirm");
+const syncDeleteYesBtn = document.getElementById("sync-delete-yes-btn");
+const syncDeleteNoBtn = document.getElementById("sync-delete-no-btn");
 
 const changeRomBtn = document.getElementById("change-rom-btn");
 const resetBtn = document.getElementById("reset-btn");
@@ -688,6 +692,7 @@ function syncSettingsUi() {
   setRadioValue("opt-art", artMode);
   setRadioValue("opt-auto-look", autoLook ? "on" : "off");
   if (resetConfirm) resetConfirm.classList.add("hidden");
+  if (syncDeleteConfirm) syncDeleteConfirm.classList.add("hidden");
   if (syncNameInput) syncNameInput.value = syncName || "";
   ensureDynamicUi();
 }
@@ -736,6 +741,7 @@ function setSettingsOpen(open) {
     settingsPanel.classList.remove("hidden");
   } else {
     if (resetConfirm) resetConfirm.classList.add("hidden");
+    if (syncDeleteConfirm) syncDeleteConfirm.classList.add("hidden");
     if (syncPanel) syncPanel.classList.add("hidden");
     settingsPanel.classList.add("hidden");
   }
@@ -1121,8 +1127,8 @@ async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
   return parts.join("\n\n").trim();
 }
 
-function getSyncScopeKey(targetRomId) {
-  const safeName = encodeURIComponent(syncName || "default");
+function getSyncScopeKey(targetRomId, targetSyncName = syncName) {
+  const safeName = encodeURIComponent(targetSyncName || "default");
   return `${targetRomId}__name_${safeName}`;
 }
 
@@ -1482,11 +1488,10 @@ async function autoRestoreFromLatest(bytes) {
   for (let i = 0; i < recentHistory.length; i++) {
     const hItem = recentHistory[i];
     if (!hItem || !hItem.text) continue;
-
     if (i === lastAiIndex && artMode !== "off" && roomId) {
       await showArtWithPause(scene || roomName, roomId, roomName);
     }
-    add(hItem.role === "user" ? "user" : "ai", hItem.text);
+    add(hItem.role === "user" ? "user" : hItem.role === "cmd" ? "cmd" : "ai", hItem.text);
   }
 
   if (lastAiIndex === -1 && artMode !== "off" && roomId) {
@@ -1662,7 +1667,7 @@ async function handleResetConfirmed() {
 
   const prevRomId = romId;
   const prevSyncName = syncName;
-  const scopeKey = prevRomId ? getSyncScopeKey(prevRomId) : null;
+  const scopeKey = prevRomId ? getSyncScopeKey(prevRomId, prevSyncName) : null;
 
   if (prevRomId && prevSyncName) {
     await deleteCloudSyncForRom(prevRomId, prevSyncName);
@@ -1688,6 +1693,44 @@ async function handleResetConfirmed() {
   showSetupCard(ui.resetDone);
 }
 
+async function handleDeleteSyncKvConfirmed() {
+  const targetSyncName = (syncName || syncNameInput?.value || "").trim();
+  if (!romId) {
+    add("system", "ROMが未読込のため、削除対象のKVデータを特定できません。");
+    return;
+  }
+  if (!targetSyncName) {
+    add("system", "同期名が未設定のため、KVデータを削除できません。");
+    return;
+  }
+
+  const scopeKey = getSyncScopeKey(romId, targetSyncName);
+
+  setSettingsOpen(false);
+
+  await deleteCloudSyncForRom(romId, targetSyncName);
+  await clearAllForRom(scopeKey);
+
+  try {
+    localStorage.removeItem(`z_slot_${scopeKey}_auto_save`);
+    const lastMetaRaw = localStorage.getItem(LAST_ROM_META_KEY);
+    if (lastMetaRaw) {
+      const lastMeta = JSON.parse(lastMetaRaw);
+      if (lastMeta?.romId === romId && lastMeta?.syncName === targetSyncName) {
+        localStorage.removeItem(LAST_ROM_META_KEY);
+      }
+    }
+  } catch {}
+
+  if (syncName === targetSyncName) {
+    syncName = "";
+    if (syncNameInput) syncNameInput.value = "";
+    localStorage.removeItem(SYNC_NAME_STORAGE);
+  }
+
+  add("system", `同期名「${targetSyncName}」のKVデータとローカル保存データを削除しました。`);
+}
+
 settingsBtn?.addEventListener("click", () => {
   const isOpen = settingsPanel && !settingsPanel.classList.contains("hidden");
   setSettingsOpen(!isOpen);
@@ -1698,6 +1741,7 @@ closeSettingsBtn?.addEventListener("click", () => setSettingsOpen(false));
 syncBtn?.addEventListener("click", () => {
   if (!syncPanel || !syncNameInput) return;
   resetConfirm?.classList.add("hidden");
+  syncDeleteConfirm?.classList.add("hidden");
   const willOpen = syncPanel.classList.contains("hidden");
   if (willOpen) {
     syncNameInput.value = syncName || "";
@@ -1741,6 +1785,25 @@ syncClearBtn?.addEventListener("click", () => {
   setSettingsOpen(false);
 });
 
+syncDeleteBtn?.addEventListener("click", () => {
+  resetConfirm?.classList.add("hidden");
+  const isNowOpen = !syncDeleteConfirm?.classList.toggle("hidden");
+  if (isNowOpen && syncDeleteNoBtn) {
+    requestAnimationFrame(() => {
+      syncDeleteNoBtn.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      syncDeleteNoBtn.focus({ preventScroll: true });
+    });
+  }
+});
+
+syncDeleteYesBtn?.addEventListener("click", () => {
+  handleDeleteSyncKvConfirmed();
+});
+
+syncDeleteNoBtn?.addEventListener("click", () => {
+  syncDeleteConfirm?.classList.add("hidden");
+});
+
 changeRomBtn?.addEventListener("click", () => {
   setSettingsOpen(false);
   resetSessionState({ keepBox: false });
@@ -1751,6 +1814,7 @@ changeRomBtn?.addEventListener("click", () => {
 
 resetBtn?.addEventListener("click", () => {
   syncPanel?.classList.add("hidden");
+  syncDeleteConfirm?.classList.add("hidden");
   const isNowOpen = !resetConfirm?.classList.toggle("hidden");
   if (isNowOpen && resetNoBtn) {
     requestAnimationFrame(() => {
