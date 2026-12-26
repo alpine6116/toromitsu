@@ -294,8 +294,14 @@ body {
 
 .radio-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
+  flex-wrap: nowrap;
+  gap: 18px;
+  overflow-x: auto;
+}
+
+.radio-row label {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .radio-col {
