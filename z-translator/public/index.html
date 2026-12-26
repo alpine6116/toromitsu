@@ -61,6 +61,24 @@
         </div>
 
         <div class="settings-section">
+          <div class="settings-actions">
+            <button id="save-load-btn" type="button">SAVE LOAD</button>
+          </div>
+
+          <div id="save-load-panel" class="sync-panel hidden">
+            <label for="save-slot-select">手動セーブスロット</label>
+            <select id="save-slot-select">
+              <option value="manual_save_1">Slot 1</option>
+              <option value="manual_save_2">Slot 2</option>
+              <option value="manual_save_3">Slot 3</option>
+            </select>
+            <div id="save-slot-meta" class="sync-meta"></div>
+            <div class="sync-actions">
+              <button id="manual-save-btn" type="button">SAVE</button>
+              <button id="manual-load-btn" type="button">LOAD</button>
+            </div>
+          </div>
+
           <div class="settings-actions settings-actions-3">
             <button id="sync-btn" type="button">同期</button>
             <button id="change-rom-btn" type="button">ROMの変更</button>
