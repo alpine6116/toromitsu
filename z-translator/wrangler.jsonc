@@ -15,5 +15,11 @@
       "binding": "ART_CACHE_R2",
       "bucket_name": "z-translator-art"
     }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "Z_SYNC",
+      "id": "14d944c30905498a864dab2259b088d2"
+    }
   ]
 }
