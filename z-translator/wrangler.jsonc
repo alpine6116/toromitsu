@@ -10,10 +10,10 @@
   "ai": {
     "binding": "AI"
   },
-  "kv_namespaces": [
+  "r2_buckets": [
     {
-      "binding": "Z_SYNC",
-      "id": "14d944c30905498a864dab2259b088d2"
+      "binding": "ART_CACHE_R2",
+      "bucket_name": "z-translator-art"
     }
   ]
 }
