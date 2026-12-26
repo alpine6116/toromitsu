@@ -361,7 +361,30 @@ const BUILTIN_UI = {
     saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
+    manualSaveLabel: "手動セーブスロット",
+    slotLabel: (n) => `Slot ${n}`,
+    slotEmpty: (slot) => `${slot}: 空き`,
+    saveSlotNeedSetup: "ROMと同期名（4文字以上）を設定してください。",
+    savedToSlot: (slot, room, at) => `${slot} に保存しました（${room} / ${at}）。`,
+    noSaveInSlot: (slot) => `${slot} にセーブデータがありません。`,
+    loadedFromSlot: (slot) => `${slot} からロードしました。`,
+    restoringLabel: (rom, label, at) => `${rom} の${label}（${at || "保存済"}）を復元中...`,
+    manualSaveDefaultLabel: "手動セーブ",
     syncBtn: "同期",
+    syncNamePanelLabel: "同期名（データ区別用・4文字以上）",
+    syncSaveBtn: "名前を保存して同期",
+    syncClearBtn: "解除",
+    syncDeleteBtn: "KV削除",
+    syncDeleteConfirm: "この同期名・ROMのKVデータを削除しますか？",
+    syncDeleteYes: "削除する",
+    syncDeleteNo: "キャンセル",
+    syncCleared: "同期名を解除しました。",
+    syncClearedWithHint: "同期名を解除しました（名前は4文字以上で入力してください）。",
+    syncSet: (name) => `同期名を「${name}」に設定しました。データとマップをこの名前で読み込みます。`,
+    syncNewSave: "この同期名には既存データがないため、現在の状態で新規保存しました。",
+    syncDeleteNoRom: "ROMが未読込のため、削除対象のKVデータを特定できません。",
+    syncDeleteNoName: "同期名が未設定のため、KVデータを削除できません。",
+    syncDeleted: (name) => `同期名「${name}」のKVデータとローカル保存データを削除しました。`,
     changeRom: "ROMの変更",
     resetBtn: "RESET",
     resetConfirm: "このROMの進行データを消去しますか？",
@@ -407,7 +430,30 @@ const BUILTIN_UI = {
     saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
+    manualSaveLabel: "수동 저장 슬롯",
+    slotLabel: (n) => `Slot ${n}`,
+    slotEmpty: (slot) => `${slot}: 비어 있음`,
+    saveSlotNeedSetup: "ROM과 동기화 이름(4자 이상)을 설정하세요.",
+    savedToSlot: (slot, room, at) => `${slot}에 저장했습니다(${room} / ${at}).`,
+    noSaveInSlot: (slot) => `${slot}에 저장 데이터가 없습니다.`,
+    loadedFromSlot: (slot) => `${slot}에서 불러왔습니다.`,
+    restoringLabel: (rom, label, at) => `${rom}의 ${label}(${at || "저장됨"}) 복원 중...`,
+    manualSaveDefaultLabel: "수동 저장",
     syncBtn: "동기화",
+    syncNamePanelLabel: "동기화 이름 (데이터 구분용·4자 이상)",
+    syncSaveBtn: "저장 및 동기화",
+    syncClearBtn: "해제",
+    syncDeleteBtn: "KV 삭제",
+    syncDeleteConfirm: "이 동기화 이름·ROM의 KV 데이터를 삭제할까요?",
+    syncDeleteYes: "삭제",
+    syncDeleteNo: "취소",
+    syncCleared: "동기화 이름을 해제했습니다.",
+    syncClearedWithHint: "동기화 이름을 해제했습니다(이름은 4자 이상 입력하세요).",
+    syncSet: (name) => `동기화 이름을 "${name}"(으)로 설정했습니다. 이 이름으로 데이터와 지도를 불러옵니다.`,
+    syncNewSave: "이 동기화 이름에 기존 데이터가 없어 현재 상태로 새로 저장했습니다.",
+    syncDeleteNoRom: "ROM이 로드되지 않아 삭제할 KV 데이터를 확인할 수 없습니다.",
+    syncDeleteNoName: "동기화 이름이 설정되지 않아 KV 데이터를 삭제할 수 없습니다.",
+    syncDeleted: (name) => `동기화 이름 "${name}"의 KV 데이터와 로컬 저장 데이터를 삭제했습니다.`,
     changeRom: "ROM 변경",
     resetBtn: "RESET",
     resetConfirm: "이 ROM의 진행 데이터를 삭제하시겠습니까?",
@@ -453,7 +499,30 @@ const BUILTIN_UI = {
     saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
+    manualSaveLabel: "手动存档槽",
+    slotLabel: (n) => `Slot ${n}`,
+    slotEmpty: (slot) => `${slot}: 空`,
+    saveSlotNeedSetup: "请设置 ROM 和同步名（4个字符以上）。",
+    savedToSlot: (slot, room, at) => `已保存到 ${slot}（${room} / ${at}）。`,
+    noSaveInSlot: (slot) => `${slot} 没有存档数据。`,
+    loadedFromSlot: (slot) => `已从 ${slot} 读取。`,
+    restoringLabel: (rom, label, at) => `正在恢复 ${rom} 的${label}（${at || "已保存"}）...`,
+    manualSaveDefaultLabel: "手动存档",
     syncBtn: "同步",
+    syncNamePanelLabel: "同步名（区分数据·4个字符以上）",
+    syncSaveBtn: "保存并同步",
+    syncClearBtn: "解除",
+    syncDeleteBtn: "删除KV",
+    syncDeleteConfirm: "确定删除此同步名和ROM的KV数据吗？",
+    syncDeleteYes: "删除",
+    syncDeleteNo: "取消",
+    syncCleared: "已解除同步名。",
+    syncClearedWithHint: "已解除同步名（名称至少4个字符）。",
+    syncSet: (name) => `已将同步名设为“${name}”，将使用此名称加载数据与地图。`,
+    syncNewSave: "此同步名暂无旧数据，已按当前状态新建存档。",
+    syncDeleteNoRom: "尚未加载 ROM，无法定位要删除的 KV 数据。",
+    syncDeleteNoName: "未设置同步名，无法删除 KV 数据。",
+    syncDeleted: (name) => `已删除同步名“${name}”的 KV 数据与本地存档。`,
     changeRom: "更换 ROM",
     resetBtn: "RESET",
     resetConfirm: "要清除此 ROM 的进度数据吗？",
@@ -499,7 +568,30 @@ const BUILTIN_UI = {
     saveLoadBtn: "SAVE & LOAD",
     saveBtn: "SAVE",
     loadBtn: "LOAD",
+    manualSaveLabel: "Manual Save Slot",
+    slotLabel: (n) => `Slot ${n}`,
+    slotEmpty: (slot) => `${slot}: Empty`,
+    saveSlotNeedSetup: "Please set a ROM and sync name (4+ chars).",
+    savedToSlot: (slot, room, at) => `Saved to ${slot} (${room} / ${at}).`,
+    noSaveInSlot: (slot) => `No save data in ${slot}.`,
+    loadedFromSlot: (slot) => `Loaded from ${slot}.`,
+    restoringLabel: (rom, label, at) => `Restoring ${rom} ${label} (${at || "saved"})...`,
+    manualSaveDefaultLabel: "manual save",
     syncBtn: "Sync",
+    syncNamePanelLabel: "Sync Name (4+ chars)",
+    syncSaveBtn: "Save & Sync",
+    syncClearBtn: "Clear",
+    syncDeleteBtn: "Delete KV",
+    syncDeleteConfirm: "Delete KV data for this sync name & ROM?",
+    syncDeleteYes: "Delete",
+    syncDeleteNo: "Cancel",
+    syncCleared: "Sync name cleared.",
+    syncClearedWithHint: "Sync name cleared (must be at least 4 characters).",
+    syncSet: (name) => `Sync name set to "${name}". Loading data and map under this name.`,
+    syncNewSave: "No existing save for this sync name; saved current state as new.",
+    syncDeleteNoRom: "No ROM loaded; cannot identify KV data to delete.",
+    syncDeleteNoName: "No sync name set; cannot delete KV data.",
+    syncDeleted: (name) => `Deleted KV and local save data for sync name "${name}".`,
     changeRom: "Change ROM",
     resetBtn: "RESET",
     resetConfirm: "Delete all progress for this ROM?",
@@ -675,7 +767,31 @@ function applyUiToDom() {
   if (saveLoadBtn) saveLoadBtn.textContent = ui.saveLoadBtn;
   if (manualSaveBtn) manualSaveBtn.textContent = ui.saveBtn;
   if (manualLoadBtn) manualLoadBtn.textContent = ui.loadBtn;
+
+  const saveSlotLabel = saveLoadPanel?.querySelector('label[for="save-slot-select"]');
+  if (saveSlotLabel) saveSlotLabel.textContent = ui.manualSaveLabel;
+
+  if (saveSlotSelect) {
+    const opts = saveSlotSelect.querySelectorAll("option");
+    opts.forEach((opt, idx) => {
+      opt.textContent = typeof ui.slotLabel === "function" ? ui.slotLabel(idx + 1) : `Slot ${idx + 1}`;
+    });
+  }
+
   if (syncBtn) syncBtn.textContent = ui.syncBtn;
+
+  const syncPanelLabel = syncPanel?.querySelector('label[for="sync-name-input"]');
+  if (syncPanelLabel) syncPanelLabel.textContent = ui.syncNamePanelLabel;
+  if (syncNameInput) syncNameInput.placeholder = ui.syncNamePlaceholder;
+  if (syncSaveBtn) syncSaveBtn.textContent = ui.syncSaveBtn;
+  if (syncClearBtn) syncClearBtn.textContent = ui.syncClearBtn;
+  if (syncDeleteBtn) syncDeleteBtn.textContent = ui.syncDeleteBtn;
+
+  const syncDelSpan = syncDeleteConfirm?.querySelector("span");
+  if (syncDelSpan) syncDelSpan.textContent = ui.syncDeleteConfirm;
+  if (syncDeleteYesBtn) syncDeleteYesBtn.textContent = ui.syncDeleteYes;
+  if (syncDeleteNoBtn) syncDeleteNoBtn.textContent = ui.syncDeleteNo;
+
   if (changeRomBtn) changeRomBtn.textContent = ui.changeRom;
   if (resetBtn) resetBtn.textContent = ui.resetBtn;
 
@@ -699,6 +815,8 @@ function applyUiToDom() {
     if (fileName && !romName) fileName.textContent = ui.noFileSelected;
     if (noticeEl) noticeEl.textContent = currentSetupNotice || ui.setupNotice;
   }
+
+  refreshSaveSlotMeta();
 }
 
 function buildEnglishHelpBase() {
@@ -748,7 +866,29 @@ async function ensureDynamicUi() {
         saveLoadBtn: BUILTIN_UI.en.saveLoadBtn,
         saveBtn: BUILTIN_UI.en.saveBtn,
         loadBtn: BUILTIN_UI.en.loadBtn,
+        manualSaveLabel: BUILTIN_UI.en.manualSaveLabel,
+        slotEmptyTemplate: "{slot}: Empty",
+        saveSlotNeedSetup: BUILTIN_UI.en.saveSlotNeedSetup,
+        savedToSlotTemplate: "Saved to {slot} ({room} / {at}).",
+        noSaveInSlotTemplate: "No save data in {slot}.",
+        loadedFromSlotTemplate: "Loaded from {slot}.",
+        restoringLabelTemplate: "Restoring {rom} {label} ({at})...",
+        manualSaveDefaultLabel: BUILTIN_UI.en.manualSaveDefaultLabel,
         syncBtn: BUILTIN_UI.en.syncBtn,
+        syncNamePanelLabel: BUILTIN_UI.en.syncNamePanelLabel,
+        syncSaveBtn: BUILTIN_UI.en.syncSaveBtn,
+        syncClearBtn: BUILTIN_UI.en.syncClearBtn,
+        syncDeleteBtn: BUILTIN_UI.en.syncDeleteBtn,
+        syncDeleteConfirm: BUILTIN_UI.en.syncDeleteConfirm,
+        syncDeleteYes: BUILTIN_UI.en.syncDeleteYes,
+        syncDeleteNo: BUILTIN_UI.en.syncDeleteNo,
+        syncCleared: BUILTIN_UI.en.syncCleared,
+        syncClearedWithHint: BUILTIN_UI.en.syncClearedWithHint,
+        syncSetTemplate: 'Sync name set to "{name}". Loading data and map under this name.',
+        syncNewSave: BUILTIN_UI.en.syncNewSave,
+        syncDeleteNoRom: BUILTIN_UI.en.syncDeleteNoRom,
+        syncDeleteNoName: BUILTIN_UI.en.syncDeleteNoName,
+        syncDeletedTemplate: 'Deleted KV and local save data for sync name "{name}".',
         changeRom: BUILTIN_UI.en.changeRom,
         resetBtn: BUILTIN_UI.en.resetBtn,
         resetConfirm: BUILTIN_UI.en.resetConfirm,
@@ -767,11 +907,14 @@ async function ensureDynamicUi() {
         helpTemplate: buildEnglishHelpBase()
       };
       const raw = await gem(
-        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder examples, section headers, and helpTemplate. Keep {lang} placeholders intact. Keep Zork command tokens like n, s, e, w, look, inventory, score, open, close, read, examine, take, drop, sync intact. Return ONLY valid JSON with the exact same keys.`,
+        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder examples, section headers, and helpTemplate. Keep {lang}, {slot}, {room}, {at}, {rom}, {label}, {name} placeholders intact. Keep Zork command tokens like n, s, e, w, look, inventory, score, open, close, read, examine, take, drop, sync intact. Return ONLY valid JSON with the exact same keys.`,
         JSON.stringify(base)
       );
       const clean = raw.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
       const parsed = JSON.parse(clean);
+      const fill = (tpl, vars) =>
+        String(tpl || "").replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ""));
+
       const merged = {
         ...BUILTIN_UI.en,
         ...parsed,
@@ -779,8 +922,24 @@ async function ensureDynamicUi() {
         optArtOn: "ON",
         optArtOff: "OFF",
         placeholder: parsed.placeholder || BUILTIN_UI.en.placeholder,
+        slotLabel: (n) => `Slot ${n}`,
+        slotEmpty: (slot) => fill(parsed.slotEmptyTemplate || "{slot}: Empty", { slot }),
+        savedToSlot: (slot, room, at) =>
+          fill(parsed.savedToSlotTemplate || "Saved to {slot} ({room} / {at}).", { slot, room, at }),
+        noSaveInSlot: (slot) => fill(parsed.noSaveInSlotTemplate || "No save data in {slot}.", { slot }),
+        loadedFromSlot: (slot) => fill(parsed.loadedFromSlotTemplate || "Loaded from {slot}.", { slot }),
+        restoringLabel: (rom, label, at) =>
+          fill(parsed.restoringLabelTemplate || "Restoring {rom} {label} ({at})...", {
+            rom,
+            label,
+            at: at || "saved"
+          }),
+        syncSet: (name) =>
+          fill(parsed.syncSetTemplate || 'Sync name set to "{name}".', { name }),
+        syncDeleted: (name) =>
+          fill(parsed.syncDeletedTemplate || 'Deleted KV data for "{name}".', { name }),
         langChanged: (label) =>
-          String(parsed.langChangedTemplate || "Language changed (current: {lang})").replace("{lang}", label),
+          fill(parsed.langChangedTemplate || "Language changed (current: {lang})", { lang: label }),
         helpTemplate: parsed.helpTemplate || buildEnglishHelpBase()
       };
       dynamicUiCache.set(key, merged);
@@ -988,7 +1147,7 @@ function isLookCmd(cmd) {
 function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
   if (!isMovementCmd(cmd) && !isLookCmd(cmd)) return fallbackRoom;
   const firstLine = (raw || "")
-    .replace(/^>\s*/gm, "")
+    .replace(/^\>\s*/gm, "")
     .split(/\r?\n/)
     .map((s) => s.trim())
     .find(Boolean);
@@ -1005,7 +1164,7 @@ function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
 
 function extractInitialRoomName(raw, fallback = "Start") {
   const lines = String(raw || "")
-    .replace(/^>\s*/gm, "")
+    .replace(/^\>\s*/gm, "")
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean);
@@ -1244,7 +1403,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
 
 async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
   await ensureDynamicUi();
-  const cleanRaw = String(raw || "").replace(/^>\s*/gm, "").trim();
+  const cleanRaw = String(raw || "").replace(/^\>\s*/gm, "").trim();
   const ui = getActiveUi();
 
   if (isEnglishMode()) {
@@ -1262,7 +1421,7 @@ async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
 
   const translated = (await gem(sys, cleanRaw)).trim();
   const parts = [];
-  if (showRaw) {
+  if (showRoomHeader) {
     parts.push(`${ui.origHeader}\n${cleanRaw}`);
   }
   parts.push(`${ui.transHeader}\n${translated}`);
@@ -1590,13 +1749,16 @@ async function autoPersistCurrentState({ captureVm = true } = {}) {
   saveLastRomMeta({ romId, romName, savedAt });
 }
 
-async function restoreFromSlotData(bytes, slotData, label = "手動セーブ") {
+async function restoreFromSlotData(bytes, slotData, label = null) {
   if (!slotData || !Array.isArray(slotData.recentHistory) || slotData.recentHistory.length === 0) {
     return false;
   }
 
+  const uiNow = getActiveUi();
+  const resolvedLabel = label || uiNow.manualSaveDefaultLabel;
+
   box.innerHTML = "";
-  add("system", `${romName} の${label}（${slotData.savedAt || "保存済"}）を復元中...`);
+  add("system", uiNow.restoringLabel(romName, resolvedLabel, slotData.savedAt));
 
   roomId = slotData.roomId || "start";
   roomName = slotData.roomName || "Start";
@@ -1713,29 +1875,33 @@ async function autoRestoreFromLatest(bytes) {
 
 async function refreshSaveSlotMeta() {
   if (!saveSlotMeta) return;
+  const ui = getActiveUi();
   const slotName = saveSlotSelect?.value || MANUAL_SLOTS[0];
+  const slotDisplay = slotName.replace("manual_save_", "Slot ");
   if (!romId || !syncName) {
-    saveSlotMeta.textContent = "ROMと同期名（4文字以上）を設定してください。";
+    saveSlotMeta.textContent = ui.saveSlotNeedSetup;
     return;
   }
   const data = await loadRomSlotAsync(romId, slotName);
   if (!data) {
-    saveSlotMeta.textContent = `${slotName.replace("manual_save_", "Slot ")}: 空き`;
+    saveSlotMeta.textContent = ui.slotEmpty(slotDisplay);
     return;
   }
-  saveSlotMeta.textContent = `${data.roomName || "Unknown"} / ${data.savedAt || "保存済"}`;
+  saveSlotMeta.textContent = `${data.roomName || "Unknown"} / ${data.savedAt || "Saved"}`;
 }
 
 async function handleManualSave() {
+  const ui = getActiveUi();
   if (!loaded || !romId || !romBytes) {
-    add("system", getActiveUi().noRom);
+    add("system", ui.noRom);
     return;
   }
   if (!syncName || syncName.length < 4) {
-    add("system", getActiveUi().enterSyncNameFirst);
+    add("system", ui.enterSyncNameFirst);
     return;
   }
   const slotName = saveSlotSelect?.value || MANUAL_SLOTS[0];
+  const slotDisplay = slotName.replace("manual_save_", "Slot ");
   triggerSilentVmSave();
   const savedAt = new Date().toLocaleString();
   const payload = {
@@ -1751,29 +1917,31 @@ async function handleManualSave() {
   await persistRomSlotAsync(romId, slotName, payload);
   await refreshSaveSlotMeta();
   setSettingsOpen(false);
-  add("system", `${slotName.replace("manual_save_", "Slot ")} に保存しました（${roomName} / ${savedAt}）。`);
+  add("system", ui.savedToSlot(slotDisplay, roomName, savedAt));
 }
 
 async function handleManualLoad() {
+  const ui = getActiveUi();
   if (!romId || !romBytes) {
-    add("system", getActiveUi().noRom);
+    add("system", ui.noRom);
     return;
   }
   if (!syncName || syncName.length < 4) {
-    add("system", getActiveUi().enterSyncNameFirst);
+    add("system", ui.enterSyncNameFirst);
     return;
   }
   const slotName = saveSlotSelect?.value || MANUAL_SLOTS[0];
+  const slotDisplay = slotName.replace("manual_save_", "Slot ");
   const slotData = await loadRomSlotAsync(romId, slotName);
   if (!slotData) {
-    add("system", `${slotName.replace("manual_save_", "Slot ")} にセーブデータがありません。`);
+    add("system", ui.noSaveInSlot(slotDisplay));
     return;
   }
   setSettingsOpen(false);
-  const ok = await restoreFromSlotData(romBytes, slotData, slotName.replace("manual_save_", "Slot "));
+  const ok = await restoreFromSlotData(romBytes, slotData, slotDisplay);
   if (ok) {
     await autoPersistCurrentState({ captureVm: false });
-    add("system", `${slotName.replace("manual_save_", "Slot ")} からロードしました。`);
+    add("system", ui.loadedFromSlot(slotDisplay));
   }
 }
 
@@ -2037,13 +2205,14 @@ async function handleResetConfirmed() {
 }
 
 async function handleDeleteSyncKvConfirmed() {
+  const ui = getActiveUi();
   const targetSyncName = (syncName || syncNameInput?.value || "").trim();
   if (!romId) {
-    add("system", "ROMが未読込のため、削除対象のKVデータを特定できません。");
+    add("system", ui.syncDeleteNoRom);
     return;
   }
   if (!targetSyncName) {
-    add("system", "同期名が未設定のため、KVデータを削除できません。");
+    add("system", ui.syncDeleteNoName);
     return;
   }
 
@@ -2074,7 +2243,7 @@ async function handleDeleteSyncKvConfirmed() {
     localStorage.removeItem(SYNC_NAME_STORAGE);
   }
 
-  add("system", `同期名「${targetSyncName}」のKVデータとローカル保存データを削除しました。`);
+  add("system", ui.syncDeleted(targetSyncName));
 }
 
 settingsBtn?.addEventListener("click", () => {
@@ -2100,17 +2269,18 @@ syncBtn?.addEventListener("click", () => {
 });
 
 syncSaveBtn?.addEventListener("click", async () => {
+  const ui = getActiveUi();
   const nextName = (syncNameInput?.value || "").trim();
   if (nextName.length < 4 || /^(off|なし|解除)$/i.test(nextName)) {
     syncName = "";
     localStorage.removeItem(SYNC_NAME_STORAGE);
-    add("system", "同期名を解除しました（名前は4文字以上で入力してください）。");
+    add("system", ui.syncClearedWithHint);
     setSettingsOpen(false);
     return;
   }
   syncName = nextName;
   localStorage.setItem(SYNC_NAME_STORAGE, syncName);
-  add("system", `同期名を「${syncName}」に設定しました。データとマップをこの名前で読み込みます。`);
+  add("system", ui.syncSet(syncName));
   if (romId && romBytes) {
     const mapCfg = resolveMapConfig(romName, romId);
     await mapEngine.initForRom(getSyncScopeKey(romId), mapCfg.path, mapCfg.enable);
@@ -2118,17 +2288,18 @@ syncSaveBtn?.addEventListener("click", async () => {
     const restored = await autoRestoreFromLatest(romBytes);
     if (!restored) {
       await autoPersistCurrentState({ captureVm: true });
-      add("system", "この同期名には既存データがないため、現在の状態で新規保存しました。");
+      add("system", ui.syncNewSave);
     }
   }
   setSettingsOpen(false);
 });
 
 syncClearBtn?.addEventListener("click", () => {
+  const ui = getActiveUi();
   syncName = "";
   if (syncNameInput) syncNameInput.value = "";
   localStorage.removeItem(SYNC_NAME_STORAGE);
-  add("system", "同期名を解除しました。");
+  add("system", ui.syncCleared);
   setSettingsOpen(false);
 });
 
@@ -2192,15 +2363,16 @@ form.addEventListener("submit", async (e) => {
   const sm = t.match(/^(?:同期|sync)(?:\s+|[:：]\s*)(.+)$/i);
   if (sm) {
     add("user", t);
+    const ui = getActiveUi();
     const nextName = sm[1].trim();
     if (nextName.length < 4 || /^(off|なし|解除)$/i.test(nextName)) {
       syncName = "";
       localStorage.removeItem(SYNC_NAME_STORAGE);
-      add("system", "同期名を解除しました。");
+      add("system", ui.syncCleared);
     } else {
       syncName = nextName;
       localStorage.setItem(SYNC_NAME_STORAGE, syncName);
-      add("system", `同期名を「${syncName}」に設定しました。データとマップをこの名前で読み込みます。`);
+      add("system", ui.syncSet(syncName));
       if (romId && romBytes) {
         const mapCfg = resolveMapConfig(romName, romId);
         await mapEngine.initForRom(getSyncScopeKey(romId), mapCfg.path, mapCfg.enable);
@@ -2208,7 +2380,7 @@ form.addEventListener("submit", async (e) => {
         const restored = await autoRestoreFromLatest(romBytes);
         if (!restored) {
           await autoPersistCurrentState({ captureVm: true });
-          add("system", "この同期名には既存データがないため、現在の状態で新規保存しました。");
+          add("system", ui.syncNewSave);
         }
       }
     }
@@ -2308,19 +2480,19 @@ form.addEventListener("submit", async (e) => {
     const cmd = waitingConfirm && /^(?:y|yes|n|no|はい|いいえ)$/i.test(t)
       ? (/^(?:n|no|いいえ)$/i.test(t) ? "n" : "y")
       : /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) && !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t)
-      ? t
-      : (await gem(
-          [
-            "Convert the user's input into ONE valid Infocom Zork trilogy (Zork I / II / III) parser command in lowercase English.",
-            "Output ONLY the command text (no quotes, no explanations, no punctuation).",
-            "Follow Infocom Zork parser rules strictly:",
-            "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
-            "- To look inside an object, use 'look in <object>'.",
-            "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
-            "- For movement, use short directions: n, s, e, w, ne, nw, se, sw, u, d."
-          ].join("\n"),
-          t
-        )).replace(/["'`]/g, "").trim();
+        ? t
+        : (await gem(
+            [
+              "Convert the user's input into ONE valid Infocom Zork trilogy (Zork I / II / III) parser command in lowercase English.",
+              "Output ONLY the command text (no quotes, no explanations, no punctuation).",
+              "Follow Infocom Zork parser rules strictly:",
+              "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
+              "- To look inside an object, use 'look in <object>'.",
+              "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
+              "- For movement, use short directions: n, s, e, w, ne, nw, se, sw, u, d."
+            ].join("\n"),
+            t
+          )).replace(/["'`]/g, "").trim();
 
     add("cmd", `> ${cmd}`);
 
@@ -2392,7 +2564,7 @@ form.addEventListener("submit", async (e) => {
       const lookRaw = (lookTr.output || "").trim();
       const normalizeForCompare = (s) =>
         String(s || "")
-          .replace(/^>\s*/gm, "")
+          .replace(/^\>\s*/gm, "")
           .replace(/\s+/g, " ")
           .trim()
           .toLowerCase();
