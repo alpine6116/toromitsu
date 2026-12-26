@@ -1,11 +1,102 @@
+function base64ToUint8Array(base64) {
+  const bin = atob(base64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function uint8ArrayToBase64(bytes) {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function sanitizeKeyPart(v, fallback = "unknown") {
+  const s = String(v || fallback).replace(/[^a-zA-Z0-9._-]/g, "_");
+  return s.slice(0, 80) || fallback;
+}
+
+function parseDataUrl(dataUrl) {
+  const m = String(dataUrl || "").match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!m) return null;
+  return { mime: m[1], base64: m[2] };
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    // --- 画像生成API (/api/art) ---
+    // --- 画像生成 & R2 1-bit PNG キャッシュAPI (/api/art) ---
     if (url.pathname === "/api/art" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
-      const prompt = body && body.prompt;
+      const romId = sanitizeKeyPart(body?.romId, "default-rom");
+      const roomId = sanitizeKeyPart(body?.roomId, "start");
+      const styleVersion = sanitizeKeyPart(body?.styleVersion, "v18-1bit-osr-darksky-512");
+      const bypassCache = Boolean(body?.bypassCache);
+      const objectKey = `art/${romId}/${roomId}/${styleVersion}.png`;
+
+      if (!env.ART_CACHE_R2) {
+        return Response.json(
+          { error: "R2 binding ART_CACHE_R2 is not configured" },
+          { status: 500 }
+        );
+      }
+
+      // 1. クライアントで 1-bit PNG 化した画像を R2 へ保存
+      if (body?.saveDataUrl) {
+        const parsed = parseDataUrl(body.saveDataUrl);
+        if (!parsed) {
+          return Response.json({ error: "Invalid saveDataUrl" }, { status: 400 });
+        }
+        try {
+          const bytes = base64ToUint8Array(parsed.base64);
+          await env.ART_CACHE_R2.put(objectKey, bytes, {
+            httpMetadata: { contentType: parsed.mime || "image/png" },
+            customMetadata: {
+              romId,
+              roomId,
+              styleVersion,
+              format: "1bit-png",
+              updatedAt: new Date().toISOString()
+            }
+          });
+          return Response.json({ ok: true, saved: true, key: objectKey });
+        } catch (err) {
+          return Response.json(
+            { error: (err && err.message) || "R2 put failed" },
+            { status: 500 }
+          );
+        }
+      }
+
+      // 2. R2 キャッシュ参照（bypassCache=true のときはスキップ）
+      if (!bypassCache) {
+        try {
+          const cachedObj = await env.ART_CACHE_R2.get(objectKey);
+          if (cachedObj) {
+            const bytes = new Uint8Array(await cachedObj.arrayBuffer());
+            const mime = cachedObj.httpMetadata?.contentType || "image/png";
+            return Response.json({
+              dataUrl: `data:${mime};base64,${uint8ArrayToBase64(bytes)}`,
+              cached: true,
+              is1Bit: true,
+              source: "r2",
+              key: objectKey
+            });
+          }
+        } catch (err) {
+          return Response.json(
+            { error: (err && err.message) || "R2 get failed" },
+            { status: 500 }
+          );
+        }
+      }
+
+      // 3. キャッシュミス時のみ Workers AI で生成
+      const prompt = String(body?.prompt || "").trim();
       if (!prompt) {
         return Response.json({ error: "Missing prompt" }, { status: 400 });
       }
@@ -13,7 +104,7 @@ export default {
       try {
         const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
           prompt,
-          steps: 4,
+          steps: 4
         });
         const dataUrl = result && result.image
           ? `data:image/png;base64,${result.image}`
@@ -21,7 +112,16 @@ export default {
         if (!dataUrl) {
           return Response.json({ error: "No image returned" }, { status: 502 });
         }
-        return Response.json({ dataUrl });
+        if (ctx?.waitUntil) {
+          ctx.waitUntil(Promise.resolve());
+        }
+        return Response.json({
+          dataUrl,
+          cached: false,
+          is1Bit: false,
+          source: "workers-ai",
+          key: objectKey
+        });
       } catch (err) {
         return Response.json(
           { error: (err && err.message) || "AI run failed" },
@@ -75,11 +175,6 @@ export default {
         };
         await env.Z_SYNC.put(kvKey, JSON.stringify(payload));
         return Response.json({ ok: true, updatedAt: payload.updatedAt });
-      }
-
-      if (request.method === "DELETE") {
-        await env.Z_SYNC.delete(kvKey);
-        return Response.json({ ok: true, deleted: true });
       }
 
       return new Response("Method Not Allowed", { status: 405 });
