@@ -710,7 +710,7 @@ function buildEnglishHelpBase() {
     "- gemini [question]: Chat with Gemini without advancing the game",
     "- lang [code/auto]: Change translation language (current: {lang})",
     "- map / hide map: Toggle map panel",
-    "- art / regen art: Show or regenerate scene illustration",
+    "- art: Show scene illustration",
     "- map analysis: Show graph vs reference map report",
     "",
     "[Basic Zork Commands]",
@@ -871,7 +871,7 @@ async function buildHelpText() {
       "- 제미나이 [질문] (gemini [질문]): 턴을 진행하지 않고 Gemini와 대화",
       "- 언어 [언어/auto] (lang [code/auto]): 번역 언어 변경 (현재: " + langLabel + ")",
       "- 지도 / 지도 숨기기 (map / hide map): 지도 표시 전환",
-      "- 그림 / 그림 재생성 (art / regen art): 삽화 표시/재생성",
+      "- 그림 (art): 삽화 표시",
       "- 맵 분석 (map analysis): 그래프와 참조 맵 비교",
       "",
       "[기본 영어 명령]",
@@ -889,7 +889,7 @@ async function buildHelpText() {
       "- Gemini [问题]: 不推进回合直接咨询 Gemini",
       "- 语言 [语言/auto] (lang [code/auto]): 切换翻译语言（当前: " + langLabel + "）",
       "- 地图 / 隐藏地图 (map / hide map): 切换地图显示",
-      "- 插图 / 重新生成插图 (art / regen art): 显示或重新生成插图",
+      "- 插图 (art): 显示插图",
       "- 地图分析 (map analysis): 显示图谱与参考地图对比",
       "",
       "[基础 Zork 命令]",
@@ -917,7 +917,7 @@ async function buildHelpText() {
     "・ジェミニ [質問]：VMを進めずにGeminiへ相談・雑談",
     "・言語 [言語名/auto]：翻訳言語を変更（現在: " + langLabel + "）",
     "・地図 / 地図を隠す（map / hide map）：探索マップの表示切替",
-    "・絵を見る / 絵を再生成（art / regen art）：現在の場面の挿絵を表示／再取得",
+    "・絵を見る（art）：現在の場面の挿絵を表示",
     "・マップ解析（map analysis）：実測グラフと参照マップの差分を表示",
     "",
     "【基本的な英語コマンド（そのまま入力OK）】",
@@ -1133,17 +1133,40 @@ function sanitizeArtSubject(rawSubject) {
     .trim();
 }
 
-async function requestArtDataUrl(prompt) {
+async function requestArtDataUrl(prompt, meta = {}) {
   const res = await fetch("/api/art", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt })
+    body: JSON.stringify({
+      prompt,
+      romId: meta.romId || romId || "unknown",
+      roomId: meta.roomId || roomId || "unknown",
+      styleVersion: ART_STYLE_VERSION,
+      bypassCache: Boolean(meta.forceRegen)
+    })
   });
   const j = await res.json();
   if (!res.ok || !j.dataUrl) {
     throw new Error(j.error || `HTTP ${res.status}`);
   }
-  return j.dataUrl;
+  return { dataUrl: j.dataUrl, is1Bit: Boolean(j.is1Bit) };
+}
+
+async function saveArtToR2(dataUrl, meta = {}) {
+  try {
+    await fetch("/api/art", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        saveDataUrl: dataUrl,
+        romId: meta.romId || romId || "unknown",
+        roomId: meta.roomId || roomId || "unknown",
+        styleVersion: ART_STYLE_VERSION
+      })
+    });
+  } catch {
+    // キャッシュ保存失敗時は表示を優先
+  }
 }
 
 async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {}) {
@@ -1184,10 +1207,11 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
         ].join(" ");
 
     const primaryPrompt = `${stylePrompt} Scene: ${subj}`;
+    const artMeta = { romId, roomId: targetRoomId, forceRegen };
 
-    let dataUrl;
+    let artResult;
     try {
-      dataUrl = await requestArtDataUrl(primaryPrompt);
+      artResult = await requestArtDataUrl(primaryPrompt, artMeta);
     } catch (firstErr) {
       const msg = String(firstErr?.message || "");
       if (!/8007|NSFW/i.test(msg)) throw firstErr;
@@ -1196,12 +1220,18 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
         noPeopleClause,
         targetRoomName
       ].join(" ");
-      dataUrl = await requestArtDataUrl(fallbackPrompt);
+      artResult = await requestArtDataUrl(fallbackPrompt, artMeta);
     }
 
     ld.remove();
 
-    const bwDataUrl = await binarizeTo1Bit(dataUrl);
+    const bwDataUrl = artResult.is1Bit
+      ? artResult.dataUrl
+      : await binarizeTo1Bit(artResult.dataUrl);
+
+    if (!artResult.is1Bit && romId && targetRoomId) {
+      await saveArtToR2(bwDataUrl, artMeta);
+    }
     if (romId && targetRoomId) {
       await setCachedArt(romId, targetRoomId, bwDataUrl, ART_STYLE_VERSION);
     }
