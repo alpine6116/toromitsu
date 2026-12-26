@@ -54,7 +54,7 @@ const mapEngine = new MapEngine({
   statusEl: document.getElementById("map-status")
 });
 
-/* --- マップの拡大縮小（スマホ: ピンチ / PC: トラックパッドピンチ・Ctrl+ホイール）＋右上リセットアイコン --- */
+/* --- マップの拡大縮小・パン（スマホ: ピンチ / PC: ホイール拡大縮小・ドラッグスクロール）＋右上リセットアイコン --- */
 let mapZoom = 1;
 const MAP_ZOOM_MIN = 0.4;
 const MAP_ZOOM_MAX = 3.0;
@@ -153,17 +153,99 @@ function ensureMapZoomControls() {
   if (!target || target.dataset.zoomBound === "1") return;
   target.dataset.zoomBound = "1";
 
+  // Windowsマウス対応: ホイールで拡大縮小（Ctrl+ホイールもそのまま対応）
   target.addEventListener(
     "wheel",
     (e) => {
-      if (e.ctrlKey) {
-        e.preventDefault();
-        const factor = Math.exp(-e.deltaY * 0.01);
-        mapZoom = clampZoom(mapZoom * factor);
-        applyMapZoom(true);
-      }
+      e.preventDefault();
+      const prevZoom = mapZoom;
+      const factor = Math.exp(-e.deltaY * 0.0025);
+      const nextZoom = clampZoom(prevZoom * factor);
+      if (nextZoom === prevZoom) return;
+
+      const rect = target.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const ratio = nextZoom / prevZoom;
+
+      mapZoom = nextZoom;
+      applyMapZoom(false);
+
+      target.scrollLeft = (target.scrollLeft + px) * ratio - px;
+      target.scrollTop = (target.scrollTop + py) * ratio - py;
     },
     { passive: false }
+  );
+
+  // Windowsマウス対応: 左/中ボタンドラッグでスクロール（ノードクリックと両立）
+  let isDragging = false;
+  let dragMoved = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let startScrollLeft = 0;
+  let startScrollTop = 0;
+  let suppressClickOnce = false;
+
+  target.style.cursor = "grab";
+
+  target.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse") return;
+    if (e.button !== 0 && e.button !== 1) return;
+    if (e.target.closest("#map-zoom-reset-btn")) return;
+
+    isDragging = true;
+    dragMoved = false;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    startScrollLeft = target.scrollLeft;
+    startScrollTop = target.scrollTop;
+    target.setPointerCapture?.(e.pointerId);
+    target.style.cursor = "grabbing";
+    target.style.userSelect = "none";
+  });
+
+  target.addEventListener("pointermove", (e) => {
+    if (!isDragging || e.pointerType !== "mouse") return;
+    const dx = e.clientX - dragStartX;
+    const dy = e.clientY - dragStartY;
+    if (!dragMoved && Math.hypot(dx, dy) > 4) {
+      dragMoved = true;
+    }
+    if (dragMoved) {
+      target.scrollLeft = startScrollLeft - dx;
+      target.scrollTop = startScrollTop - dy;
+    }
+  });
+
+  const finishDrag = (e) => {
+    if (!isDragging) return;
+    isDragging = false;
+    target.style.cursor = "grab";
+    target.style.userSelect = "";
+    if (e && target.hasPointerCapture?.(e.pointerId)) {
+      target.releasePointerCapture(e.pointerId);
+    }
+    if (dragMoved) {
+      suppressClickOnce = true;
+      setTimeout(() => {
+        suppressClickOnce = false;
+      }, 0);
+    }
+  };
+
+  target.addEventListener("pointerup", finishDrag);
+  target.addEventListener("pointercancel", finishDrag);
+
+  target.addEventListener(
+    "click",
+    (e) => {
+      if (suppressClickOnce) {
+        e.preventDefault();
+        e.stopPropagation();
+        suppressClickOnce = false;
+      }
+    },
+    true
   );
 
   let gestureStartZoom = 1;
