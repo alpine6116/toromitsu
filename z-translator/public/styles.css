@@ -83,7 +83,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 11px;
-  max-width: 920px;
+  max-width: 750px;
   width: 100%;
   margin: 0 auto;
 }
@@ -177,7 +177,7 @@ body {
   display: flex;
   align-items: center;
   padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  max-width: 920px;
+  max-width: 750px;
   width: 100%;
   margin: 0 auto;
   background: var(--bg);
@@ -492,7 +492,7 @@ button.danger:hover,
 #map-panel {
   order: -1;
   width: 100%;
-  max-width: 920px;
+  max-width: 750px;
   margin: 0 auto;
   height: 34dvh;
   max-height: 300px;
@@ -541,7 +541,7 @@ button.danger:hover,
   position: relative;
 }
 
-/* PC表示：上部に広めの地図パネル、下部にチャット欄（幅は920pxで統一） */
+/* PC表示：上部に広めの地図パネル、下部にチャット欄（幅は750pxで統一） */
 @media (min-width: 901px) {
   #chat-box {
     padding: 18px 20px 28px;
