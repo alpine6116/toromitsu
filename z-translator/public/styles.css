@@ -537,9 +537,9 @@ button.danger:hover,
 
   #settings-panel {
     left: auto;
-    right: 16px;
+    right: max(16px, calc((100vw - 750px) / 2 + 16px));
     bottom: 72px;
-    width: 420px;
+    width: min(420px, calc(750px - 32px));
   }
 
   #map-panel {
@@ -553,3 +553,4 @@ button.danger:hover,
     display: none;
   }
 }
+```[cite: 7]
