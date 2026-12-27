@@ -1134,6 +1134,10 @@ function isConfirmPrompt(text) {
   );
 }
 
+function isPitchBlackOutput(text) {
+  return /\bit is pitch black\b|\bmoved into a dark place\b/i.test(String(text || ""));
+}
+
 function isMovementCmd(cmd) {
   return /^(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|northeast|northwest|southeast|southwest|up|down|enter(?:\s+.+)?|exit(?:\s+.+)?|go\s+(?:n|s|e|w|ne|nw|se|sw|u|d|in|out|north|south|east|west|up|down|through\s+.+)|climb\s+.+)$/i.test(
     (cmd || "").trim()
@@ -1145,6 +1149,7 @@ function isLookCmd(cmd) {
 }
 
 function extractRoomFromVmOutput(raw, cmd, fallbackRoom) {
+  if (isPitchBlackOutput(raw)) return "Pitch Black";
   if (!isMovementCmd(cmd) && !isLookCmd(cmd)) return fallbackRoom;
   const firstLine = (raw || "")
     .replace(/^\>\s*/gm, "")
@@ -1301,7 +1306,7 @@ async function requestArtDataUrl(prompt, meta = {}) {
       romId: meta.romId || romId || "unknown",
       roomId: meta.roomId || roomId || "unknown",
       styleVersion: ART_STYLE_VERSION,
-      bypassCache: Boolean(meta.forceRegen)
+      bypassCache: Boolean(meta.forceRegen || meta.skipCache)
     })
   });
   const j = await res.json();
@@ -1328,8 +1333,11 @@ async function saveArtToR2(dataUrl, meta = {}) {
   }
 }
 
-async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {}) {
-  if (!forceRegen && romId && targetRoomId) {
+async function art(s, targetRoomId, targetRoomName, { forceRegen = false, skipCache = false } = {}) {
+  const pitchBlack = isPitchBlackOutput(s) || targetRoomId === "pitch-black";
+  const effectiveCacheBypass = forceRegen || skipCache || pitchBlack;
+
+  if (!effectiveCacheBypass && romId && targetRoomId) {
     const cached = await getCachedArt(romId, targetRoomId, ART_STYLE_VERSION);
     if (cached) {
       add("image", cached);
@@ -1341,11 +1349,14 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
   const ld = add("system", ui.drawingArt);
   try {
     const desc = (s || "").replace(/\s+/g, " ").trim();
-    const hint = mapEngine.getArtHint(targetRoomId);
-    const rawSubj = hint?.subject || `${targetRoomName}. ${desc.slice(0, 180)}`;
+    const hint = pitchBlack ? null : mapEngine.getArtHint(targetRoomId);
+    const rawSubj = pitchBlack
+      ? "Pitch black darkness, faint glowing eyes of a unseen grue lurking in total shadow, minimal ink."
+      : hint?.subject || `${targetRoomName}. ${desc.slice(0, 180)}`;
     const subj = sanitizeArtSubject(rawSubj);
 
     const isOutdoor =
+      !pitchBlack &&
       /\b(?:west of house|north of house|south of house|behind house|barrow|gazebo|garden|lawn|meadow|forest|clearing|woods|trees|path|trail|canyon|cliff|ledge|ridge|volcano|crater|ocean|sea|shore|beach|coast|lake|river|stream|waterfall|bridge|chasm|vista|sky|sunlight|moonlight|outdoor)\b/i.test(
         `${targetRoomName} ${desc}`
       );
@@ -1366,7 +1377,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
         ].join(" ");
 
     const primaryPrompt = `${stylePrompt} Scene: ${subj}`;
-    const artMeta = { romId, roomId: targetRoomId, forceRegen };
+    const artMeta = { romId, roomId: targetRoomId, forceRegen, skipCache: effectiveCacheBypass };
 
     let artResult;
     try {
@@ -1377,7 +1388,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
       const fallbackPrompt = [
         "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows.",
         noPeopleClause,
-        targetRoomName
+        pitchBlack ? "Pitch black darkness" : targetRoomName
       ].join(" ");
       artResult = await requestArtDataUrl(fallbackPrompt, artMeta);
     }
@@ -1388,11 +1399,13 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false } = {})
       ? artResult.dataUrl
       : await binarizeTo1Bit(artResult.dataUrl);
 
-    if (!artResult.is1Bit && romId && targetRoomId) {
-      await saveArtToR2(bwDataUrl, artMeta);
-    }
-    if (romId && targetRoomId) {
-      await setCachedArt(romId, targetRoomId, bwDataUrl, ART_STYLE_VERSION);
+    if (!pitchBlack) {
+      if (!artResult.is1Bit && romId && targetRoomId) {
+        await saveArtToR2(bwDataUrl, artMeta);
+      }
+      if (romId && targetRoomId) {
+        await setCachedArt(romId, targetRoomId, bwDataUrl, ART_STYLE_VERSION);
+      }
     }
     add("image", bwDataUrl);
   } catch (e) {
@@ -2527,13 +2540,16 @@ form.addEventListener("submit", async (e) => {
     }
 
     const prevRoomId = roomId;
+    const pitchBlack = isPitchBlackOutput(raw);
     const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
     const prevVisitCount = mapEngine.visited?.[candidateRoom?.toLowerCase().replace(/[^a-z0-9]+/g, "-")]?.visitCount || 0;
     const wasVisitedBefore = Boolean(mapEngine.visited) && Object.values(mapEngine.visited).some(
       (r) => r && r.name && r.name.toLowerCase() === String(candidateRoom || "").toLowerCase() && (r.visitCount || 0) >= 1
     );
 
-    const moveRes = await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
+    const moveRes = pitchBlack
+      ? { roomId: "pitch-black", roomName: "Pitch Black", moved: false }
+      : await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
 
     if (moveRes.roomId) {
       roomId = moveRes.roomId;
@@ -2542,9 +2558,9 @@ form.addEventListener("submit", async (e) => {
     scene = raw;
 
     const currentVisitCount = mapEngine.visited?.[roomId]?.visitCount || prevVisitCount;
-    const isFirstVisit = !wasVisitedBefore && currentVisitCount <= 1;
+    const isFirstVisit = !pitchBlack && !wasVisitedBefore && currentVisitCount <= 1;
 
-    const movedRoom = Boolean(moveRes.moved) || (isMovementCmd(cmd) && roomId !== prevRoomId);
+    const movedRoom = !pitchBlack && (Boolean(moveRes.moved) || (isMovementCmd(cmd) && roomId !== prevRoomId));
     const showRoomHeader = movedRoom || isLookCmd(cmd);
     const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
     ld.remove();
@@ -2553,7 +2569,7 @@ form.addEventListener("submit", async (e) => {
       artMode === "on" ||
       (artMode === "auto" && (isLookCmd(cmd) || (movedRoom && isFirstVisit)));
     if (shouldShowArt) {
-      await showArtWithPause(raw, roomId, roomName);
+      await showArtWithPause(raw, roomId, roomName, { skipCache: pitchBlack });
     }
 
     add("ai", formatted);
