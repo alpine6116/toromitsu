@@ -494,8 +494,8 @@ button.danger:hover,
   width: 100%;
   max-width: 750px;
   margin: 0 auto;
-  height: 30.6dvh;
-  max-height: 270px;
+  height: 27.5dvh;
+  max-height: 243px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
   display: flex;
@@ -543,8 +543,8 @@ button.danger:hover,
   }
 
   #map-panel {
-    height: 32.4dvh;
-    max-height: 342px;
+    height: 29.2dvh;
+    max-height: 308px;
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
   }
