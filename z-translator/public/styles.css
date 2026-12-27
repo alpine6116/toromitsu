@@ -1,78 +1,49 @@
 :root {
   --bg: #0f1115;
-  --panel: #171a21;
-  --card: #1d212b;
-  --border: #2c3240;
-  --text: #e8eaed;
-  --muted: #9aa0a6;
-  --accent: #e8eaed;
-  --danger: #9aa0a6;
-  color-scheme: dark;
+  --panel: #151820;
+  --surface: #1b1f29;
+  --border: #2a3040;
+  --text: #e8ecf2;
+  --muted: #98a2b3;
+  --accent: #6ea8fe;
+  --danger: #ff6b6b;
 }
 
 * {
   box-sizing: border-box;
-  scrollbar-width: thin;
-  scrollbar-color: #262a33 #0c0d10;
-}
-
-*::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-*::-webkit-scrollbar-track {
-  background: #0c0d10;
-}
-
-*::-webkit-scrollbar-thumb {
-  background: #262a33;
-  border: 2px solid #0c0d10;
-  border-radius: 999px;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background: #3a404d;
-}
-
-*::-webkit-scrollbar-corner {
-  background: #0c0d10;
-}
-
-html {
-  filter: grayscale(100%) contrast(1.04);
-  -webkit-text-size-adjust: 100%;
 }
 
 html,
 body {
   margin: 0;
   padding: 0;
+  width: 100%;
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  line-height: 1.55;
+  overflow: hidden;
 }
 
-.hidden {
-  display: none !important;
-}
-
-/* スマホ・PC共通：上部に地図、下部にチャット欄 */
 #app {
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  max-width: 750px;
+  width: 100%;
+  margin: 0 auto;
   overflow: hidden;
+  background: var(--bg);
 }
 
 #chat-panel {
-  position: relative;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
   min-height: 0;
+  position: relative;
+  overflow: hidden;
 }
 
 #chat-box {
@@ -83,49 +54,51 @@ body {
   display: flex;
   flex-direction: column;
   gap: 11px;
-  max-width: 920px;
+  max-width: 750px;
   width: 100%;
   margin: 0 auto;
 }
 
+/* メッセージ表示 */
 .msg {
+  padding: 10px 12px;
+  border-radius: 8px;
   white-space: pre-wrap;
   word-break: break-word;
-  line-height: 1.65;
-  font-size: 0.96rem;
-}
-
-.msg.user {
-  align-self: flex-end;
-  background: #24272e;
-  border: 1px solid #3a3f4a;
-  border-radius: 14px;
-  padding: 9px 14px;
-  max-width: 85%;
+  font-size: 0.95rem;
 }
 
 .msg.ai {
-  align-self: flex-start;
-  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  align-self: stretch;
+}
+
+.msg.user {
+  background: #1f2a3d;
+  border: 1px solid #2e405e;
+  align-self: flex-end;
+  max-width: 85%;
 }
 
 .msg.cmd {
-  color: #cfd3da;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.86rem;
+  background: transparent;
+  color: var(--accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  padding: 2px 6px;
 }
 
 .msg.system {
+  background: transparent;
   color: var(--muted);
-  font-size: 0.86rem;
-  text-align: center;
+  font-size: 0.84rem;
+  padding: 4px 6px;
 }
 
 .msg.help {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px 14px;
   font-size: 0.88rem;
 }
 
@@ -133,23 +106,24 @@ body {
   display: block;
   width: 100%;
   max-width: 512px;
-  border-radius: 12px;
+  height: auto;
+  margin: 4px auto;
+  border-radius: 6px;
   border: 1px solid var(--border);
-  background: #0b0d10;
-  filter: grayscale(100%) contrast(1.5);
+  background: #000;
+  image-rendering: pixelated;
 }
 
+/* セットアップカード */
 .setup-card {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 10px;
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: 560px;
-  width: 100%;
-  margin: 8px auto;
+  margin: 8px 0;
 }
 
 .setup-card .field {
@@ -159,25 +133,66 @@ body {
 }
 
 .setup-card label {
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
-.setup-card input[type="password"],
-.setup-card input[type="text"] {
-  background: var(--card);
-  color: var(--text);
+/* フォーム要素 */
+input[type="text"],
+input[type="password"],
+select {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 6px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 1rem;
+  background: #0d0f13;
+  color: var(--text);
+  font-size: 0.94rem;
+  outline: none;
 }
 
+input[type="text"]:focus,
+input[type="password"]:focus,
+select:focus {
+  border-color: var(--accent);
+}
+
+button {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 7px 12px;
+  border-radius: 6px;
+  font-size: 0.86rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:hover {
+  background: #232836;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.danger {
+  color: var(--danger);
+  border-color: rgba(255, 107, 107, 0.35);
+}
+
+button.danger:hover {
+  background: rgba(255, 107, 107, 0.12);
+}
+
+/* 下部入力バー */
 #input-bar {
   display: flex;
   align-items: center;
   padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  max-width: 920px;
+  max-width: 750px;
   width: 100%;
   margin: 0 auto;
   background: var(--bg);
@@ -187,86 +202,41 @@ body {
 #input-wrap {
   display: flex;
   align-items: center;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 2px 6px 2px 16px;
-  transition: border-color 0.15s ease;
-}
-
-#input-wrap:focus-within {
-  border-color: #9aa0a6;
+  gap: 8px;
+  width: 100%;
 }
 
 #user-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 40px;
-  background: transparent;
-  color: var(--text);
-  border: none;
-  padding: 8px 8px 8px 0;
-  font-size: 1rem;
-  outline: none;
 }
 
 #settings-btn {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 38px;
-  min-width: 38px;
   height: 38px;
-  min-height: 38px;
   padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  flex: 0 0 38px;
-  line-height: 1;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 
-#settings-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
-}
-
-#settings-btn:active {
-  transform: scale(0.95);
-}
-
-#settings-btn svg {
-  display: block;
-  width: 20px;
-  height: 20px;
-  min-width: 20px;
-  min-height: 20px;
-  flex-shrink: 0;
-}
-
+/* 設定パネル */
 #settings-panel {
   position: absolute;
   right: 12px;
-  left: 12px;
-  bottom: 70px;
-  width: auto;
-  max-width: 440px;
-  margin-left: auto;
-  max-height: calc(100% - 92px);
+  bottom: 64px;
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100% - 80px);
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 14px calc(14px + env(safe-area-inset-bottom, 0px));
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
-  z-index: 30;
+  border-radius: 10px;
+  padding: 14px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .settings-header {
@@ -274,22 +244,14 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
 }
 
 .settings-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-top: 10px;
-  margin-top: 10px;
   border-top: 1px solid var(--border);
-}
-
-.settings-section:first-of-type {
-  border-top: none;
-  margin-top: 0;
-  padding-top: 0;
+  padding-top: 10px;
 }
 
 .settings-group {
@@ -299,45 +261,25 @@ body {
 }
 
 .settings-title {
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   color: var(--muted);
 }
 
 .radio-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
+  font-size: 0.9rem;
 }
 
 .radio-row label {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.radio-col {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.settings-section label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  font-size: 0.9rem;
+  gap: 4px;
   cursor: pointer;
 }
 
-.settings-section input[type="radio"] {
-  accent-color: #e8eaed;
-  margin: 0;
-  cursor: pointer;
-}
-
-/* 多言語対応：文字数に応じてボタン幅を自動拡張し、収まらなければ折り返す */
-.settings-actions,
-.settings-actions-3 {
+.settings-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -345,61 +287,12 @@ body {
 
 .settings-actions button {
   flex: 1 1 auto;
-  width: auto;
-  min-width: fit-content;
-  max-width: 100%;
-  min-height: 40px;
-  height: auto;
-  padding: 8px 12px;
-  font-size: 0.84rem;
-  line-height: 1.3;
-  white-space: normal;
-  word-break: break-word;
-  text-align: center;
 }
 
-/* SAVE & LOAD ボタンは単独行でも内容幅〜最大100%で自然に拡張 */
-#save-load-btn {
-  flex: 0 1 auto;
-  width: fit-content;
-  max-width: 100%;
-}
-
-button {
-  min-height: 40px;
-  height: auto;
-  background: var(--card);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 8px 12px;
-  font-size: 0.9rem;
-  line-height: 1.3;
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: #9aa0a6;
-}
-
-button:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 2px;
-}
-
-/* 「RESET」は控えめな実線枠・薄文字表示 */
-button.danger,
-#reset-btn {
-  background: transparent;
-  color: var(--muted);
-  border: 1px solid #3e4554;
-  font-weight: 400;
-}
-
-button.danger:hover,
-#reset-btn:hover {
-  color: var(--text);
-  border-color: #6b7280;
+.settings-actions-3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .sync-panel {
@@ -407,19 +300,14 @@ button.danger:hover,
   flex-direction: column;
   gap: 8px;
   padding: 10px;
-  border-radius: 10px;
-  background: var(--card);
+  border-radius: 8px;
+  background: var(--surface);
   border: 1px solid var(--border);
 }
 
-.sync-panel input[type="text"],
-.sync-panel select {
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 0.92rem;
+.sync-panel label {
+  font-size: 0.82rem;
+  color: var(--muted);
 }
 
 .sync-meta {
@@ -429,16 +317,12 @@ button.danger:hover,
 
 .sync-actions {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 6px;
 }
 
 .sync-actions button {
   flex: 1 1 auto;
-  min-width: fit-content;
-  max-width: 100%;
-  white-space: normal;
-  word-break: break-word;
 }
 
 .reset-confirm {
@@ -446,126 +330,85 @@ button.danger:hover,
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 10px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid #4a505c;
-  font-size: 0.86rem;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(255, 107, 107, 0.08);
+  border: 1px solid rgba(255, 107, 107, 0.25);
+  font-size: 0.84rem;
 }
 
-.reset-confirm span,
-#reset-confirm span {
+.reset-confirm span {
   flex: 1 1 100%;
-  color: var(--muted);
 }
 
-/* 確認ダイアログは「キャンセル」を目立たせ、「はい」は控えめ */
-#reset-yes-btn,
-#sync-delete-yes-btn {
-  background: transparent;
-  color: var(--muted);
-  border: 1px solid #3e4554;
-  font-weight: 400;
-}
-
-#reset-yes-btn:hover,
-#sync-delete-yes-btn:hover {
-  color: var(--text);
-  border-color: #6b7280;
-}
-
-#reset-no-btn,
-#sync-delete-no-btn {
-  background: #e8eaed;
-  color: #0f1115;
-  border: 1px solid #ffffff;
-  font-weight: 700;
-}
-
-#reset-no-btn:hover,
-#sync-delete-no-btn:hover {
-  background: #ffffff;
-  border-color: #ffffff;
-}
-
-/* マップ：スマホ・PCともにチャット欄の上＆同じ最大幅 */
+/* マップパネル */
 #map-panel {
-  order: -1;
-  width: 100%;
-  max-width: 920px;
-  margin: 0 auto;
-  height: 34dvh;
-  max-height: 300px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  flex: 0 0 38%;
+  min-height: 180px;
+  max-height: 360px;
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  background: #0b0d11;
+  position: relative;
+  overflow: hidden;
 }
 
 .map-header {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 10px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 48px 6px 12px;
   border-bottom: 1px solid var(--border);
-  font-size: 0.86rem;
+  background: var(--panel);
+  font-size: 0.82rem;
 }
 
 #map-status {
   color: var(--muted);
-  font-size: 0.74rem;
-  line-height: 1.35;
-  word-break: break-word;
-  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #map-viewport {
-  position: relative;
   flex: 1 1 auto;
-  min-height: 0;
   overflow: auto;
+  position: relative;
   -webkit-overflow-scrolling: touch;
-  background: #12151b;
+}
+
+#map-stage {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
 }
 
 #map-lines {
   position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 
 #map-canvas {
   position: relative;
+  width: 100%;
+  height: 100%;
 }
 
-/* PC表示：上部に広めの地図パネル、下部にチャット欄（幅は920pxで統一） */
-@media (min-width: 901px) {
-  #chat-box {
-    padding: 18px 20px 28px;
-    gap: 12px;
-  }
+.hidden {
+  display: none !important;
+}
 
-  #settings-panel {
-    left: auto;
-    right: 16px;
-    bottom: 72px;
-    width: 420px;
+@media (max-width: 600px) {
+  .msg {
+    font-size: 0.92rem;
   }
 
   #map-panel {
-    height: 36dvh;
-    max-height: 380px;
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
-  }
-
-  .map-header {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 20px;
+    flex: 0 0 34%;
+    min-height: 150px;
   }
 }
