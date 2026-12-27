@@ -885,9 +885,9 @@ async function ensureDynamicUi() {
         syncCleared: BUILTIN_UI.en.syncCleared,
         syncClearedWithHint: BUILTIN_UI.en.syncClearedWithHint,
         syncSetTemplate: 'Sync name set to "{name}". Loading data and map under this name.',
-        syncNewSave: BUILTIN_UI.en.syncNewSave,
-        syncDeleteNoRom: BUILTIN_UI.en.syncDeleteNoRom,
-        syncDeleteNoName: BUILTIN_UI.en.syncDeleteNoName,
+        syncNewSave: "No existing save for this sync name; saved current state as new.",
+        syncDeleteNoRom: "No ROM loaded; cannot identify KV data to delete.",
+        syncDeleteNoName: "No sync name set; cannot delete KV data.",
         syncDeletedTemplate: 'Deleted KV and local save data for sync name "{name}".',
         changeRom: BUILTIN_UI.en.changeRom,
         resetBtn: BUILTIN_UI.en.resetBtn,
@@ -1118,6 +1118,7 @@ function add(role, text) {
 }
 
 async function showArtWithPause(s, targetRoomId, targetRoomName, opts = {}) {
+  if (isPitchBlackOutput(s) || targetRoomId === "pitch-black") return;
   const beforeCount = box.querySelectorAll("img.scene-art").length;
   await art(s, targetRoomId, targetRoomName, opts);
   const imgs = box.querySelectorAll("img.scene-art");
@@ -1334,8 +1335,9 @@ async function saveArtToR2(dataUrl, meta = {}) {
 }
 
 async function art(s, targetRoomId, targetRoomName, { forceRegen = false, skipCache = false } = {}) {
-  const pitchBlack = isPitchBlackOutput(s) || targetRoomId === "pitch-black";
-  const effectiveCacheBypass = forceRegen || skipCache || pitchBlack;
+  if (isPitchBlackOutput(s) || targetRoomId === "pitch-black") return;
+
+  const effectiveCacheBypass = forceRegen || skipCache;
 
   if (!effectiveCacheBypass && romId && targetRoomId) {
     const cached = await getCachedArt(romId, targetRoomId, ART_STYLE_VERSION);
@@ -1349,14 +1351,11 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false, skipCa
   const ld = add("system", ui.drawingArt);
   try {
     const desc = (s || "").replace(/\s+/g, " ").trim();
-    const hint = pitchBlack ? null : mapEngine.getArtHint(targetRoomId);
-    const rawSubj = pitchBlack
-      ? "Pitch black darkness, faint glowing eyes of a unseen grue lurking in total shadow, minimal ink."
-      : hint?.subject || `${targetRoomName}. ${desc.slice(0, 180)}`;
+    const hint = mapEngine.getArtHint(targetRoomId);
+    const rawSubj = hint?.subject || `${targetRoomName}. ${desc.slice(0, 180)}`;
     const subj = sanitizeArtSubject(rawSubj);
 
     const isOutdoor =
-      !pitchBlack &&
       /\b(?:west of house|north of house|south of house|behind house|barrow|gazebo|garden|lawn|meadow|forest|clearing|woods|trees|path|trail|canyon|cliff|ledge|ridge|volcano|crater|ocean|sea|shore|beach|coast|lake|river|stream|waterfall|bridge|chasm|vista|sky|sunlight|moonlight|outdoor)\b/i.test(
         `${targetRoomName} ${desc}`
       );
@@ -1388,7 +1387,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false, skipCa
       const fallbackPrompt = [
         "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows.",
         noPeopleClause,
-        pitchBlack ? "Pitch black darkness" : targetRoomName
+        targetRoomName
       ].join(" ");
       artResult = await requestArtDataUrl(fallbackPrompt, artMeta);
     }
@@ -1399,13 +1398,11 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false, skipCa
       ? artResult.dataUrl
       : await binarizeTo1Bit(artResult.dataUrl);
 
-    if (!pitchBlack) {
-      if (!artResult.is1Bit && romId && targetRoomId) {
-        await saveArtToR2(bwDataUrl, artMeta);
-      }
-      if (romId && targetRoomId) {
-        await setCachedArt(romId, targetRoomId, bwDataUrl, ART_STYLE_VERSION);
-      }
+    if (!artResult.is1Bit && romId && targetRoomId) {
+      await saveArtToR2(bwDataUrl, artMeta);
+    }
+    if (romId && targetRoomId) {
+      await setCachedArt(romId, targetRoomId, bwDataUrl, ART_STYLE_VERSION);
     }
     add("image", bwDataUrl);
   } catch (e) {
@@ -1800,17 +1797,19 @@ async function restoreFromSlotData(bytes, slotData, label = null) {
   const lastAiIndex = recentHistory.findLastIndex(
     (hItem) => hItem && hItem.text && hItem.role !== "user" && hItem.role !== "cmd"
   );
+  const canShowRestoreArt =
+    artMode !== "off" && roomId && roomId !== "pitch-black" && !isPitchBlackOutput(scene);
 
   for (let i = 0; i < recentHistory.length; i++) {
     const hItem = recentHistory[i];
     if (!hItem || !hItem.text) continue;
-    if (i === lastAiIndex && artMode !== "off" && roomId) {
+    if (i === lastAiIndex && canShowRestoreArt) {
       await showArtWithPause(scene || roomName, roomId, roomName);
     }
     add(hItem.role === "user" ? "user" : hItem.role === "cmd" ? "cmd" : "ai", hItem.text);
   }
 
-  if (lastAiIndex === -1 && artMode !== "off" && roomId) {
+  if (lastAiIndex === -1 && canShowRestoreArt) {
     await showArtWithPause(scene || roomName, roomId, roomName);
   }
 
@@ -1862,17 +1861,19 @@ async function autoRestoreFromLatest(bytes) {
   const lastAiIndex = recentHistory.findLastIndex(
     (hItem) => hItem && hItem.text && hItem.role !== "user" && hItem.role !== "cmd"
   );
+  const canShowRestoreArt =
+    artMode !== "off" && roomId && roomId !== "pitch-black" && !isPitchBlackOutput(scene);
 
   for (let i = 0; i < recentHistory.length; i++) {
     const hItem = recentHistory[i];
     if (!hItem || !hItem.text) continue;
-    if (i === lastAiIndex && artMode !== "off" && roomId) {
+    if (i === lastAiIndex && canShowRestoreArt) {
       await showArtWithPause(scene || roomName, roomId, roomName);
     }
     add(hItem.role === "user" ? "user" : hItem.role === "cmd" ? "cmd" : "ai", hItem.text);
   }
 
-  if (lastAiIndex === -1 && artMode !== "off" && roomId) {
+  if (lastAiIndex === -1 && canShowRestoreArt) {
     await showArtWithPause(scene || roomName, roomId, roomName);
   }
 
@@ -2465,11 +2466,13 @@ form.addEventListener("submit", async (e) => {
   }
   if (t === "絵を見る" || t === "그림" || l === "art") {
     add("user", t);
+    if (roomId === "pitch-black" || isPitchBlackOutput(scene)) return;
     await showArtWithPause(scene, roomId, roomName, { forceRegen: false });
     return;
   }
   if (t === "絵を再生成" || t === "그림 재생성" || l === "regen art") {
     add("user", t);
+    if (roomId === "pitch-black" || isPitchBlackOutput(scene)) return;
     await showArtWithPause(scene, roomId, roomName, { forceRegen: true });
     return;
   }
@@ -2566,10 +2569,11 @@ form.addEventListener("submit", async (e) => {
     ld.remove();
 
     const shouldShowArt =
-      artMode === "on" ||
-      (artMode === "auto" && (isLookCmd(cmd) || (movedRoom && isFirstVisit)));
+      !pitchBlack &&
+      (artMode === "on" ||
+        (artMode === "auto" && (isLookCmd(cmd) || (movedRoom && isFirstVisit))));
     if (shouldShowArt) {
-      await showArtWithPause(raw, roomId, roomName, { skipCache: pitchBlack });
+      await showArtWithPause(raw, roomId, roomName, { skipCache: false });
     }
 
     add("ai", formatted);
