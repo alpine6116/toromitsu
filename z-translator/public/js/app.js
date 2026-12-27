@@ -1421,7 +1421,7 @@ async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
 
   const translated = (await gem(sys, cleanRaw)).trim();
   const parts = [];
-  if (showRoomHeader) {
+  if (showRaw) {
     parts.push(`${ui.origHeader}\n${cleanRaw}`);
   }
   parts.push(`${ui.transHeader}\n${translated}`);
