@@ -1890,7 +1890,7 @@ async function runDemoSequence(cmds, originalUserRequest, initialLoadingEl = nul
     if (!res.executed) break;
     transcript.push(`> ${stepCmd}\n${res.raw.slice(0, 300)}`);
     if (res.restarted || ended || !wait || isConfirmPrompt(scene)) break;
-    await sleep(350);
+    await sleep(1500);
   }
 
   if (transcript.length > 0) {
