@@ -1027,7 +1027,7 @@ async function buildHelpText() {
       "- 톱니바퀴 버튼 / 설정 (setting / settings / config): 설정 패널 열기",
       "- 도움말 (help / ?): 이 안내 표시",
       "- sync [이름] / sync off: 동기화 이름 설정/해제",
-      "- 제미나이 [질문] (gemini [질문]): 턴을 진행하지 않고 Gemini와 대화",
+      "- 제미나이 [질문] (gemini [질문]): 턴을 진행하지 않고 Gemini와 대화 (일반 질문도 자동 판별)",
       "- 언어 [언어/auto] (lang [code/auto]): 번역 언어 변경 (현재: " + langLabel + ")",
       "- 지도 / 지도 숨기기 (map / hide map): 지도 표시 전환",
       "- 그림 (art): 삽화 표시",
@@ -1045,7 +1045,7 @@ async function buildHelpText() {
       "- 右下齿轮按钮 / 设置 (setting / settings / config): 打开设置面板",
       "- 帮助 (help / ?): 显示此说明",
       "- sync [名称] / sync off: 设置或关闭同步名称",
-      "- Gemini [问题]: 不推进回合直接咨询 Gemini",
+      "- Gemini [问题]: 不推进回合直接咨询 Gemini（普通提问也会自动识别）",
       "- 语言 [语言/auto] (lang [code/auto]): 切换翻译语言（当前: " + langLabel + "）",
       "- 地图 / 隐藏地图 (map / hide map): 切换地图显示",
       "- 插图 (art): 显示插图",
@@ -1073,7 +1073,7 @@ async function buildHelpText() {
     "・右下の歯車ボタン / 設定（setting / settings / config）：設定パネルを開く",
     "・ヘルプ（help / ?）：この案内を表示",
     "・同期 [名前] / 同期 解除（sync [name] / sync off）：同期名の設定・解除（データとマップを完全分離）",
-    "・ジェミニ [質問]：VMを進めずにGeminiへ相談・雑談",
+    "・ジェミニ [質問]：VMを進めずにGeminiへ相談・雑談（呼びかけなしでも質問・雑談は自動判別）",
     "・言語 [言語名/auto]：翻訳言語を変更（現在: " + langLabel + "）",
     "・地図 / 地図を隠す（map / hide map）：探索マップの表示切替",
     "・絵を見る（art）：現在の場面の挿絵を表示",
@@ -2493,22 +2493,49 @@ form.addEventListener("submit", async (e) => {
   const ld = add("system", getActiveUi().running);
   try {
     const waitingConfirm = isConfirmPrompt(scene);
-    const cmd = waitingConfirm && /^(?:y|yes|n|no|はい|いいえ)$/i.test(t)
-      ? (/^(?:n|no|いいえ)$/i.test(t) ? "n" : "y")
-      : /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) && !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t)
-        ? t
-        : (await gem(
-            [
-              "Convert the user's input into ONE valid Infocom Zork trilogy (Zork I / II / III) parser command in lowercase English.",
-              "Output ONLY the command text (no quotes, no explanations, no punctuation).",
-              "Follow Infocom Zork parser rules strictly:",
-              "- To look at an object, ALWAYS use 'look at <object>' or 'examine <object>' (NEVER 'look <object>').",
-              "- To look inside an object, use 'look in <object>'.",
-              "- To take/get/open/close/read/enter/climb, use standard verb + noun (e.g. 'open window', 'enter window', 'read leaflet').",
-              "- For movement, use short directions: n, s, e, w, ne, nw, se, sw, u, d."
-            ].join("\n"),
-            t
-          )).replace(/["'`]/g, "").trim();
+    const isDirectEnglishCmd =
+      /^[a-zA-Z0-9\s,'".!?-]{1,24}$/.test(t) &&
+      !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t) &&
+      !/[?？]$/.test(t);
+
+    let cmd = null;
+    if (waitingConfirm && /^(?:y|yes|n|no|はい|いいえ)$/i.test(t)) {
+      cmd = /^(?:n|no|いいえ)$/i.test(t) ? "n" : "y";
+    } else if (isDirectEnglishCmd) {
+      cmd = t;
+    } else {
+      const ctx = recentHistory.slice(-4).map((h) => `${h.role}: ${h.text}`).join("\n");
+      const routed = await gem(
+        [
+          "You are a router and helpful guide for Infocom Zork trilogy (Zork I / II / III).",
+          "Decide whether the user's input is a GAME ACTION (command) or FREE CHAT / QUESTION (advice, hint, reaction, small talk).",
+          "",
+          "Rules:",
+          "- If it is a game action (move, look, examine, take, drop, open, close, read, enter, climb, inventory, score, etc.), output ONLY:",
+          "  CMD: <single lowercase English Zork parser command>",
+          "  Follow Zork parser rules: use 'look at <obj>' or 'examine <obj>' (never 'look <obj>'), 'look in <obj>', short dirs n/s/e/w/ne/nw/se/sw/u/d.",
+          "- If it is a question, hint request, opinion, confusion, or chat (do NOT advance the game), output ONLY:",
+          `  CHAT: <helpful, concise response strictly in ${getLangLabel()}>`,
+          `ROM: ${romName || "None"} / Room: ${roomName}`,
+          scene ? `Current scene: ${scene.slice(0, 240)}` : ""
+        ].filter(Boolean).join("\n"),
+        ctx ? `Recent history:\n${ctx}\n\nUser input: ${t}` : t
+      );
+
+      if (/^CHAT:\s*/i.test(routed)) {
+        const ans = routed.replace(/^CHAT:\s*/i, "").trim();
+        ld.remove();
+        add("ai", ans);
+        recentHistory.push({ role: "user", text: t }, { role: "ai", text: ans });
+        await autoPersistCurrentState({ captureVm: false });
+        return;
+      }
+
+      cmd = routed
+        .replace(/^CMD:\s*/i, "")
+        .replace(/["'`]/g, "")
+        .trim();
+    }
 
     add("cmd", `> ${cmd}`);
 
