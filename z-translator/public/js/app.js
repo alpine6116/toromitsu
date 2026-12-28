@@ -973,9 +973,6 @@ async function ensureDynamicUi() {
         displaySizeSection: BUILTIN_UI.en.displaySizeSection,
         fontSizeLabel: BUILTIN_UI.en.fontSizeLabel,
         artSizeLabel: BUILTIN_UI.en.artSizeLabel,
-        optArtAuto: "AUTO",
-        optArtOn: "ON",
-        optArtOff: "OFF",
         saveLoadBtn: BUILTIN_UI.en.saveLoadBtn,
         saveBtn: BUILTIN_UI.en.saveBtn,
         loadBtn: BUILTIN_UI.en.loadBtn,
@@ -1020,12 +1017,32 @@ async function ensureDynamicUi() {
         demoStartTemplate: "Running up to {n} demo steps...",
         helpTemplate: buildEnglishHelpBase()
       };
-      const raw = await gem(
-        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder, introTitle, introBullets, section headers, and helpTemplate. Keep {lang}, {slot}, {room}, {at}, {rom}, {label}, {name}, {n} placeholders intact. Keep Zork, Z-machine, and command tokens like n, s, e, w, look, inventory, score, open, close, read, examine, take, drop, sync intact. Return ONLY valid JSON with the exact same keys.`,
-        JSON.stringify(base)
-      );
-      const clean = raw.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
-      const parsed = JSON.parse(clean);
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{
+              text: `Translate ALL JSON string values naturally and strictly into ${getLangLabel()}. Keep JSON keys and {placeholders} intact. Return ONLY a valid JSON object.`
+            }]
+          },
+          contents: [{ role: "user", parts: [{ text: JSON.stringify(base) }] }],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 4096,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error((j.error && j.error.message) || `API ${res.status}`);
+      const raw = (j.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+      const match = raw.match(/\{[\s\S]*\}/);
+      if (!match) throw new Error("UI JSON parse failed");
+      const parsed = JSON.parse(match[0]);
+
       const fill = (tpl, vars) =>
         String(tpl || "").replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ""));
 
@@ -1035,9 +1052,9 @@ async function ensureDynamicUi() {
         optArtAuto: "AUTO",
         optArtOn: "ON",
         optArtOff: "OFF",
-        placeholder: parsed.placeholder || BUILTIN_UI.ja.placeholder,
-        introTitle: parsed.introTitle || BUILTIN_UI.ja.introTitle,
-        introBullets: Array.isArray(parsed.introBullets) ? parsed.introBullets : BUILTIN_UI.ja.introBullets,
+        placeholder: parsed.placeholder || BUILTIN_UI.en.placeholder,
+        introTitle: parsed.introTitle || BUILTIN_UI.en.introTitle,
+        introBullets: Array.isArray(parsed.introBullets) ? parsed.introBullets : BUILTIN_UI.en.introBullets,
         slotLabel: (n) => `Slot ${n}`,
         slotEmpty: (slot) => fill(parsed.slotEmptyTemplate || "{slot}: Empty", { slot }),
         savedToSlot: (slot, room, at) =>
@@ -1050,20 +1067,17 @@ async function ensureDynamicUi() {
             label,
             at: at || "saved"
           }),
-        syncSet: (name) =>
-          fill(parsed.syncSetTemplate || 'Sync name set to "{name}".', { name }),
-        syncDeleted: (name) =>
-          fill(parsed.syncDeletedTemplate || 'Deleted KV data for "{name}".', { name }),
+        syncSet: (name) => fill(parsed.syncSetTemplate || 'Sync name set to "{name}".', { name }),
+        syncDeleted: (name) => fill(parsed.syncDeletedTemplate || 'Deleted KV data for "{name}".', { name }),
         langChanged: (label) =>
           fill(parsed.langChangedTemplate || "Language changed (current: {lang})", { lang: label }),
-        demoStart: (n) =>
-          fill(parsed.demoStartTemplate || "Running up to {n} demo steps...", { n }),
+        demoStart: (n) => fill(parsed.demoStartTemplate || "Running up to {n} demo steps...", { n }),
         helpTemplate: parsed.helpTemplate || buildEnglishHelpBase()
       };
       dynamicUiCache.set(key, merged);
       applyUiToDom();
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn("ensureDynamicUi failed:", err);
     } finally {
       dynamicUiPending = null;
     }
@@ -2704,10 +2718,10 @@ form.addEventListener("submit", async (e) => {
     dynamicUiCache.delete(getLangKey());
     persistPrefs();
     applyUiToDom();
+    await ensureDynamicUi();
     if (settingsPanel && !settingsPanel.classList.contains("hidden")) {
       syncSettingsUi();
     }
-    await ensureDynamicUi();
     add("system", getActiveUi().langChanged(getLangLabel()));
     return;
   }
