@@ -15,6 +15,7 @@ import { MapEngine } from "./map.js";
 const MODEL = "gemini-3.5-flash-lite";
 const ART_STYLE_VERSION = "v18-1bit-osr-darksky-512";
 const ART_REVEAL_DELAY_MS = 300;
+const DEMO_MAX_STEPS = 3;
 const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
 const SYNC_NAME_STORAGE = "z_translator_sync_name_v1";
@@ -414,7 +415,8 @@ const BUILTIN_UI = {
     changeRomNotice: "新しいROMを選択してください（他ROMのデータは保持されます）。",
     langChanged: (label) => `翻訳言語を変更しました（現在: ${label}）`,
     origHeader: "【原文】",
-    transHeader: "【訳文】"
+    transHeader: "【訳文】",
+    demoStart: (n) => `お手本として最大 ${n} 手まで実際に動かします...`
   },
   ko: {
     placeholder: "예: 도움말 / 제미나이～ / 설정",
@@ -483,7 +485,8 @@ const BUILTIN_UI = {
     changeRomNotice: "새 ROM을 선택하세요 (다른 ROM 데이터는 유지됩니다).",
     langChanged: (label) => `번역 언어가 변경되었습니다 (현재: ${label})`,
     origHeader: "[원문]",
-    transHeader: "[번역]"
+    transHeader: "[번역]",
+    demoStart: (n) => `시범으로 최대 ${n}수까지 실제로 실행합니다...`
   },
   zh: {
     placeholder: "例：帮助 / Gemini～ / 设置",
@@ -552,7 +555,8 @@ const BUILTIN_UI = {
     changeRomNotice: "请选择新的 ROM 文件（其他 ROM 数据将保留）。",
     langChanged: (label) => `语言已更改（当前: ${label}）`,
     origHeader: "[原文]",
-    transHeader: "[译文]"
+    transHeader: "[译文]",
+    demoStart: (n) => `正在作为示范自动执行最多 ${n} 步...`
   },
   en: {
     placeholder: "e.g. help / gemini~ / setting",
@@ -621,7 +625,8 @@ const BUILTIN_UI = {
     changeRomNotice: "Select a new ROM file (other ROM data is preserved).",
     langChanged: (label) => `Language changed (current: ${label})`,
     origHeader: "[Original]",
-    transHeader: "[Translation]"
+    transHeader: "[Translation]",
+    demoStart: (n) => `Running up to ${n} demo steps...`
   }
 };
 
@@ -904,10 +909,11 @@ async function ensureDynamicUi() {
         langChangedTemplate: "Language changed (current: {lang})",
         origHeader: BUILTIN_UI.en.origHeader,
         transHeader: BUILTIN_UI.en.transHeader,
+        demoStartTemplate: "Running up to {n} demo steps...",
         helpTemplate: buildEnglishHelpBase()
       };
       const raw = await gem(
-        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder examples, section headers, and helpTemplate. Keep {lang}, {slot}, {room}, {at}, {rom}, {label}, {name} placeholders intact. Keep Zork command tokens like n, s, e, w, look, inventory, score, open, close, read, examine, take, drop, sync intact. Return ONLY valid JSON with the exact same keys.`,
+        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder examples, section headers, and helpTemplate. Keep {lang}, {slot}, {room}, {at}, {rom}, {label}, {name}, {n} placeholders intact. Keep Zork command tokens like n, s, e, w, look, inventory, score, open, close, read, examine, take, drop, sync intact. Return ONLY valid JSON with the exact same keys.`,
         JSON.stringify(base)
       );
       const clean = raw.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
@@ -940,6 +946,8 @@ async function ensureDynamicUi() {
           fill(parsed.syncDeletedTemplate || 'Deleted KV data for "{name}".', { name }),
         langChanged: (label) =>
           fill(parsed.langChangedTemplate || "Language changed (current: {lang})", { lang: label }),
+        demoStart: (n) =>
+          fill(parsed.demoStartTemplate || "Running up to {n} demo steps...", { n }),
         helpTemplate: parsed.helpTemplate || buildEnglishHelpBase()
       };
       dynamicUiCache.set(key, merged);
@@ -1759,6 +1767,153 @@ async function autoPersistCurrentState({ captureVm = true } = {}) {
   saveLastRomMeta({ romId, romName, savedAt });
 }
 
+/* --- 共通VMコマンド実行パイプライン（通常入力・お手本実行の共用） --- */
+async function executeGameCommand(cmd, { userText = null, waitingConfirm = false, isDemo = false, loadingEl = null } = {}) {
+  const cleanCmd = String(cmd || "").replace(/["'`]/g, "").trim();
+  if (!cleanCmd || !loaded || !wait || ended) return { executed: false, raw: "", restarted: false };
+
+  add("cmd", isDemo ? `> (demo) ${cleanCmd}` : `> ${cleanCmd}`);
+
+  wait = false;
+  const tr = advanceVm(cleanCmd);
+  const raw = (tr.output || "(No output)").trim();
+
+  const restartedNow =
+    waitingConfirm &&
+    cleanCmd === "y" &&
+    /\b(?:ZORK|Copyright|Infocom)\b/i.test(raw);
+
+  if (restartedNow) {
+    scene = raw;
+    recentHistory = [];
+    const startRoomName = extractInitialRoomName(raw, "Start");
+    const initialMove = await mapEngine.recordMove({
+      rawRoomName: startRoomName,
+      prevRoomId: null,
+      cmd: null
+    });
+    roomId = initialMove.roomId || startRoomName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    roomName = initialMove.roomName || startRoomName;
+
+    const formatted = await formatVmMessage(raw, roomName, true);
+    if (loadingEl) loadingEl.remove();
+    if (artMode !== "off") await showArtWithPause(raw, roomId, roomName);
+    add("ai", formatted);
+    recentHistory.push({ role: "ai", text: formatted });
+    await autoPersistCurrentState({ captureVm: true });
+    return { executed: true, raw, restarted: true };
+  }
+
+  const prevRoomId = roomId;
+  const pitchBlack = isPitchBlackOutput(raw);
+  const candidateRoom = extractRoomFromVmOutput(raw, cleanCmd, roomName);
+  const prevVisitCount = mapEngine.visited?.[candidateRoom?.toLowerCase().replace(/[^a-z0-9]+/g, "-")]?.visitCount || 0;
+  const wasVisitedBefore = Boolean(mapEngine.visited) && Object.values(mapEngine.visited).some(
+    (r) => r && r.name && r.name.toLowerCase() === String(candidateRoom || "").toLowerCase() && (r.visitCount || 0) >= 1
+  );
+
+  const moveRes = pitchBlack
+    ? { roomId: "pitch-black", roomName: "Pitch Black", moved: false }
+    : await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd: cleanCmd });
+
+  if (moveRes.roomId) {
+    roomId = moveRes.roomId;
+    roomName = moveRes.roomName || roomName;
+  }
+  scene = raw;
+
+  const currentVisitCount = mapEngine.visited?.[roomId]?.visitCount || prevVisitCount;
+  const isFirstVisit = !pitchBlack && !wasVisitedBefore && currentVisitCount <= 1;
+
+  const movedRoom = !pitchBlack && (Boolean(moveRes.moved) || (isMovementCmd(cleanCmd) && roomId !== prevRoomId));
+  const showRoomHeader = movedRoom || isLookCmd(cleanCmd);
+  const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
+  if (loadingEl) loadingEl.remove();
+
+  const shouldShowArt =
+    !pitchBlack &&
+    (artMode === "on" ||
+      (artMode === "auto" && (isLookCmd(cleanCmd) || (movedRoom && isFirstVisit))));
+  if (shouldShowArt) {
+    await showArtWithPause(raw, roomId, roomName, { skipCache: false });
+  }
+
+  add("ai", formatted);
+  if (userText) recentHistory.push({ role: "user", text: userText });
+  if (isDemo) recentHistory.push({ role: "cmd", text: `> (demo) ${cleanCmd}` });
+  recentHistory.push({ role: "ai", text: formatted });
+
+  if (autoLook && movedRoom && !isFirstVisit && !ended && wait && !isConfirmPrompt(scene)) {
+    const lookTr = advanceVm("look");
+    const lookRaw = (lookTr.output || "").trim();
+    const normalizeForCompare = (s) =>
+      String(s || "")
+        .replace(/^\>\s*/gm, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+
+    if (lookRaw && normalizeForCompare(lookRaw) !== normalizeForCompare(raw)) {
+      scene = lookRaw;
+      const lookFormatted = await formatVmMessage(lookRaw, roomName, true);
+      add("cmd", "> look");
+      add("ai", lookFormatted);
+      recentHistory.push({ role: "cmd", text: "> look" }, { role: "ai", text: lookFormatted });
+    }
+  }
+
+  await autoPersistCurrentState({ captureVm: true });
+  return { executed: true, raw, restarted: false };
+}
+
+async function runDemoSequence(cmds, originalUserRequest, initialLoadingEl = null) {
+  const ui = getActiveUi();
+  const safeCmds = (Array.isArray(cmds) ? cmds : [])
+    .map((c) => String(c || "").replace(/["'`]/g, "").trim())
+    .filter(Boolean)
+    .slice(0, DEMO_MAX_STEPS);
+
+  if (initialLoadingEl) initialLoadingEl.remove();
+  if (safeCmds.length === 0) return;
+
+  add("system", ui.demoStart(safeCmds.length));
+
+  const transcript = [];
+  for (let i = 0; i < safeCmds.length; i++) {
+    if (!loaded || !wait || ended || isConfirmPrompt(scene)) break;
+    const stepCmd = safeCmds[i];
+    const res = await executeGameCommand(stepCmd, {
+      userText: i === 0 ? originalUserRequest : null,
+      waitingConfirm: false,
+      isDemo: true
+    });
+    if (!res.executed) break;
+    transcript.push(`> ${stepCmd}\n${res.raw.slice(0, 300)}`);
+    if (res.restarted || ended || !wait || isConfirmPrompt(scene)) break;
+    await sleep(350);
+  }
+
+  if (transcript.length > 0) {
+    try {
+      const wrap = await gem(
+        [
+          "You just demonstrated how to play a Zork text adventure by actually executing commands.",
+          `Briefly explain what happened and suggest 1 next step for the player, strictly in ${getLangLabel()}.`,
+          "Do NOT output CMD: or DEMO: lines."
+        ].join("\n"),
+        `User asked: ${originalUserRequest}\n\nExecuted demo steps:\n${transcript.join("\n\n")}`
+      );
+      if (wrap) {
+        add("ai", wrap);
+        recentHistory.push({ role: "ai", text: wrap });
+        await autoPersistCurrentState({ captureVm: false });
+      }
+    } catch {
+      // ignore wrap-up error
+    }
+  }
+}
+
 async function restoreFromSlotData(bytes, slotData, label = null) {
   if (!slotData || !Array.isArray(slotData.recentHistory) || slotData.recentHistory.length === 0) {
     return false;
@@ -2508,10 +2663,13 @@ form.addEventListener("submit", async (e) => {
       const routed = await gem(
         [
           "You are a router and helpful guide for Infocom Zork trilogy (Zork I / II / III).",
-          "Decide whether the user's input is a GAME ACTION (command) or FREE CHAT / QUESTION (advice, hint, reaction, small talk).",
+          "Decide whether the user's input is a GAME ACTION, a DEMO REQUEST (asking you to show an example by actually playing/running commands), or FREE CHAT / QUESTION.",
           "",
           "Rules:",
-          "- If it is a game action (move, look, examine, take, drop, open, close, read, enter, climb, inventory, score, etc.), output ONLY:",
+          `- If the user asks you to demonstrate / play as an example (e.g., お手本, やってみて, 実際に動かして, show me by playing, demo), output ONLY:`,
+          `  DEMO: <1 to ${DEMO_MAX_STEPS} lowercase English Zork parser commands separated by |>`,
+          "  Example: DEMO: look | open mailbox | read leaflet",
+          "- If it is a single game action (move, look, examine, take, drop, open, close, read, enter, climb, inventory, score, etc.), output ONLY:",
           "  CMD: <single lowercase English Zork parser command>",
           "  Follow Zork parser rules: use 'look at <obj>' or 'examine <obj>' (never 'look <obj>'), 'look in <obj>', short dirs n/s/e/w/ne/nw/se/sw/u/d.",
           "- If it is a question, hint request, opinion, confusion, or chat (do NOT advance the game), output ONLY:",
@@ -2521,6 +2679,16 @@ form.addEventListener("submit", async (e) => {
         ].filter(Boolean).join("\n"),
         ctx ? `Recent history:\n${ctx}\n\nUser input: ${t}` : t
       );
+
+      if (/^DEMO:\s*/i.test(routed)) {
+        const rawList = routed
+          .replace(/^DEMO:\s*/i, "")
+          .split("|")
+          .map((s) => s.replace(/["'`]/g, "").trim())
+          .filter(Boolean);
+        await runDemoSequence(rawList, t, ld);
+        return;
+      }
 
       if (/^CHAT:\s*/i.test(routed)) {
         const ans = routed.replace(/^CHAT:\s*/i, "").trim();
@@ -2537,95 +2705,12 @@ form.addEventListener("submit", async (e) => {
         .trim();
     }
 
-    add("cmd", `> ${cmd}`);
-
-    wait = false;
-    const tr = advanceVm(cmd);
-    const raw = (tr.output || "(No output)").trim();
-
-    const restartedNow =
-      waitingConfirm &&
-      cmd === "y" &&
-      /\b(?:ZORK|Copyright|Infocom)\b/i.test(raw);
-
-    if (restartedNow) {
-      scene = raw;
-      recentHistory = [];
-      const startRoomName = extractInitialRoomName(raw, "Start");
-      const initialMove = await mapEngine.recordMove({
-        rawRoomName: startRoomName,
-        prevRoomId: null,
-        cmd: null
-      });
-      roomId = initialMove.roomId || startRoomName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      roomName = initialMove.roomName || startRoomName;
-
-      const formatted = await formatVmMessage(raw, roomName, true);
-      ld.remove();
-      if (artMode !== "off") await showArtWithPause(raw, roomId, roomName);
-      add("ai", formatted);
-      recentHistory.push({ role: "ai", text: formatted });
-      await autoPersistCurrentState({ captureVm: true });
-      return;
-    }
-
-    const prevRoomId = roomId;
-    const pitchBlack = isPitchBlackOutput(raw);
-    const candidateRoom = extractRoomFromVmOutput(raw, cmd, roomName);
-    const prevVisitCount = mapEngine.visited?.[candidateRoom?.toLowerCase().replace(/[^a-z0-9]+/g, "-")]?.visitCount || 0;
-    const wasVisitedBefore = Boolean(mapEngine.visited) && Object.values(mapEngine.visited).some(
-      (r) => r && r.name && r.name.toLowerCase() === String(candidateRoom || "").toLowerCase() && (r.visitCount || 0) >= 1
-    );
-
-    const moveRes = pitchBlack
-      ? { roomId: "pitch-black", roomName: "Pitch Black", moved: false }
-      : await mapEngine.recordMove({ rawRoomName: candidateRoom, prevRoomId, cmd });
-
-    if (moveRes.roomId) {
-      roomId = moveRes.roomId;
-      roomName = moveRes.roomName || roomName;
-    }
-    scene = raw;
-
-    const currentVisitCount = mapEngine.visited?.[roomId]?.visitCount || prevVisitCount;
-    const isFirstVisit = !pitchBlack && !wasVisitedBefore && currentVisitCount <= 1;
-
-    const movedRoom = !pitchBlack && (Boolean(moveRes.moved) || (isMovementCmd(cmd) && roomId !== prevRoomId));
-    const showRoomHeader = movedRoom || isLookCmd(cmd);
-    const formatted = await formatVmMessage(raw, roomName, showRoomHeader);
-    ld.remove();
-
-    const shouldShowArt =
-      !pitchBlack &&
-      (artMode === "on" ||
-        (artMode === "auto" && (isLookCmd(cmd) || (movedRoom && isFirstVisit))));
-    if (shouldShowArt) {
-      await showArtWithPause(raw, roomId, roomName, { skipCache: false });
-    }
-
-    add("ai", formatted);
-    recentHistory.push({ role: "user", text: t }, { role: "ai", text: formatted });
-
-    if (autoLook && movedRoom && !isFirstVisit && !ended && wait && !isConfirmPrompt(scene)) {
-      const lookTr = advanceVm("look");
-      const lookRaw = (lookTr.output || "").trim();
-      const normalizeForCompare = (s) =>
-        String(s || "")
-          .replace(/^\>\s*/gm, "")
-          .replace(/\s+/g, " ")
-          .trim()
-          .toLowerCase();
-
-      if (lookRaw && normalizeForCompare(lookRaw) !== normalizeForCompare(raw)) {
-        scene = lookRaw;
-        const lookFormatted = await formatVmMessage(lookRaw, roomName, true);
-        add("cmd", "> look");
-        add("ai", lookFormatted);
-        recentHistory.push({ role: "cmd", text: "> look" }, { role: "ai", text: lookFormatted });
-      }
-    }
-
-    await autoPersistCurrentState({ captureVm: true });
+    await executeGameCommand(cmd, {
+      userText: t,
+      waitingConfirm,
+      isDemo: false,
+      loadingEl: ld
+    });
   } catch (err) {
     ld.remove();
     add("system", `Error: ${err.message}`);
