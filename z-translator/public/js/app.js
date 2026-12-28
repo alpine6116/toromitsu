@@ -316,6 +316,8 @@ let langOverride = null;
 let artMode = prefs.artMode || (prefs.autoArt === false ? "off" : "auto");
 let autoLook = prefs.autoLook !== undefined ? Boolean(prefs.autoLook) : true;
 let showRaw = prefs.showRaw !== undefined ? prefs.showRaw : true;
+let fontScale = Number(prefs.fontScale) || 1;
+let artScale = Number(prefs.artScale) || 1;
 
 if (mp && prefs.showMap !== undefined) {
   mp.classList.toggle("hidden", !prefs.showMap);
@@ -324,7 +326,9 @@ if (mp && prefs.showMap !== undefined) {
 saveGlobalPrefs({
   ...prefs,
   geminiApiKey: apiKey,
-  langOverride: null
+  langOverride: null,
+  fontScale,
+  artScale
 });
 
 let romId = null;
@@ -363,6 +367,9 @@ const BUILTIN_UI = {
     mapSection: "マップ",
     artSection: "挿絵",
     autoLookSection: "移動後自動Look",
+    displaySizeSection: "表示サイズ",
+    fontSizeLabel: "文字サイズ",
+    artSizeLabel: "挿絵サイズ",
     optArtAuto: "AUTO",
     optArtOn: "ON",
     optArtOff: "OFF",
@@ -440,6 +447,9 @@ const BUILTIN_UI = {
     mapSection: "지도",
     artSection: "삽화",
     autoLookSection: "이동 후 자동 Look",
+    displaySizeSection: "표시 크기",
+    fontSizeLabel: "글자 크기",
+    artSizeLabel: "삽화 크기",
     optArtAuto: "AUTO",
     optArtOn: "ON",
     optArtOff: "OFF",
@@ -517,6 +527,9 @@ const BUILTIN_UI = {
     mapSection: "地图",
     artSection: "插图",
     autoLookSection: "移动后自动 Look",
+    displaySizeSection: "显示大小",
+    fontSizeLabel: "文字大小",
+    artSizeLabel: "插图大小",
     optArtAuto: "AUTO",
     optArtOn: "ON",
     optArtOff: "OFF",
@@ -594,6 +607,9 @@ const BUILTIN_UI = {
     mapSection: "Map",
     artSection: "Illustration",
     autoLookSection: "Auto Look after Move",
+    displaySizeSection: "Display Size",
+    fontSizeLabel: "Text Size",
+    artSizeLabel: "Image Size",
     optArtAuto: "AUTO",
     optArtOn: "ON",
     optArtOff: "OFF",
@@ -728,9 +744,49 @@ function persistPrefs() {
     autoArt: artMode !== "off",
     autoLook,
     showRaw,
+    fontScale,
+    artScale,
     showMap: mp ? !mp.classList.contains("hidden") : true
   });
   if (apiKey) localStorage.setItem("gemini_zork_api_key", apiKey);
+}
+
+function applyMediaScales() {
+  fontScale = Math.min(1.5, Math.max(0.8, Number(fontScale) || 1));
+  artScale = Math.min(1.4, Math.max(0.5, Number(artScale) || 1));
+
+  document.documentElement.style.setProperty("--chat-font-scale", String(fontScale));
+  document.documentElement.style.setProperty("--art-scale", String(artScale));
+
+  const fontSlider = document.getElementById("font-scale-slider");
+  const artSlider = document.getElementById("art-scale-slider");
+  const fontVal = document.getElementById("font-scale-value");
+  const artVal = document.getElementById("art-scale-value");
+
+  const fontPct = Math.round(fontScale * 100);
+  const artPct = Math.round(artScale * 100);
+
+  if (fontSlider) fontSlider.value = String(fontPct);
+  if (artSlider) artSlider.value = String(artPct);
+  if (fontVal) fontVal.textContent = `${fontPct}%`;
+  if (artVal) artVal.textContent = `${artPct}%`;
+}
+
+function bindScaleSliders() {
+  const fontSlider = document.getElementById("font-scale-slider");
+  const artSlider = document.getElementById("art-scale-slider");
+
+  fontSlider?.addEventListener("input", () => {
+    fontScale = Number(fontSlider.value) / 100;
+    applyMediaScales();
+    persistPrefs();
+  });
+
+  artSlider?.addEventListener("input", () => {
+    artScale = Number(artSlider.value) / 100;
+    applyMediaScales();
+    persistPrefs();
+  });
 }
 
 function setRadioValue(name, value) {
@@ -789,6 +845,12 @@ function applyUiToDom() {
   if (titles?.[1]) titles[1].textContent = ui.mapSection;
   if (titles?.[2]) titles[2].textContent = ui.artSection;
   if (titles?.[3]) titles[3].textContent = ui.autoLookSection;
+  if (titles?.[4]) titles[4].textContent = ui.displaySizeSection;
+
+  const fontLabel = settingsPanel?.querySelector('label[for="font-scale-slider"]');
+  const artLabel = settingsPanel?.querySelector('label[for="art-scale-slider"]');
+  if (fontLabel) fontLabel.textContent = ui.fontSizeLabel;
+  if (artLabel) artLabel.textContent = ui.artSizeLabel;
 
   const artAutoEl = document.querySelector('input[type="radio"][name="opt-art"][value="auto"]');
   const artOnEl = document.querySelector('input[type="radio"][name="opt-art"][value="on"]');
@@ -908,6 +970,9 @@ async function ensureDynamicUi() {
         mapSection: BUILTIN_UI.en.mapSection,
         artSection: BUILTIN_UI.en.artSection,
         autoLookSection: BUILTIN_UI.en.autoLookSection,
+        displaySizeSection: BUILTIN_UI.en.displaySizeSection,
+        fontSizeLabel: BUILTIN_UI.en.fontSizeLabel,
+        artSizeLabel: BUILTIN_UI.en.artSizeLabel,
         optArtAuto: "AUTO",
         optArtOn: "ON",
         optArtOff: "OFF",
@@ -1012,6 +1077,7 @@ function syncSettingsUi() {
   setRadioValue("opt-map", mp && !mp.classList.contains("hidden") ? "on" : "off");
   setRadioValue("opt-art", artMode);
   setRadioValue("opt-auto-look", autoLook ? "on" : "off");
+  applyMediaScales();
   if (resetConfirm) resetConfirm.classList.add("hidden");
   if (syncDeleteConfirm) syncDeleteConfirm.classList.add("hidden");
   if (saveLoadPanel) saveLoadPanel.classList.add("hidden");
@@ -2776,6 +2842,8 @@ form.addEventListener("submit", async (e) => {
 ensureSaveLoadControls();
 ensureMapZoomControls();
 bindInstantSettingsRadios();
+applyMediaScales();
+bindScaleSliders();
 applyUiToDom();
 showSetupCard();
 ensureDynamicUi();
