@@ -360,7 +360,7 @@ const BUILTIN_UI = {
       "自動マッピング（正確では無いです参考程度に）",
       "同期名を使ってのセーブ＆別端末と連携（基本はオートセーブですが任意のポイントでセーブすることもできます）"
     ],
-    placeholder: "やりたいこと / 相談",
+    placeholder: "やりたいこと / 相談（help / ? でヘルプ）",
     settingsTitle: "設定",
     close: "閉じる",
     rawSection: "原文",
@@ -440,7 +440,7 @@ const BUILTIN_UI = {
       "자동 매핑(정확하지 않으므로 참고용으로만 확인하세요)",
       "동기화 이름으로 저장 및 다른 기기와 연동(기본은 자동 저장이며 원하는 시점에 수동 저장도 가능)"
     ],
-    placeholder: "할 일 / 상담",
+    placeholder: "할 일 / 상담 (help / ? 도움말)",
     settingsTitle: "설정",
     close: "닫기",
     rawSection: "원문",
@@ -520,7 +520,7 @@ const BUILTIN_UI = {
       "自动绘制地图（并非完全准确，仅供参考）",
       "使用同步名存档并跨设备同步（默认自动存档，也可随时手动存档）"
     ],
-    placeholder: "想做的事 / 咨询",
+    placeholder: "想做的事 / 咨询（help / ? 查看帮助）",
     settingsTitle: "设置",
     close: "关闭",
     rawSection: "原文",
@@ -600,7 +600,7 @@ const BUILTIN_UI = {
       "Auto-mapping (not always exact—use as a rough reference)",
       "Cloud save & cross-device sync via sync name (auto-save by default, plus manual saves anytime)"
     ],
-    placeholder: "Action / Ask",
+    placeholder: "Action / Ask (help / ? for help)",
     settingsTitle: "Settings",
     close: "Close",
     rawSection: "Original Text",
