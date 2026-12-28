@@ -349,7 +349,14 @@ let resetJustDone = false;
 
 const BUILTIN_UI = {
   ja: {
-    placeholder: "例：ヘルプ / ジェミニ～ / 設定",
+    introTitle: "Z-translator の -特徴-",
+    introBullets: [
+      "Zork などの「Z-machine」の ROM をAIに補助してもらいながらプレイ（自動翻訳対応）",
+      "自然な言葉で操作・質問できるほか、「お手本でやってみて」で最大3手まで自動実行",
+      "自動マッピング（正確では無いです参考程度に）",
+      "同期名を使ってのセーブ＆別端末と連携（基本はオートセーブですが任意のポイントでセーブすることもできます）"
+    ],
+    placeholder: "やりたいこと / 相談",
     settingsTitle: "設定",
     close: "閉じる",
     rawSection: "原文",
@@ -419,7 +426,14 @@ const BUILTIN_UI = {
     demoStart: (n) => `お手本として最大 ${n} 手まで実際に動かします...`
   },
   ko: {
-    placeholder: "예: 도움말 / 제미나이～ / 설정",
+    introTitle: "Z-translator -특징-",
+    introBullets: [
+      "Zork 등 \"Z-machine\" ROM을 AI의 도움을 받으며 플레이(자동 번역 지원)",
+      "자연어로 조작/질문할 수 있으며, \"시범으로 해봐\"로 최대 3수까지 자동 실행",
+      "자동 매핑(정확하지 않으므로 참고용으로만 확인하세요)",
+      "동기화 이름으로 저장 및 다른 기기와 연동(기본은 자동 저장이며 원하는 시점에 수동 저장도 가능)"
+    ],
+    placeholder: "할 일 / 상담",
     settingsTitle: "설정",
     close: "닫기",
     rawSection: "원문",
@@ -489,7 +503,14 @@ const BUILTIN_UI = {
     demoStart: (n) => `시범으로 최대 ${n}수까지 실제로 실행합니다...`
   },
   zh: {
-    placeholder: "例：帮助 / Gemini～ / 设置",
+    introTitle: "Z-translator 的 -特点-",
+    introBullets: [
+      "在 AI 辅助下畅玩 Zork 等“Z-machine”ROM（支持自动翻译）",
+      "可用自然语言操作和提问，说“示范一下”最多自动执行 3 步",
+      "自动绘制地图（并非完全准确，仅供参考）",
+      "使用同步名存档并跨设备同步（默认自动存档，也可随时手动存档）"
+    ],
+    placeholder: "想做的事 / 咨询",
     settingsTitle: "设置",
     close: "关闭",
     rawSection: "原文",
@@ -559,7 +580,14 @@ const BUILTIN_UI = {
     demoStart: (n) => `正在作为示范自动执行最多 ${n} 步...`
   },
   en: {
-    placeholder: "e.g. help / gemini~ / setting",
+    introTitle: "Z-translator -Features-",
+    introBullets: [
+      "Play Zork and other \"Z-machine\" ROMs with AI assistance and auto-translation",
+      "Act or ask questions in natural language, or ask for a demo (up to 3 auto steps)",
+      "Auto-mapping (not always exact—use as a rough reference)",
+      "Cloud save & cross-device sync via sync name (auto-save by default, plus manual saves anytime)"
+    ],
+    placeholder: "Action / Ask",
     settingsTitle: "Settings",
     close: "Close",
     rawSection: "Original Text",
@@ -689,7 +717,7 @@ function getActiveUi() {
   if (fam === "ja" || fam === "ko" || fam === "zh" || fam === "en") return BUILTIN_UI[fam];
   const key = getLangKey();
   if (dynamicUiCache.has(key)) return dynamicUiCache.get(key);
-  return BUILTIN_UI.en;
+  return BUILTIN_UI.ja;
 }
 
 function persistPrefs() {
@@ -739,10 +767,10 @@ function setRadioLabelText(inputEl, text) {
 function applyUiToDom() {
   const ui = getActiveUi();
   const fam = getLangFamily();
-  document.documentElement.lang = fam === "other" ? getLangKey().slice(0, 2) || "en" : fam;
+  document.documentElement.lang = fam === "other" ? getLangKey().slice(0, 2) || "ja" : fam;
 
   if (inp) {
-    const nextPh = ui.placeholder || BUILTIN_UI.en.placeholder;
+    const nextPh = ui.placeholder || BUILTIN_UI.ja.placeholder;
     inp.placeholder = nextPh;
     inp.setAttribute("placeholder", nextPh);
     inp.setAttribute("aria-label", nextPh);
@@ -807,6 +835,19 @@ function applyUiToDom() {
 
   const sc = document.getElementById("sc");
   if (sc) {
+    const introTitleEl = sc.querySelector("#intro-title");
+    const introListEl = sc.querySelector("#intro-list");
+    if (introTitleEl) introTitleEl.textContent = ui.introTitle || BUILTIN_UI.ja.introTitle;
+    if (introListEl) {
+      const list = Array.isArray(ui.introBullets) ? ui.introBullets : BUILTIN_UI.ja.introBullets;
+      introListEl.innerHTML = "";
+      list.forEach((item) => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        introListEl.appendChild(li);
+      });
+    }
+
     const labels = sc.querySelectorAll(".field label");
     if (labels[0]) labels[0].textContent = ui.apiKeyLabel;
     if (labels[1]) labels[1].textContent = ui.syncNameLabel;
@@ -858,7 +899,9 @@ async function ensureDynamicUi() {
   dynamicUiPending = (async () => {
     try {
       const base = {
-        placeholder: BUILTIN_UI.en.placeholder,
+        introTitle: BUILTIN_UI.ja.introTitle,
+        introBullets: BUILTIN_UI.ja.introBullets,
+        placeholder: BUILTIN_UI.ja.placeholder,
         settingsTitle: BUILTIN_UI.en.settingsTitle,
         close: BUILTIN_UI.en.close,
         rawSection: BUILTIN_UI.en.rawSection,
@@ -913,7 +956,7 @@ async function ensureDynamicUi() {
         helpTemplate: buildEnglishHelpBase()
       };
       const raw = await gem(
-        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder examples, section headers, and helpTemplate. Keep {lang}, {slot}, {room}, {at}, {rom}, {label}, {name}, {n} placeholders intact. Keep Zork command tokens like n, s, e, w, look, inventory, score, open, close, read, examine, take, drop, sync intact. Return ONLY valid JSON with the exact same keys.`,
+        `Translate ALL JSON values naturally and strictly into ${getLangLabel()}, including placeholder, introTitle, introBullets, section headers, and helpTemplate. Keep {lang}, {slot}, {room}, {at}, {rom}, {label}, {name}, {n} placeholders intact. Keep Zork, Z-machine, and command tokens like n, s, e, w, look, inventory, score, open, close, read, examine, take, drop, sync intact. Return ONLY valid JSON with the exact same keys.`,
         JSON.stringify(base)
       );
       const clean = raw.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
@@ -927,7 +970,9 @@ async function ensureDynamicUi() {
         optArtAuto: "AUTO",
         optArtOn: "ON",
         optArtOff: "OFF",
-        placeholder: parsed.placeholder || BUILTIN_UI.en.placeholder,
+        placeholder: parsed.placeholder || BUILTIN_UI.ja.placeholder,
+        introTitle: parsed.introTitle || BUILTIN_UI.ja.introTitle,
+        introBullets: Array.isArray(parsed.introBullets) ? parsed.introBullets : BUILTIN_UI.ja.introBullets,
         slotLabel: (n) => `Slot ${n}`,
         slotEmpty: (slot) => fill(parsed.slotEmptyTemplate || "{slot}: Empty", { slot }),
         savedToSlot: (slot, room, at) =>
@@ -1890,7 +1935,7 @@ async function runDemoSequence(cmds, originalUserRequest, initialLoadingEl = nul
     if (!res.executed) break;
     transcript.push(`> ${stepCmd}\n${res.raw.slice(0, 300)}`);
     if (res.restarted || ended || !wait || isConfirmPrompt(scene)) break;
-    await sleep(1500);
+    await sleep(350);
   }
 
   if (transcript.length > 0) {
@@ -2203,6 +2248,10 @@ function showSetupCard(notice) {
   c.id = "sc";
   c.className = "setup-card";
   c.innerHTML = `
+    <div class="setup-intro" style="margin-bottom:14px;padding:12px 14px;border:1px solid rgba(255,255,255,0.18);border-radius:8px;background:rgba(255,255,255,0.04);">
+      <div id="intro-title" style="font-weight:700;margin-bottom:8px;"></div>
+      <ul id="intro-list" style="margin:0;padding-left:1.2em;line-height:1.6;font-size:0.88rem;"></ul>
+    </div>
     <div class="field">
       <label>${ui.apiKeyLabel}</label>
       <input id="k" type="password" autocomplete="new-password" placeholder="AIza...">
@@ -2222,6 +2271,8 @@ function showSetupCard(notice) {
     <div class="msg system" id="h">${msg}</div>
   `;
   box.appendChild(c);
+
+  applyUiToDom();
 
   const k = c.querySelector("#k");
   const sn = c.querySelector("#sn");
