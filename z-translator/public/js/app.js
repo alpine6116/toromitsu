@@ -1839,7 +1839,12 @@ function advanceVm(cmd) {
   return { done: true, output: buf };
 }
 
+function removeSetupCard() {
+  document.getElementById("sc")?.remove();
+}
+
 function resetSessionState({ keepBox = false } = {}) {
+  removeSetupCard();
   vm = null;
   gen = null;
   romBytes = null;
@@ -2047,6 +2052,7 @@ async function restoreFromSlotData(bytes, slotData, label = null) {
   const uiNow = getActiveUi();
   const resolvedLabel = label || uiNow.manualSaveDefaultLabel;
 
+  removeSetupCard();
   box.innerHTML = "";
   add("system", uiNow.restoringLabel(romName, resolvedLabel, slotData.savedAt));
 
@@ -2112,6 +2118,7 @@ async function autoRestoreFromLatest(bytes) {
   }
 
   const uiNow = getActiveUi();
+  removeSetupCard();
   add("system", uiNow.resumingRom(romName, resumeData.savedAt));
 
   roomId = resumeData.roomId || "start";
@@ -2326,7 +2333,7 @@ function showSetupCard(notice) {
 
   const c = document.createElement("div");
   c.id = "sc";
-  c.className = "setup-card";
+  c.className = "setup-card setup-overlay";
   c.innerHTML = `
     <div class="setup-intro" style="margin-bottom:14px;padding:12px 14px;border:1px solid rgba(255,255,255,0.18);border-radius:8px;background:rgba(255,255,255,0.04);">
       <div id="intro-title" style="font-weight:700;margin-bottom:8px;"></div>
@@ -2350,7 +2357,7 @@ function showSetupCard(notice) {
     </div>
     <div class="msg system" id="h">${msg}</div>
   `;
-  box.appendChild(c);
+  (document.getElementById("app") || document.body).appendChild(c);
 
   applyUiToDom();
 
@@ -2440,6 +2447,7 @@ function showSetupCard(notice) {
       if (restored) return;
     }
 
+    removeSetupCard();
     add("system", getActiveUi().startingRom(romName));
 
     vm = createAndWireVm(bytes);
