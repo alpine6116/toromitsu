@@ -254,18 +254,18 @@ body {
   flex-shrink: 0;
 }
 
-/* マップにも被せて上下幅を最大限確保 */
+/* 下端を入力バーにフィットさせつつ、中身に応じてマップ領域まで上へ自動拡張 */
 #settings-panel {
   position: fixed;
   right: 8px;
   left: 8px;
-  top: calc(env(safe-area-inset-top, 0px) + 6px);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 62px);
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
   width: auto;
   max-width: 460px;
   margin-left: auto;
   height: auto;
-  max-height: none;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 72px);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: var(--panel);
