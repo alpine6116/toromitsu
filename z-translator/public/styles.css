@@ -154,6 +154,21 @@ body {
   margin: 8px auto;
 }
 
+/* 起動画面のセットアップカード：マップの上にオーバーレイ表示し、下端の切れを防ぐ */
+.setup-card.setup-overlay {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: 10px;
+  right: 10px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+  max-width: 560px;
+  width: auto;
+  margin: 0 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  z-index: 45;
+}
+
 .setup-card .field {
   display: flex;
   flex-direction: column;
@@ -574,6 +589,12 @@ button.danger:hover,
   #chat-box {
     padding: 18px 20px 28px;
     gap: 12px;
+  }
+
+  .setup-card.setup-overlay {
+    top: 16px;
+    bottom: 76px;
+    padding: 18px 20px;
   }
 
   #settings-panel {
