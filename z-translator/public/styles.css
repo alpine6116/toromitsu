@@ -7,6 +7,8 @@
   --muted: #9aa0a6;
   --accent: #e8eaed;
   --danger: #9aa0a6;
+  --chat-font-scale: 1;
+  --art-scale: 1;
   color-scheme: dark;
 }
 
@@ -92,7 +94,7 @@ body {
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.65;
-  font-size: 0.96rem;
+  font-size: calc(0.96rem * var(--chat-font-scale));
 }
 
 .msg.user {
@@ -112,12 +114,12 @@ body {
 .msg.cmd {
   color: #cfd3da;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.86rem;
+  font-size: calc(0.86rem * var(--chat-font-scale));
 }
 
 .msg.system {
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: calc(0.86rem * var(--chat-font-scale));
   text-align: center;
 }
 
@@ -126,13 +128,13 @@ body {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px 14px;
-  font-size: 0.88rem;
+  font-size: calc(0.88rem * var(--chat-font-scale));
 }
 
 .scene-art {
   display: block;
-  width: 100%;
-  max-width: 512px;
+  width: min(100%, calc(360px * var(--art-scale)));
+  height: auto;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: #0b0d10;
@@ -265,7 +267,6 @@ body {
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 14px calc(14px + env(safe-area-inset-bottom, 0px));
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
   z-index: 30;
 }
 
@@ -332,6 +333,39 @@ body {
 .settings-section input[type="radio"] {
   accent-color: #e8eaed;
   margin: 0;
+  cursor: pointer;
+}
+
+/* 表示サイズスライダー */
+.scale-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scale-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  color: var(--text);
+}
+
+.scale-head label {
+  min-height: 24px;
+}
+
+.scale-head span {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.scale-row input[type="range"] {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: #e8eaed;
   cursor: pointer;
 }
 
@@ -553,4 +587,3 @@ button.danger:hover,
     display: none;
   }
 }
-```[cite: 7]
