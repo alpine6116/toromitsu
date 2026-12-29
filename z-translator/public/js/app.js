@@ -937,6 +937,7 @@ function buildEnglishHelpBase() {
     "- lang [code/auto]: Change translation language (current: {lang})",
     "- map / hide map: Toggle map panel",
     "- art: Show scene illustration",
+    "- regen art: Edit prompt and regenerate scene illustration",
     "- map analysis: Show graph vs reference map report",
     "",
     "[Basic Zork Commands]",
@@ -1164,6 +1165,7 @@ async function buildHelpText() {
       "- 언어 [언어/auto] (lang [code/auto]): 번역 언어 변경 (현재: " + langLabel + ")",
       "- 지도 / 지도 숨기기 (map / hide map): 지도 표시 전환",
       "- 그림 (art): 삽화 표시",
+      "- 그림 재생성 (regen art): 프롬프트 편집 후 삽화 재생성",
       "- 맵 분석 (map analysis): 그래프와 참조 맵 비교",
       "",
       "[기본 영어 명령]",
@@ -1182,6 +1184,7 @@ async function buildHelpText() {
       "- 语言 [语言/auto] (lang [code/auto]): 切换翻译语言（当前: " + langLabel + "）",
       "- 地图 / 隐藏地图 (map / hide map): 切换地图显示",
       "- 插图 (art): 显示插图",
+      "- 重新生成插图 (regen art): 编辑提示词后重新生成插图",
       "- 地图分析 (map analysis): 显示图谱与参考地图对比",
       "",
       "[基础 Zork 命令]",
@@ -1210,6 +1213,7 @@ async function buildHelpText() {
     "・言語 [言語名/auto]：翻訳言語を変更（現在: " + langLabel + "）",
     "・地図 / 地図を隠す（map / hide map）：探索マップの表示切替",
     "・絵を見る（art）：現在の場面の挿絵を表示",
+    "・絵を再生成（regen art）：プロンプトを編集して挿絵を再生成",
     "・マップ解析（map analysis）：実測グラフと参照マップの差分を表示",
     "",
     "【基本的な英語コマンド（そのまま入力OK）】",
@@ -1431,6 +1435,99 @@ function sanitizeArtSubject(rawSubject) {
     .trim();
 }
 
+function buildArtPrompt(s, targetRoomName) {
+  const desc = (s || "").replace(/\s+/g, " ").trim();
+  const hint = mapEngine.getArtHint(roomId === "pitch-black" ? null : roomId);
+  const rawSubj = hint?.subject || `${targetRoomName}. ${desc.slice(0, 180)}`;
+  const subj = sanitizeArtSubject(rawSubj);
+
+  const isOutdoor =
+    /\b(?:west of house|north of house|south of house|behind house|barrow|gazebo|garden|lawn|meadow|forest|clearing|woods|trees|path|trail|canyon|cliff|ledge|ridge|volcano|crater|ocean|sea|shore|beach|coast|lake|river|stream|waterfall|bridge|chasm|vista|sky|sunlight|moonlight|outdoor)\b/i.test(
+      `${targetRoomName} ${desc}`
+    );
+
+  const noPeopleClause =
+    "Uninhabited scene, strictly no people, no humans, no figures, no silhouettes of people, no adventurer, empty environment.";
+
+  const stylePrompt = isOutdoor
+    ? [
+        "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows, bold crosshatching, high-contrast chiaroscuro, stark ink on aged paper.",
+        "Outdoor nighttime scene, pitch-black sky filled with dense dark crosshatching and heavy black storm clouds, no bright white sky, dense black tree silhouettes framing the edges, deep cast shadows on the ground, rough hand-inked textures.",
+        noPeopleClause
+      ].join(" ")
+    : [
+        "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows, bold crosshatching, high-contrast chiaroscuro, stark ink on aged paper.",
+        "Enclosed subterranean indoor scene, solid pitch-black background shadows, dramatic contrast, rough hand-inked textures.",
+        noPeopleClause
+      ].join(" ");
+
+  return `${stylePrompt} Scene: ${subj}`;
+}
+
+function promptArtEditModal(initialPrompt) {
+  return new Promise((resolve) => {
+    document.getElementById("art-prompt-modal")?.remove();
+
+    const overlay = document.createElement("div");
+    overlay.id = "art-prompt-modal";
+    overlay.style.cssText = [
+      "position:fixed",
+      "inset:0",
+      "z-index:9999",
+      "display:flex",
+      "align-items:center",
+      "justify-content:center",
+      "padding:16px",
+      "background:rgba(0,0,0,0.72)"
+    ].join(";");
+
+    const card = document.createElement("div");
+    card.style.cssText = [
+      "width:min(640px,100%)",
+      "background:#141414",
+      "color:#f2f2f2",
+      "border:1px solid rgba(255,255,255,0.2)",
+      "border-radius:10px",
+      "padding:14px",
+      "display:flex",
+      "flex-direction:column",
+      "gap:10px"
+    ].join(";");
+
+    card.innerHTML = `
+      <div style="font-weight:700;font-size:0.95rem;">再生成プロンプトの編集</div>
+      <textarea id="art-prompt-textarea" rows="7" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);background:#0c0c0c;color:#fff;font-size:0.88rem;line-height:1.45;resize:vertical;"></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" id="art-prompt-cancel" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);background:#222;color:#fff;cursor:pointer;">キャンセル</button>
+        <button type="button" id="art-prompt-run" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.35);background:#2b59c3;color:#fff;font-weight:700;cursor:pointer;">この内容で再生成</button>
+      </div>
+    `;
+
+    overlay.appendChild(card);
+    (document.getElementById("app") || document.body).appendChild(overlay);
+
+    const ta = card.querySelector("#art-prompt-textarea");
+    const cancelBtn = card.querySelector("#art-prompt-cancel");
+    const runBtn = card.querySelector("#art-prompt-run");
+    ta.value = initialPrompt;
+    ta.focus();
+
+    const finish = (val) => {
+      overlay.remove();
+      resolve(val);
+    };
+
+    cancelBtn.addEventListener("click", () => finish(null));
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) finish(null);
+    });
+    runBtn.addEventListener("click", () => {
+      const next = ta.value.trim();
+      finish(next || null);
+    });
+  });
+}
+
 async function requestArtDataUrl(prompt, meta = {}) {
   const res = await fetch("/api/art", {
     method: "POST",
@@ -1467,7 +1564,12 @@ async function saveArtToR2(dataUrl, meta = {}) {
   }
 }
 
-async function art(s, targetRoomId, targetRoomName, { forceRegen = false, skipCache = false } = {}) {
+async function art(
+  s,
+  targetRoomId,
+  targetRoomName,
+  { forceRegen = false, skipCache = false, customPrompt = null } = {}
+) {
   if (isPitchBlackOutput(s) || targetRoomId === "pitch-black") return;
 
   const effectiveCacheBypass = forceRegen || skipCache;
@@ -1483,32 +1585,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false, skipCa
   const ui = getActiveUi();
   const ld = add("system", ui.drawingArt);
   try {
-    const desc = (s || "").replace(/\s+/g, " ").trim();
-    const hint = mapEngine.getArtHint(targetRoomId);
-    const rawSubj = hint?.subject || `${targetRoomName}. ${desc.slice(0, 180)}`;
-    const subj = sanitizeArtSubject(rawSubj);
-
-    const isOutdoor =
-      /\b(?:west of house|north of house|south of house|behind house|barrow|gazebo|garden|lawn|meadow|forest|clearing|woods|trees|path|trail|canyon|cliff|ledge|ridge|volcano|crater|ocean|sea|shore|beach|coast|lake|river|stream|waterfall|bridge|chasm|vista|sky|sunlight|moonlight|outdoor)\b/i.test(
-        `${targetRoomName} ${desc}`
-      );
-
-    const noPeopleClause =
-      "Uninhabited scene, strictly no people, no humans, no figures, no silhouettes of people, no adventurer, empty environment.";
-
-    const stylePrompt = isOutdoor
-      ? [
-          "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows, bold crosshatching, high-contrast chiaroscuro, stark ink on aged paper.",
-          "Outdoor nighttime scene, pitch-black sky filled with dense dark crosshatching and heavy black storm clouds, no bright white sky, dense black tree silhouettes framing the edges, deep cast shadows on the ground, rough hand-inked textures.",
-          noPeopleClause
-        ].join(" ")
-      : [
-          "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows, bold crosshatching, high-contrast chiaroscuro, stark ink on aged paper.",
-          "Enclosed subterranean indoor scene, solid pitch-black background shadows, dramatic contrast, rough hand-inked textures.",
-          noPeopleClause
-        ].join(" ");
-
-    const primaryPrompt = `${stylePrompt} Scene: ${subj}`;
+    const primaryPrompt = customPrompt || buildArtPrompt(s, targetRoomName);
     const artMeta = { romId, roomId: targetRoomId, forceRegen, skipCache: effectiveCacheBypass };
 
     let artResult;
@@ -1519,7 +1596,7 @@ async function art(s, targetRoomId, targetRoomName, { forceRegen = false, skipCa
       if (!/8007|NSFW/i.test(msg)) throw firstErr;
       const fallbackPrompt = [
         "OSR tabletop RPG ink illustration, heavy 1-bit woodcut engraving, pure black and white, dense black shadows.",
-        noPeopleClause,
+        "Uninhabited scene, strictly no people, no humans, no figures, no silhouettes of people, no adventurer, empty environment.",
         targetRoomName
       ].join(" ");
       artResult = await requestArtDataUrl(fallbackPrompt, artMeta);
@@ -2767,7 +2844,14 @@ form.addEventListener("submit", async (e) => {
   if (t === "絵を再生成" || t === "그림 재생성" || l === "regen art") {
     add("user", t);
     if (roomId === "pitch-black" || isPitchBlackOutput(scene)) return;
-    await showArtWithPause(scene, roomId, roomName, { forceRegen: true });
+    const initialPrompt = buildArtPrompt(scene, roomName);
+    const editedPrompt = await promptArtEditModal(initialPrompt);
+    if (!editedPrompt) return;
+    await showArtWithPause(scene, roomId, roomName, {
+      forceRegen: true,
+      skipCache: true,
+      customPrompt: editedPrompt
+    });
     return;
   }
   if (t === "最初から" || t === "초기화" || l === "reset") {
