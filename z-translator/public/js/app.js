@@ -1473,7 +1473,7 @@ function sanitizeArtSubject(rawSubject) {
 function buildArtPrompt(s, targetRoomName) {
   const desc = (s || "").replace(/\s+/g, " ").trim();
   const hint = mapEngine.getArtHint(roomId === "pitch-black" ? null : roomId);
-  const rawSubj = hint?.subject || `${targetRoomName}. ${desc.slice(0, 180)}`;
+  const rawSubj = hint?.subject || `${targetRoomName}. ${desc}`;
   const subj = sanitizeArtSubject(rawSubj);
 
   const isOutdoor =
