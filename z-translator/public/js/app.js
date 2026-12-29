@@ -372,6 +372,7 @@ let romBytes = null;
 let roomId = "start";
 let roomName = "Start";
 let scene = "";
+let lastCmd = "";
 let recentHistory = [];
 
 let loaded = false;
@@ -1359,17 +1360,20 @@ function extractInitialRoomName(raw, fallback = "Start") {
   return fallback;
 }
 
-async function gem(sys, prompt) {
+async function gem(sys, prompt, { temperature = 0.25, maxOutputTokens = 1024, json = false } = {}) {
   const ui = getActiveUi();
   if (!apiKey) throw new Error(ui.apiKeyMissing);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const generationConfig = { temperature, maxOutputTokens };
+  if (json) generationConfig.responseMimeType = "application/json";
+
   const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: sys }] },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.25, maxOutputTokens: 1024 }
+      generationConfig
     })
   });
   const j = await res.json();
@@ -1377,17 +1381,85 @@ async function gem(sys, prompt) {
   return (j.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
 }
 
+function buildCompactTurnContext() {
+  const turns = recentHistory
+    .filter((h) => h && (h.role === "user" || h.role === "cmd"))
+    .slice(-6)
+    .map((h) => `${h.role === "cmd" ? "CMD" : "USER"}: ${h.text}`);
+  return turns.join("\n");
+}
+
 async function askGeminiFreeChat(question) {
-  const ctx = recentHistory.slice(-4).map((h) => `${h.role}: ${h.text}`).join("\n");
+  const ctx = buildCompactTurnContext();
   const sys = [
-    "You are a helpful guide for text adventures like Zork.",
-    "This is free chat mode; do not advance the game turn.",
+    "You are a knowledgeable, concise guide for Infocom text adventures (Zork I / II / III).",
+    "This is free-chat mode: do NOT execute or pretend to execute game turns.",
     `Respond strictly in ${getLangLabel()}.`,
+    "Use the current room name, last command, and raw scene description accurately. If something is unknown from the scene, say so rather than guessing.",
     `ROM: ${romName || "None"} / Room: ${roomName}`,
-    scene ? `Recent scene: ${scene.slice(0, 240)}` : ""
+    lastCmd ? `Last command: ${lastCmd}` : "",
+    scene ? `Current raw scene:\n${scene.slice(0, 600)}` : ""
   ].filter(Boolean).join("\n");
-  const prompt = ctx ? `Recent history:\n${ctx}\n\nQuestion: ${question}` : question;
-  return gem(sys, prompt);
+  const prompt = ctx ? `Recent player turns:\n${ctx}\n\nQuestion: ${question}` : question;
+  return gem(sys, prompt, { temperature: 0.3, maxOutputTokens: 1024 });
+}
+
+function parseJsonLoose(raw) {
+  const trimmed = String(raw || "").trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const match = trimmed.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    try {
+      return JSON.parse(match[0]);
+    } catch {
+      return null;
+    }
+  }
+}
+
+async function routeUserInput(userInput, waitingConfirm) {
+  const ctx = buildCompactTurnContext();
+  const sys = [
+    "You are a strict intent router for an Infocom Zork text adventure client.",
+    "Classify the user's input into ONE mode and return ONLY valid JSON:",
+    '  {"mode":"chat","reply":"..."}',
+    '  {"mode":"cmd","cmd":"..."}',
+    '  {"mode":"demo","cmds":["..."]}',
+    "",
+    "Strict rules:",
+    "- Use mode='chat' for questions, explanations, asking how/whether something works, opinions, confusion, or hypotheticals (e.g., '消せる？', 'どうやって〜', '〜って何', 'おすすめは？', 'できるかな'). Do NOT advance the game in 'chat' mode.",
+    "- Use mode='cmd' ONLY when the user explicitly orders an immediate game action (e.g., '北へ行く', 'ランタンを消して', '窓を開ける', '持ち物を見る', 'look').",
+    `- Use mode='demo' ONLY when the user explicitly asks to demonstrate/play commands as an example (max ${DEMO_MAX_STEPS} cmds).`,
+    "- For Zork parser commands, use lowercase English (e.g., 'turn off lamp', 'examine mailbox', 'n', 'open window'). Never use 'look <obj>' (use 'examine <obj>' or 'look at <obj>').",
+    `- Write 'reply' strictly in ${getLangLabel()}.`,
+    `Context: ROM=${romName || "None"}, Room=${roomName}, LastCmd=${lastCmd || "none"}, ConfirmPrompt=${waitingConfirm}`
+  ].join("\n");
+
+  const prompt = [
+    scene ? `Current raw scene:\n${scene.slice(0, 600)}` : "",
+    ctx ? `Recent player turns:\n${ctx}` : "",
+    `User input: ${userInput}`
+  ].filter(Boolean).join("\n\n");
+
+  const raw = await gem(sys, prompt, { temperature: 0.1, maxOutputTokens: 1024, json: true });
+  const parsed = parseJsonLoose(raw);
+  if (parsed && (parsed.mode === "chat" || parsed.mode === "cmd" || parsed.mode === "demo")) {
+    return parsed;
+  }
+
+  // フォールバック（JSONパース失敗時のみ）
+  if (/^DEMO:\s*/i.test(raw)) {
+    return {
+      mode: "demo",
+      cmds: raw.replace(/^DEMO:\s*/i, "").split("|").map((s) => s.trim()).filter(Boolean)
+    };
+  }
+  if (/^CHAT:\s*/i.test(raw)) {
+    return { mode: "chat", reply: raw.replace(/^CHAT:\s*/i, "").trim() };
+  }
+  return { mode: "cmd", cmd: raw.replace(/^CMD:\s*/i, "").replace(/["'`]/g, "").trim() };
 }
 
 function binarizeTo1Bit(dataUrl) {
@@ -1693,7 +1765,7 @@ async function formatVmMessage(raw, targetRoomName, showRoomHeader) {
     "Output ONLY the translated text."
   ].join("\n");
 
-  const translated = (await gem(sys, cleanRaw)).trim();
+  const translated = (await gem(sys, cleanRaw, { temperature: 0.2, maxOutputTokens: 1024 })).trim();
   const parts = [];
   if (showRaw) {
     parts.push(`${ui.origHeader}\n${cleanRaw}`);
@@ -1855,6 +1927,7 @@ function createAndWireVm(bytes) {
             roomId,
             roomName,
             scene,
+            lastCmd,
             recentHistory: recentHistory.slice(-20),
             vmSnapshot: { kind: "zorkSave", payload: bytesToBase64(vmSaveBuffer) },
             mapSnapshot: captureMapSnapshot(),
@@ -1989,6 +2062,7 @@ function resetSessionState({ keepBox = false } = {}) {
   roomId = "start";
   roomName = "Start";
   scene = "";
+  lastCmd = "";
   recentHistory = [];
   inp.disabled = true;
   if (!keepBox) box.innerHTML = "";
@@ -2019,6 +2093,7 @@ async function autoPersistCurrentState({ captureVm = true } = {}) {
     roomId,
     roomName,
     scene,
+    lastCmd,
     recentHistory: recentHistory.slice(-20),
     vmSnapshot: captureVmSnapshot(),
     mapSnapshot: captureMapSnapshot(),
@@ -2034,6 +2109,7 @@ async function executeGameCommand(cmd, { userText = null, waitingConfirm = false
   if (!cleanCmd || !loaded || !wait || ended) return { executed: false, raw: "", restarted: false };
 
   add("cmd", isDemo ? `> (demo) ${cleanCmd}` : `> ${cleanCmd}`);
+  lastCmd = cleanCmd;
 
   wait = false;
   const tr = advanceVm(cleanCmd);
@@ -2060,7 +2136,7 @@ async function executeGameCommand(cmd, { userText = null, waitingConfirm = false
     if (loadingEl) loadingEl.remove();
     if (artMode !== "off") await showArtWithPause(raw, roomId, roomName);
     add("ai", formatted);
-    recentHistory.push({ role: "ai", text: formatted });
+    recentHistory.push({ role: "cmd", text: cleanCmd }, { role: "ai", text: formatted });
     await autoPersistCurrentState({ captureVm: true });
     return { executed: true, raw, restarted: true };
   }
@@ -2101,7 +2177,7 @@ async function executeGameCommand(cmd, { userText = null, waitingConfirm = false
 
   add("ai", formatted);
   if (userText) recentHistory.push({ role: "user", text: userText });
-  if (isDemo) recentHistory.push({ role: "cmd", text: `> (demo) ${cleanCmd}` });
+  recentHistory.push({ role: "cmd", text: isDemo ? `(demo) ${cleanCmd}` : cleanCmd });
   recentHistory.push({ role: "ai", text: formatted });
 
   if (autoLook && movedRoom && !isFirstVisit && !ended && wait && !isConfirmPrompt(scene)) {
@@ -2119,7 +2195,7 @@ async function executeGameCommand(cmd, { userText = null, waitingConfirm = false
       const lookFormatted = await formatVmMessage(lookRaw, roomName, true);
       add("cmd", "> look");
       add("ai", lookFormatted);
-      recentHistory.push({ role: "cmd", text: "> look" }, { role: "ai", text: lookFormatted });
+      recentHistory.push({ role: "cmd", text: "look" }, { role: "ai", text: lookFormatted });
     }
   }
 
@@ -2162,7 +2238,8 @@ async function runDemoSequence(cmds, originalUserRequest, initialLoadingEl = nul
           `Briefly explain what happened and suggest 1 next step for the player, strictly in ${getLangLabel()}.`,
           "Do NOT output CMD: or DEMO: lines."
         ].join("\n"),
-        `User asked: ${originalUserRequest}\n\nExecuted demo steps:\n${transcript.join("\n\n")}`
+        `User asked: ${originalUserRequest}\n\nExecuted demo steps:\n${transcript.join("\n\n")}`,
+        { temperature: 0.3, maxOutputTokens: 1024 }
       );
       if (wrap) {
         add("ai", wrap);
@@ -2190,6 +2267,7 @@ async function restoreFromSlotData(bytes, slotData, label = null) {
   roomId = slotData.roomId || "start";
   roomName = slotData.roomName || "Start";
   scene = slotData.scene || "";
+  lastCmd = slotData.lastCmd || "";
   recentHistory = slotData.recentHistory.slice(-20);
 
   const mapSnap = slotData.mergedMapSnapshot || slotData.mapSnapshot;
@@ -2255,6 +2333,7 @@ async function autoRestoreFromLatest(bytes) {
   roomId = resumeData.roomId || "start";
   roomName = resumeData.roomName || "Start";
   scene = resumeData.scene || "";
+  lastCmd = resumeData.lastCmd || "";
   recentHistory = resumeData.recentHistory.slice(-20);
 
   const mapSnap = resumeData.mergedMapSnapshot || resumeData.mapSnapshot;
@@ -2341,6 +2420,7 @@ async function handleManualSave() {
     roomId,
     roomName,
     scene,
+    lastCmd,
     recentHistory: recentHistory.slice(-20),
     vmSnapshot: captureVmSnapshot(),
     mapSnapshot: captureMapSnapshot(),
@@ -2940,58 +3020,34 @@ form.addEventListener("submit", async (e) => {
       !/[ぁ-んァ-ヶ一-龠가-힣]/.test(t) &&
       !/[?？]$/.test(t);
 
-    let cmd = null;
     if (waitingConfirm && /^(?:y|yes|n|no|はい|いいえ)$/i.test(t)) {
-      cmd = /^(?:n|no|いいえ)$/i.test(t) ? "n" : "y";
-    } else if (isDirectEnglishCmd) {
-      cmd = t;
-    } else {
-      const ctx = recentHistory.slice(-4).map((h) => `${h.role}: ${h.text}`).join("\n");
-      const routed = await gem(
-        [
-          "You are a router and helpful guide for Infocom Zork trilogy (Zork I / II / III).",
-          "Decide whether the user's input is a GAME ACTION, a DEMO REQUEST (asking you to show an example by actually playing/running commands), or FREE CHAT / QUESTION.",
-          "",
-          "Rules:",
-          `- If the user asks you to demonstrate / play as an example (e.g., お手本, やってみて, 実際に動かして, show me by playing, demo), output ONLY:`,
-          `  DEMO: <1 to ${DEMO_MAX_STEPS} lowercase English Zork parser commands separated by |>`,
-          "  Example: DEMO: look | open mailbox | read leaflet",
-          "- If it is a single game action (move, look, examine, take, drop, open, close, read, enter, climb, inventory, score, etc.), output ONLY:",
-          "  CMD: <single lowercase English Zork parser command>",
-          "  Follow Zork parser rules: use 'look at <obj>' or 'examine <obj>' (never 'look <obj>'), 'look in <obj>', short dirs n/s/e/w/ne/nw/se/sw/u/d.",
-          "- If it is a question, hint request, opinion, confusion, or chat (do NOT advance the game), output ONLY:",
-          `  CHAT: <helpful, concise response strictly in ${getLangLabel()}>`,
-          `ROM: ${romName || "None"} / Room: ${roomName}`,
-          scene ? `Current scene: ${scene.slice(0, 240)}` : ""
-        ].filter(Boolean).join("\n"),
-        ctx ? `Recent history:\n${ctx}\n\nUser input: ${t}` : t
-      );
-
-      if (/^DEMO:\s*/i.test(routed)) {
-        const rawList = routed
-          .replace(/^DEMO:\s*/i, "")
-          .split("|")
-          .map((s) => s.replace(/["'`]/g, "").trim())
-          .filter(Boolean);
-        await runDemoSequence(rawList, t, ld);
-        return;
-      }
-
-      if (/^CHAT:\s*/i.test(routed)) {
-        const ans = routed.replace(/^CHAT:\s*/i, "").trim();
-        ld.remove();
-        add("ai", ans);
-        recentHistory.push({ role: "user", text: t }, { role: "ai", text: ans });
-        await autoPersistCurrentState({ captureVm: false });
-        return;
-      }
-
-      cmd = routed
-        .replace(/^CMD:\s*/i, "")
-        .replace(/["'`]/g, "")
-        .trim();
+      const cmd = /^(?:n|no|いいえ)$/i.test(t) ? "n" : "y";
+      await executeGameCommand(cmd, { userText: t, waitingConfirm, isDemo: false, loadingEl: ld });
+      return;
     }
 
+    if (isDirectEnglishCmd) {
+      await executeGameCommand(t, { userText: t, waitingConfirm, isDemo: false, loadingEl: ld });
+      return;
+    }
+
+    const decision = await routeUserInput(t, waitingConfirm);
+
+    if (decision.mode === "demo") {
+      await runDemoSequence(decision.cmds, t, ld);
+      return;
+    }
+
+    if (decision.mode === "chat") {
+      const ans = String(decision.reply || "").trim() || (await askGeminiFreeChat(t));
+      ld.remove();
+      add("ai", ans);
+      recentHistory.push({ role: "user", text: t }, { role: "ai", text: ans });
+      await autoPersistCurrentState({ captureVm: false });
+      return;
+    }
+
+    const cmd = String(decision.cmd || "").replace(/["'`]/g, "").trim();
     await executeGameCommand(cmd, {
       userText: t,
       waitingConfirm,
