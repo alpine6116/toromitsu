@@ -1367,18 +1367,41 @@ async function gem(sys, prompt, { temperature = 0.25, maxOutputTokens = 1024, js
   const generationConfig = { temperature, maxOutputTokens };
   if (json) generationConfig.responseMimeType = "application/json";
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: sys }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig
-    })
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: sys }] },
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig
   });
-  const j = await res.json();
-  if (!res.ok) throw new Error((j.error && j.error.message) || `API ${res.status}`);
-  return (j.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+
+  const maxRetries = 2;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        const msg = (j.error && j.error.message) || `API ${res.status}`;
+        if (attempt < maxRetries && (res.status === 429 || res.status >= 500)) {
+          await sleep(500 * (attempt + 1));
+          continue;
+        }
+        throw new Error(msg);
+      }
+      return (j.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+    } catch (err) {
+      const isNetworkErr =
+        err instanceof TypeError ||
+        /ERR_CONNECTION_CLOSED|Failed to fetch|NetworkError/i.test(String(err?.message || ""));
+      if (attempt < maxRetries && isNetworkErr) {
+        await sleep(500 * (attempt + 1));
+        continue;
+      }
+      throw err;
+    }
+  }
 }
 
 function buildCompactTurnContext() {
@@ -1449,7 +1472,6 @@ async function routeUserInput(userInput, waitingConfirm) {
     return parsed;
   }
 
-  // フォールバック（JSONパース失敗時のみ）
   if (/^DEMO:\s*/i.test(raw)) {
     return {
       mode: "demo",
