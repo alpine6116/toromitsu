@@ -1519,6 +1519,7 @@ function promptArtEditModal(initialPrompt, { defaultPrompt = "", hasSaved = fals
     const card = document.createElement("div");
     card.style.cssText = [
       "width:min(640px,100%)",
+      "max-height:88vh",
       "background:#141414",
       "color:#f2f2f2",
       "border:1px solid rgba(255,255,255,0.2)",
@@ -1534,7 +1535,7 @@ function promptArtEditModal(initialPrompt, { defaultPrompt = "", hasSaved = fals
         <div style="font-weight:700;font-size:0.95rem;">再生成プロンプトの編集</div>
         ${hasSaved ? '<span style="font-size:0.75rem;color:#9ec5fe;">この部屋の前回の編集内容を復元しました</span>' : ""}
       </div>
-      <textarea id="art-prompt-textarea" rows="7" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);background:#0c0c0c;color:#fff;font-size:0.88rem;line-height:1.45;resize:vertical;"></textarea>
+      <textarea id="art-prompt-textarea" rows="14" style="width:100%;min-height:260px;max-height:65vh;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);background:#0c0c0c;color:#fff;font-size:0.88rem;line-height:1.45;resize:vertical;"></textarea>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <button type="button" id="art-prompt-default" style="padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);background:#1f1f1f;color:#ddd;font-size:0.82rem;cursor:pointer;">自動生成に戻す</button>
         <div style="display:flex;gap:8px;">
