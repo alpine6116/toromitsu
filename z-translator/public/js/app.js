@@ -20,9 +20,44 @@ const BROWSER_LANG = (navigator.languages && navigator.languages[0]) || navigato
 const LAST_ROM_META_KEY = "z_translator_last_rom_meta_v1";
 const SYNC_NAME_STORAGE = "z_translator_sync_name_v1";
 const MANUAL_SLOTS = ["manual_save_1", "manual_save_2", "manual_save_3"];
+const ART_PROMPT_STORAGE_PREFIX = "z_art_prompt_v1_";
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getRoomArtPromptKey(targetRomId, targetRoomId) {
+  const rId = encodeURIComponent(targetRomId || "unknown");
+  const rmId = encodeURIComponent(targetRoomId || "unknown");
+  return `${ART_PROMPT_STORAGE_PREFIX}${rId}__${rmId}`;
+}
+
+function getSavedRoomArtPrompt(targetRomId, targetRoomId) {
+  if (!targetRomId || !targetRoomId) return null;
+  try {
+    const val = localStorage.getItem(getRoomArtPromptKey(targetRomId, targetRoomId));
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveRoomArtPrompt(targetRomId, targetRoomId, promptText) {
+  if (!targetRomId || !targetRoomId || !promptText) return;
+  try {
+    localStorage.setItem(getRoomArtPromptKey(targetRomId, targetRoomId), promptText.trim());
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearSavedRoomArtPrompt(targetRomId, targetRoomId) {
+  if (!targetRomId || !targetRoomId) return;
+  try {
+    localStorage.removeItem(getRoomArtPromptKey(targetRomId, targetRoomId));
+  } catch {
+    // ignore
+  }
 }
 
 const box = document.getElementById("chat-box");
@@ -1213,7 +1248,7 @@ async function buildHelpText() {
     "・言語 [言語名/auto]：翻訳言語を変更（現在: " + langLabel + "）",
     "・地図 / 地図を隠す（map / hide map）：探索マップの表示切替",
     "・絵を見る（art）：現在の場面の挿絵を表示",
-    "・絵を再生成（regen art）：プロンプトを編集して挿絵を再生成",
+    "・絵を再生成（regen art）：プロンプトを編集して挿絵を再生成（部屋ごとに記憶）",
     "・マップ解析（map analysis）：実測グラフと参照マップの差分を表示",
     "",
     "【基本的な英語コマンド（そのまま入力OK）】",
@@ -1464,7 +1499,7 @@ function buildArtPrompt(s, targetRoomName) {
   return `${stylePrompt} Scene: ${subj}`;
 }
 
-function promptArtEditModal(initialPrompt) {
+function promptArtEditModal(initialPrompt, { defaultPrompt = "", hasSaved = false } = {}) {
   return new Promise((resolve) => {
     document.getElementById("art-prompt-modal")?.remove();
 
@@ -1495,11 +1530,17 @@ function promptArtEditModal(initialPrompt) {
     ].join(";");
 
     card.innerHTML = `
-      <div style="font-weight:700;font-size:0.95rem;">再生成プロンプトの編集</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div style="font-weight:700;font-size:0.95rem;">再生成プロンプトの編集</div>
+        ${hasSaved ? '<span style="font-size:0.75rem;color:#9ec5fe;">この部屋の前回の編集内容を復元しました</span>' : ""}
+      </div>
       <textarea id="art-prompt-textarea" rows="7" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);background:#0c0c0c;color:#fff;font-size:0.88rem;line-height:1.45;resize:vertical;"></textarea>
-      <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button type="button" id="art-prompt-cancel" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);background:#222;color:#fff;cursor:pointer;">キャンセル</button>
-        <button type="button" id="art-prompt-run" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.35);background:#2b59c3;color:#fff;font-weight:700;cursor:pointer;">この内容で再生成</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="art-prompt-default" style="padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);background:#1f1f1f;color:#ddd;font-size:0.82rem;cursor:pointer;">自動生成に戻す</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="art-prompt-cancel" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);background:#222;color:#fff;cursor:pointer;">キャンセル</button>
+          <button type="button" id="art-prompt-run" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.35);background:#2b59c3;color:#fff;font-weight:700;cursor:pointer;">この内容で再生成</button>
+        </div>
       </div>
     `;
 
@@ -1507,23 +1548,35 @@ function promptArtEditModal(initialPrompt) {
     (document.getElementById("app") || document.body).appendChild(overlay);
 
     const ta = card.querySelector("#art-prompt-textarea");
+    const defaultBtn = card.querySelector("#art-prompt-default");
     const cancelBtn = card.querySelector("#art-prompt-cancel");
     const runBtn = card.querySelector("#art-prompt-run");
     ta.value = initialPrompt;
     ta.focus();
+
+    let resetToDefault = false;
 
     const finish = (val) => {
       overlay.remove();
       resolve(val);
     };
 
+    defaultBtn.addEventListener("click", () => {
+      ta.value = defaultPrompt || initialPrompt;
+      resetToDefault = true;
+      ta.focus();
+    });
     cancelBtn.addEventListener("click", () => finish(null));
     overlay.addEventListener("click", (e) => {
       if (e.target === overlay) finish(null);
     });
     runBtn.addEventListener("click", () => {
       const next = ta.value.trim();
-      finish(next || null);
+      if (!next) {
+        finish(null);
+        return;
+      }
+      finish({ prompt: next, resetToDefault });
     });
   });
 }
@@ -2844,13 +2897,23 @@ form.addEventListener("submit", async (e) => {
   if (t === "絵を再生成" || t === "그림 재생성" || l === "regen art") {
     add("user", t);
     if (roomId === "pitch-black" || isPitchBlackOutput(scene)) return;
-    const initialPrompt = buildArtPrompt(scene, roomName);
-    const editedPrompt = await promptArtEditModal(initialPrompt);
-    if (!editedPrompt) return;
+    const defaultPrompt = buildArtPrompt(scene, roomName);
+    const savedPrompt = getSavedRoomArtPrompt(romId, roomId);
+    const initialPrompt = savedPrompt || defaultPrompt;
+    const result = await promptArtEditModal(initialPrompt, {
+      defaultPrompt,
+      hasSaved: Boolean(savedPrompt)
+    });
+    if (!result) return;
+    if (result.resetToDefault && result.prompt === defaultPrompt) {
+      clearSavedRoomArtPrompt(romId, roomId);
+    } else {
+      saveRoomArtPrompt(romId, roomId, result.prompt);
+    }
     await showArtWithPause(scene, roomId, roomName, {
       forceRegen: true,
       skipCache: true,
-      customPrompt: editedPrompt
+      customPrompt: result.prompt
     });
     return;
   }
